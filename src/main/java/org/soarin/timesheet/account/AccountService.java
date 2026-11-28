@@ -140,9 +140,24 @@ public class AccountService {
     /**
      * Activates or deactivates an account. A deactivated account can't sign in, and anyone
      * currently signed in with it is signed out on their next click (see {@link ActiveAccountFilter}).
+     *
+     * <h2>Why deactivation locks the table</h2>
+     * Imagine the last two admins each click "Deactivate" on the other at the same moment.
+     * Without a lock, both transactions would count "2 active admins", both would pass the
+     * last-admin check, and both would commit - leaving <em>nobody</em> able to sign in (and the
+     * setup screen wouldn't come back either, because accounts still exist).
+     *
+     * <p>So before counting, we take an EXCLUSIVE lock on {@code admin_account} (other
+     * transactions can still read it, but not change it or take the same lock). The second
+     * deactivation waits until the first commits, then counts again and sees only one active admin
+     * left, so it is refused. Deactivations are rare, so the brief wait doesn't matter.
      */
     @Transactional
     public void setActive(long accountId, boolean active, String actorUsername) {
+        if (!active) {
+            // Must happen before we load or count anything, so we read the latest committed state.
+            jdbc.execute("LOCK TABLE admin_account IN EXCLUSIVE MODE");
+        }
         AdminAccount account = find(accountId);
         if (!active) {
             if (isSelf(account, actorUsername)) {

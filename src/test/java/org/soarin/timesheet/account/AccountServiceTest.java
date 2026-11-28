@@ -3,6 +3,11 @@ package org.soarin.timesheet.account;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.support.IntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -119,6 +124,51 @@ class AccountServiceTest extends IntegrationTest {
         // service directly) must not be able to remove the last active admin.
         assertThatThrownBy(() -> accountService.setActive(chris.getId(), false, "pat"))
                 .isInstanceOf(AccountException.class).hasMessageContaining("last active admin");
+    }
+
+    /**
+     * The last two admins deactivate each other at the same instant. Without the table lock in
+     * {@code setActive}, both could see "2 active admins" and both succeed, leaving nobody able to
+     * sign in (Codex review on PR #2). A barrier releases both threads together; repeated a few
+     * times to give a race every chance to show up.
+     */
+    @Test
+    void lastTwoAdminsDeactivatingEachOtherAtOnceLeavesOneActive() throws Exception {
+        for (int round = 0; round < 5; round++) {
+            resetDatabaseAndClock();
+            AdminAccount alice = createAdmin("alice");
+            AdminAccount bob = createAdmin("bob");
+            CyclicBarrier startTogether = new CyclicBarrier(2);
+            ExecutorService pool = Executors.newFixedThreadPool(2);
+            try {
+                Future<Boolean> aliceRemovesBob = pool.submit(() -> {
+                    startTogether.await();
+                    return tryDeactivate(bob.getId(), "alice");
+                });
+                Future<Boolean> bobRemovesAlice = pool.submit(() -> {
+                    startTogether.await();
+                    return tryDeactivate(alice.getId(), "bob");
+                });
+                int succeeded = (aliceRemovesBob.get(30, TimeUnit.SECONDS) ? 1 : 0)
+                        + (bobRemovesAlice.get(30, TimeUnit.SECONDS) ? 1 : 0);
+
+                assertThat(succeeded).as("round %d: deactivations that succeeded", round).isEqualTo(1);
+                assertThat(accounts.countByRoleAndActiveTrue(AccountRole.ADMIN))
+                        .as("round %d: active admins left", round).isEqualTo(1);
+            } finally {
+                pool.shutdownNow();
+            }
+        }
+    }
+
+    /** @return true if the deactivation went through, false if a rule refused it */
+    private boolean tryDeactivate(long accountId, String actor) {
+        try {
+            accountService.setActive(accountId, false, actor);
+            return true;
+        } catch (AccountException refused) {
+            return false;
+        }
     }
 
     @Test
