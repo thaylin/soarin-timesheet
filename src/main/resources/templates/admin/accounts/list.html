@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- Admin accounts list (AccountAdminController.list). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Accounts')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <div class="title-row">
+        <h1>Admin accounts</h1>
+        <div class="actions"><a class="button primary" th:href="@{/admin/accounts/new}">Add admin</a></div>
+    </div>
+    <p class="hint">Everyone gets their own account - please don't share passwords.</p>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Username</th>
+            <th>Name</th>
+            <th>Role</th>
+            <th>Status</th>
+            <th>Last sign-in</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${accounts}" th:classappend="${a.active} ? '' : 'inactive'">
+            <td class="mono" th:text="${a.username}">chris</td>
+            <td th:text="${a.displayName}">Chris</td>
+            <td th:text="${a.role}">ADMIN</td>
+            <td th:text="${a.active} ? 'Active' : 'Inactive'">Active</td>
+            <td th:text="${@adminFormat.dateTime(a.lastLoginAt)}">-</td>
+            <td class="row-actions">
+                <a th:href="@{/admin/accounts/{id}/password(id=${a.id})}">Set password</a>
+                <th:block th:if="${a.username != me}">
+                    <form th:if="${a.active}" th:action="@{/admin/accounts/{id}/deactivate(id=${a.id})}" method="post" class="inline">
+                        <button type="submit" class="link danger">Deactivate</button>
+                    </form>
+                    <form th:unless="${a.active}" th:action="@{/admin/accounts/{id}/reactivate(id=${a.id})}" method="post" class="inline">
+                        <button type="submit" class="link">Reactivate</button>
+                    </form>
+                </th:block>
+                <span th:if="${a.username == me}" class="hint">(you)</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

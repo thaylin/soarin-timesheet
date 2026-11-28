@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--
+  Shown by Spring Boot for any error (404 page not found, 403 not allowed, 500 crash...).
+  Deliberately shows only the status code - never exception details (see application.yml,
+  server.error.*), which could leak internals or data.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Error</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+</head>
+<body>
+<main class="narrow">
+    <h1 th:switch="${status}">
+        <span th:case="404">Page not found</span>
+        <span th:case="403">You don't have access to this page</span>
+        <span th:case="*">Something went wrong</span>
+    </h1>
+    <p th:text="'Error ' + ${status}">Error 500</p>
+    <p><a th:href="@{/}">Kiosk</a> · <a th:href="@{/admin}">Admin</a></p>
+</main>
+</body>
+</html>

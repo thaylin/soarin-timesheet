@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Admin sign-in page. The form POSTs to /admin/login, which Spring Security handles. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Sign in')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Admin sign in</h1>
+
+    <!-- Messages chosen by the ?error / ?locked / ... part of the URL. -->
+    <p class="flash error" th:if="${param.error}">Sign-in failed. Check your username and password.</p>
+    <p class="flash error" th:if="${param.locked}">Too many failed attempts. Wait 5 minutes, then try again.</p>
+    <p class="flash error" th:if="${param.deactivated}">This account has been deactivated.</p>
+    <p class="flash success" th:if="${param.logout}">You have been signed out.</p>
+    <p class="flash success" th:if="${param.setup}">Setup complete. Sign in with the account you just created.</p>
+
+    <form th:action="@{/admin/login}" method="post" class="stack">
+        <label>Username
+            <input type="text" name="username" autocomplete="username" autocapitalize="none" required autofocus>
+        </label>
+        <label>Password
+            <input type="password" name="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="primary">Sign in</button>
+    </form>
+    <p class="hint">Forgot your password? Ask another admin to set a new one for you.</p>
+</main>
+</body>
+</html>

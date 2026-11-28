@@ -18,7 +18,7 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [Adding students](#adding-students)
+4. [The admin area](#the-admin-area) - first-time setup, adding students, admin accounts
 5. [Backups and restore](#backups-and-restore)
 6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 7. [Privacy and FERPA](#privacy-and-ferpa)
@@ -30,10 +30,11 @@ no internet exposure and no external sign-in**.
 
 ## What works today
 
-This is the first "vertical slice" of the app: the kiosk, end to end.
+**The kiosk** (public, at `/`) and **the admin area** (password protected, at `/admin`).
 
 | Feature | How it behaves |
 |---|---|
+| **Admin area** | Each adult has their own login. Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage admin accounts and passwords. See [The admin area](#the-admin-area). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours. It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
@@ -41,10 +42,9 @@ This is the first "vertical slice" of the app: the kiosk, end to end.
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
-**Not built yet** (planned, see [`key-features.md`](key-features.md)): the password-protected
-admin area (students, mentors, admins, groups, hour requirements, forms), manual timesheet
-corrections, and reports. Items marked `+` there (remaining-hours display, profile pictures)
-are future ideas; the design leaves room for them.
+**Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor accounts, groups,
+hour requirements, forms, manual timesheet corrections, and reports. Items marked `+` there
+(remaining-hours display, profile pictures) are future ideas; the design leaves room for them.
 
 ---
 
@@ -67,6 +67,9 @@ docker compose up -d --build      # first build takes a few minutes on a Pi
 ```
 
 Open **http://&lt;pi-address&gt;:8080/** in a browser. That's the kiosk.
+
+**Then immediately open http://&lt;pi-address&gt;:8080/admin and create the first admin account**
+(see [First-time setup](#first-time-setup)). Until you do, anyone on the network could.
 
 Useful commands:
 
@@ -110,9 +113,39 @@ The kiosk can be the Pi itself (with a monitor) or any other computer on the net
 
 ---
 
-## Adding students
+## The admin area
 
-Until the admin area exists, load the roster from a CSV file:
+Open **http://&lt;pi-address&gt;:8080/admin** from any computer on the shop network. There's
+deliberately no link to it from the kiosk screen.
+
+### First-time setup
+
+The very first time anyone opens `/admin`, a **one-time setup screen** asks them to create the
+first admin account (username, display name, password of at least 12 characters). As soon as
+that account exists the setup screen is gone for good, and everyone else must sign in.
+
+> **Do this right after installing.** Until the first account exists, whoever opens `/admin`
+> first gets to create it.
+
+Forgot the only admin password and nobody else can reset it? See
+[Troubleshooting](#troubleshooting).
+
+### Students
+
+**Students** in the top bar lists the roster (active students by default). From there you can:
+
+- **Search** by first name, last name, full name or student ID; switch between Active,
+  Inactive and All.
+- **Add student** - student ID (as printed on the badge), first and last name, optional
+  graduation year. IDs are stored upper-case and must be unique.
+- **Edit** - fix names, or change the student ID when a badge is replaced. Their time history
+  stays attached.
+- **Deactivate / Reactivate** (on the edit page) - a deactivated badge shows "ID not recognized"
+  at the kiosk. History is kept; nobody is ever deleted.
+
+### Importing a roster from CSV
+
+**Students → Import CSV** accepts a file like this (download an example from that page):
 
 ```csv
 student_number,first_name,last_name,graduation_year
@@ -120,21 +153,32 @@ student_number,first_name,last_name,graduation_year
 A-778,Grace,Hopper,
 ```
 
-```bash
-scripts/import-students.sh roster.csv
-rm roster.csv     # it's a student record - don't leave copies lying around
-```
+- Save from Excel/Google Sheets as CSV. Header names are case-insensitive and column order
+  doesn't matter; `graduation_year` is optional.
+- An existing student ID updates that student's name/year and reactivates them. Students not
+  in the file are left alone.
+- **All or nothing:** if any row has a problem, nothing is imported and you get a list of
+  problems by line number.
+- The file is a student record - delete your copy afterwards.
 
-Re-running with an updated file updates names and re-activates students; nobody is deleted.
-IDs are matched case-insensitively and surrounding spaces are ignored. See the comments at the
-top of [`scripts/import-students.sh`](scripts/import-students.sh) for details.
+`scripts/import-students.sh roster.csv` does the same from the Pi's command line (same rules).
 
-To deactivate a student by hand (they can no longer sign in; their history is kept):
+### Admin accounts
 
-```bash
-docker compose exec db psql -U soarin -d soarin \
-  -c "UPDATE student SET active = false WHERE student_number = '123456';"
-```
+**Accounts** lists everyone who can sign in.
+
+- **Add admin** - choose a temporary password, tell it to them in person, and ask them to change
+  it (**Change password** in the top bar).
+- **Set password** - for someone who forgot theirs.
+- **Deactivate** - they're signed out on their next click and can't sign in again. You can't
+  deactivate yourself or the last active admin.
+
+Security behaviour worth knowing:
+
+- Passwords are stored only as BCrypt hashes. Use a passphrase - length beats symbols.
+- **5 wrong passwords in a row lock that username for 5 minutes.**
+- You're signed out after **30 minutes** without clicking anything.
+- Everyone has their own account - please don't share logins.
 
 ---
 
@@ -228,15 +272,20 @@ protect it. **Please keep them when adding features.**
 | **Minimal roster fields:** student number, first/last name, graduation year, active flag. | Less data = less to protect. Ask "do we really need it?" before adding a field. |
 | **Deactivate, don't delete.** Inactive students can't sign in; their history is kept. | Records may need to be produced or corrected later. |
 | **Backups are created owner-readable only** (`umask 077`) and are git-ignored, as are CSV imports. | Backups are full copies of the records. |
+| **Roster access only after sign-in.** Every page under `/admin` requires an admin login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation takes effect immediately. | Only authorised adults see full names and student IDs. |
+| **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
+| **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
+| **CSRF protection** on every admin form; session cookie is HttpOnly and SameSite=Strict. | Stops other web pages from acting on a signed-in admin's behalf. |
 
-Still to do when the admin area is built (tracked as follow-up work):
+Still to do (tracked as follow-up work):
 
-- Password-protected admin login (hashed passwords, per-person accounts, no shared login).
-- An audit trail of who changed which time entry.
+- An audit trail table of who changed which time entry (once timesheet corrections exist).
 - A retention policy: how long to keep records of students who have left, and a way to export
   a student's records if a parent/eligible student asks to inspect them.
-- Consider HTTPS on the LAN (e.g. a reverse proxy with a local certificate) once admin
-  passwords are sent over the network.
+- **HTTPS on the LAN.** Admin passwords currently cross the shop network unencrypted (plain
+  HTTP). Anyone able to capture traffic on that network could read them. Consider a reverse
+  proxy (e.g. Caddy) with a locally-trusted certificate, and avoid signing in to the admin area
+  over shared/guest Wi-Fi.
 
 ---
 
@@ -299,16 +348,19 @@ the image still builds for the Pi.
 └── src/
     ├── main/java/org/soarin/timesheet/
     │   ├── TimesheetApplication.java   entry point
-    │   ├── config/     settings, clock, scheduling, security headers
+    │   ├── config/     settings, clock, scheduling, SecurityConfig (who may see what)
     │   ├── time/       ShopCalendar: New York shop-day maths (DST-safe)
-    │   ├── student/    Student entity + repository
+    │   ├── student/    Student entity, repository, roster service, CSV import
     │   ├── timelog/    TimeEntry entity + repository, midnight auto sign-out
     │   ├── kiosk/      kiosk API + sign-in/out rules
+    │   ├── account/    admin accounts, passwords, sign-in lock-out
+    │   ├── admin/      admin web pages (controllers)
     │   └── demo/       fake data for the "demo" profile
     ├── main/resources/
     │   ├── application.yml             configuration
     │   ├── db/migration/               Flyway SQL migrations (database schema)
-    │   └── static/                     kiosk page: index.html, kiosk.js, kiosk.css
+    │   ├── templates/                  admin page HTML (Thymeleaf) + error page
+    │   └── static/                     kiosk page (index.html, kiosk.js, kiosk.css), admin/admin.css
     └── test/java/...                   tests (same package layout)
 ```
 
@@ -322,6 +374,10 @@ the image still builds for the Pi.
 | Kiosk page shows "Cannot reach the server" | `docker compose ps` - is `app` running? `docker compose logs app` for errors. |
 | App keeps restarting, log mentions Flyway "checksum mismatch" | Someone edited an already-applied migration file. Undo that edit and put the change in a new `V<n>__...sql` file instead. |
 | App log says "Schema-validation: missing column" | An entity was changed without a matching migration. Add the migration. |
-| Every scan says "ID not recognized" | Is the student imported and active? Does the scanner send extra characters? Try typing the ID by hand. |
+| Every scan says "ID not recognized" | Is the student added and active (**Admin → Students**, try the "All" filter)? Does the scanner send extra characters? Try typing the ID by hand. |
+| A second scan right after signing in says "already signed in" | That's the 60-second repeat-scan protection. Wait a minute, then scan to sign out. |
 | Times are off by hours or days | The Pi's clock is wrong - see [Keeping the Pi's clock right](#keeping-the-pis-clock-right). |
-| Someone forgot to sign out | Midnight auto sign-out closes the entry and flags it `needs_review`. Find them with `SELECT * FROM time_entry WHERE needs_review;` until the admin corrections screen exists. |
+| Someone forgot to sign out | Midnight auto sign-out closes the entry and flags it `needs_review` (counted on the admin dashboard). Find them with `SELECT * FROM time_entry WHERE needs_review;` until the admin corrections screen exists. |
+| Admin sign-in says "Too many failed attempts" | Wait 5 minutes. (Restarting the app also clears it: `docker compose restart app`.) |
+| Forgot your admin password | Ask another admin to use **Accounts → Set password**. |
+| Locked out completely (the only admin forgot their password) | On the Pi: `docker compose exec db psql -U soarin -d soarin -c "DELETE FROM admin_account;"` - this removes **all** admin accounts (students and time data are untouched), and the next visit to `/admin` shows the first-time setup screen again. Do setup immediately. |
