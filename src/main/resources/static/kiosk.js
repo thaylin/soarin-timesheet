@@ -84,7 +84,20 @@
 
     // ---- Scanning ----------------------------------------------------------------------
 
+    /**
+     * Number of the most recent scan sent to the server. Each scan takes the next number.
+     *
+     * Why: when two students scan quickly one after the other, both requests are in flight at
+     * once and the responses can arrive in either order. If the first student's (slower)
+     * response arrived last, it would overwrite the second student's confirmation with the
+     * wrong name. So when a response arrives we only display it if it belongs to the newest
+     * scan; older responses are ignored (their scans were still recorded by the server).
+     */
+    let latestScanNumber = 0;
+
     async function submitScan(studentId) {
+        const scanNumber = ++latestScanNumber;
+        const isStale = () => scanNumber !== latestScanNumber;
         try {
             const response = await fetch('api/kiosk/scan', {
                 method: 'POST',
@@ -99,8 +112,14 @@
             } catch (parseError) {
                 data = { status: 'ERROR', message: 'Please scan again.' };
             }
+            if (isStale()) {
+                return; // a newer scan has started; don't overwrite its result
+            }
             show(data);
         } catch (networkError) {
+            if (isStale()) {
+                return;
+            }
             show({ status: 'ERROR', message: 'Cannot reach the server. Please tell a mentor.' });
         }
     }
