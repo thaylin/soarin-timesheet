@@ -101,6 +101,7 @@ first_name       varchar(100)           └ signed_in_at   timestamptz  NOT NULL
 last_name        varchar(100)             signed_out_at  timestamptz  NULL = still signed in
 graduation_year  integer NULL             close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
 active           boolean                  needs_review   boolean
+version          integer (V3, optimistic lock)
 created_at/updated_at timestamptz         version        integer (optimistic lock)
                                           created_at/updated_at timestamptz
 ```
@@ -122,12 +123,14 @@ display_name    varchar(100)
 password_hash   varchar(255)   "{bcrypt}$2a$..." - never the password itself
 role            ADMIN | MENTOR (MENTOR reserved, not granted yet)
 active          boolean        deactivated = can't sign in
+version         integer        optimistic lock (V3) - stale saves fail instead of overwriting
 last_login_at, created_at, updated_at  timestamptz
 ```
 
 The full, commented schema is in
-[`V1__init.sql`](../src/main/resources/db/migration/V1__init.sql) and
-[`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql).
+[`V1__init.sql`](../src/main/resources/db/migration/V1__init.sql),
+[`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql) and
+[`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql).
 
 ---
 
@@ -305,7 +308,7 @@ These are suggestions to keep the code consistent - adapt as needed.
 
 ### Adding a database column or table
 
-1. Create `src/main/resources/db/migration/V3__add_student_group.sql` (next number, short
+1. Create `src/main/resources/db/migration/V4__add_student_group.sql` (next number, short
    description, two underscores).
 2. Update/add the entity class to match.
 3. Run `mvn verify` - Hibernate validation will tell you if they don't match.

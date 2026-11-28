@@ -10,6 +10,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
@@ -53,6 +54,18 @@ public class AdminAccount {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    /**
+     * Optimistic lock (added in {@code V3__optimistic_locking.sql}).
+     *
+     * <p>Hibernate adds 1 on every update and only writes the row if the version is still the
+     * one it loaded. So if someone deactivates this account while another request is changing
+     * its password, the slower save fails instead of writing the old {@code active = true} back
+     * over the deactivation. Never set this field yourself. (Same idea as {@code TimeEntry.version}.)
+     */
+    @Version
+    @Column(nullable = false)
+    private int version;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -89,10 +102,6 @@ public class AdminAccount {
 
     void setActive(boolean active) {
         this.active = active;
-    }
-
-    void recordLogin(Instant at) {
-        this.lastLoginAt = at;
     }
 
     @PrePersist

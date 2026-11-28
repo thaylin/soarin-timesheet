@@ -173,11 +173,14 @@ public class AccountService {
                 active ? "reactivated" : "deactivated", account.getUsername(), account.getId());
     }
 
-    /** Called after a successful sign-in (see {@link LoginEvents}). */
+    /**
+     * Called after a successful sign-in (see {@link LoginEvents}). Uses a single-column update so
+     * a sign-in can never write back a stale {@code active} value (see
+     * {@link AdminAccountRepository#updateLastLoginAt}).
+     */
     @Transactional
     public void recordSuccessfulLogin(String username) {
-        accounts.findByUsername(AdminAccount.normalizeUsername(username))
-                .ifPresent(account -> account.recordLogin(clock.instant()));
+        accounts.updateLastLoginAt(AdminAccount.normalizeUsername(username), clock.instant());
     }
 
     // ---- helpers --------------------------------------------------------------------------

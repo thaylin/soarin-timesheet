@@ -5,10 +5,12 @@ import org.soarin.timesheet.account.AccountException;
 import org.soarin.timesheet.account.AccountRole;
 import org.soarin.timesheet.account.AccountService;
 import org.soarin.timesheet.account.AdminAccount;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -162,6 +164,21 @@ public class AccountAdminController {
             model.addAttribute("error", e.getMessage());
             return "admin/accounts/own-password";
         }
+    }
+
+    /**
+     * Two admins changed the same account at the same moment (e.g. one deactivated it while the
+     * other was setting its password). The optimistic lock on {@code AdminAccount} made the
+     * slower change fail rather than overwrite the faster one, so nothing was saved by it.
+     *
+     * <p>An {@code @ExceptionHandler} method runs instead of the normal response whenever the
+     * named exception escapes one of this controller's methods.
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public String concurrentChange(RedirectAttributes redirect) {
+        redirect.addFlashAttribute("error", "Someone else changed this account at the same moment, so your "
+                + "change was not saved. Please check the account and try again.");
+        return "redirect:/admin/accounts";
     }
 
     // ---- helpers ---------------------------------------------------------------------------

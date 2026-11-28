@@ -8,6 +8,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.Objects;
@@ -55,6 +56,18 @@ public class Student {
     /** Inactive students can't sign in (the kiosk treats them as unknown) but keep their history. */
     @Column(nullable = false)
     private boolean active = true;
+
+    /**
+     * Optimistic lock (added in {@code V3__optimistic_locking.sql}). If two admins change the same
+     * student at once - say one deactivates them while the other fixes their name - the slower
+     * save fails instead of writing the stale {@code active} value back. Never set it yourself.
+     *
+     * <p>The kiosk's row lock ({@code SELECT ... FOR UPDATE}) doesn't change this number - the
+     * kiosk only reads students.
+     */
+    @Version
+    @Column(nullable = false)
+    private int version;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

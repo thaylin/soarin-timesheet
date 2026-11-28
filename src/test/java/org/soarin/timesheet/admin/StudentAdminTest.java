@@ -1,6 +1,7 @@
 package org.soarin.timesheet.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -24,6 +25,7 @@ import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentService;
 import org.soarin.timesheet.support.IntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -131,6 +133,20 @@ class StudentAdminTest extends IntegrationTest {
 
         mvc.perform(post("/admin/students/" + ada.getId() + "/reactivate").with(CHRIS).with(csrf()));
         assertThat(kiosk.scan("111").outcome()).isEqualTo(ScanOutcome.SIGNED_IN);
+    }
+
+    /** Same protection as admin accounts: an edit based on stale data can't undo a deactivation. */
+    @Test
+    void aStaleEditCannotUndoAStudentDeactivation() {
+        Student ada = createStudent("111", "Ada", "Lovelace");
+        Student loadedBeforeDeactivation = students.findById(ada.getId()).orElseThrow();
+
+        studentService.setActive(ada.getId(), false, "chris");
+
+        loadedBeforeDeactivation.updateDetails("111", "Ada", "King", null);
+        assertThatThrownBy(() -> students.save(loadedBeforeDeactivation))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(students.findById(ada.getId()).orElseThrow().isActive()).isFalse();
     }
 
     @Test
