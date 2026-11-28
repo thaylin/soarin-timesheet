@@ -11,6 +11,7 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.support.IntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 /** Integration tests for {@link AccountService} against real PostgreSQL. */
@@ -159,6 +160,38 @@ class AccountServiceTest extends IntegrationTest {
                 pool.shutdownNow();
             }
         }
+    }
+
+    /**
+     * A request that loaded the account <em>before</em> it was deactivated (here: a stale copy
+     * whose password is being changed) must not write {@code active = true} back when it saves
+     * (Codex review on PR #3). The version check makes the stale save fail instead.
+     */
+    @Test
+    void aStaleSaveCannotUndoADeactivation() {
+        createAdmin("chris");
+        AdminAccount pat = createAdmin("pat");
+        AdminAccount loadedBeforeDeactivation = accounts.findById(pat.getId()).orElseThrow();
+
+        accountService.setActive(pat.getId(), false, "chris");
+
+        loadedBeforeDeactivation.changePasswordHash(passwordEncoder.encode("a brand new passphrase"));
+        assertThatThrownBy(() -> accounts.save(loadedBeforeDeactivation))
+                .isInstanceOf(OptimisticLockingFailureException.class);
+        assertThat(accounts.findById(pat.getId()).orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
+    void recordingASignInNeverReactivatesAnAccount() {
+        createAdmin("chris");
+        AdminAccount pat = createAdmin("pat");
+        accountService.setActive(pat.getId(), false, "chris");
+
+        accountService.recordSuccessfulLogin("PAT");
+
+        AdminAccount after = accounts.findById(pat.getId()).orElseThrow();
+        assertThat(after.isActive()).isFalse();
+        assertThat(after.getLastLoginAt()).isEqualTo(clock.instant());
     }
 
     /** @return true if the deactivation went through, false if a rule refused it */

@@ -10,6 +10,7 @@ import org.soarin.timesheet.student.StudentDetails;
 import org.soarin.timesheet.student.StudentException;
 import org.soarin.timesheet.student.StudentImportService;
 import org.soarin.timesheet.student.StudentService;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -184,6 +186,19 @@ public class StudentAdminController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"students-template.csv\"")
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
                 .body(CSV_TEMPLATE.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Two admins changed the same student at the same moment (e.g. one deactivated them while
+     * the other was editing their name, or a CSV import ran at the same time). The optimistic
+     * lock on {@code Student} made the slower change fail instead of silently undoing the
+     * faster one. Nothing from the failed request was saved (a failed CSV import saves nothing).
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public String concurrentChange(RedirectAttributes redirect) {
+        redirect.addFlashAttribute("error", "Someone else changed this student at the same moment, so your "
+                + "change was not saved. Please check and try again.");
+        return "redirect:/admin/students";
     }
 
     // ---- helpers ---------------------------------------------------------------------------
