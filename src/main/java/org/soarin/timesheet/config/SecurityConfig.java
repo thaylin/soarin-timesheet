@@ -1,0 +1,107 @@
+package org.soarin.timesheet.config;
+
+import jakarta.servlet.DispatcherType;
+import org.soarin.timesheet.account.AccountRole;
+import org.soarin.timesheet.account.ActiveAccountFilter;
+import org.soarin.timesheet.account.AdminAccountRepository;
+import org.soarin.timesheet.account.LoginAttemptService;
+import org.soarin.timesheet.account.LoginThrottleFilter;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.crypto.factory.PasswordEncoderFactories;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
+
+/**
+ * Who may see what, how admins sign in, and the browser security headers.
+ *
+ * <h2>Access rules (checked top to bottom - the first match wins)</h2>
+ * <table>
+ *   <caption>URL access</caption>
+ *   <tr><th>URLs</th><th>Who</th></tr>
+ *   <tr><td>{@code /}, kiosk page files, {@code /api/kiosk/**}</td><td>Everyone (it's the kiosk)</td></tr>
+ *   <tr><td>{@code /admin/login}, {@code /admin/setup}, admin stylesheet</td><td>Everyone (you must be able to reach the login page!)</td></tr>
+ *   <tr><td>{@code /admin/**}</td><td>Signed-in accounts with the ADMIN role</td></tr>
+ *   <tr><td>anything else</td><td>Nobody ("deny by default" - new URLs are locked until you add a rule)</td></tr>
+ * </table>
+ *
+ * <p>Someone who isn't signed in and opens an admin page is redirected to {@code /admin/login}.
+ *
+ * <h2>CSRF protection</h2>
+ * "Cross-site request forgery" is when another web page tricks your browser into submitting a
+ * form to our app while you're signed in. Spring Security blocks it by putting a secret token in
+ * every form; Thymeleaf adds that hidden field automatically to forms that use {@code th:action}.
+ * The kiosk API is exempt: it has no sign-in to abuse, and it only accepts JSON, which other
+ * sites can't send without permission.
+ *
+ * <h2>Adding a page</h2>
+ * Put admin pages under {@code /admin/...} and they are protected automatically. Public pages
+ * need an explicit {@code permitAll()} rule - think hard (FERPA) before adding one.
+ *
+ * <p>({@code @Bean} methods are explained in {@link TimeConfig}.)
+ */
+@Configuration(proxyBeanMethods = false)
+public class SecurityConfig {
+
+    /**
+     * Content-Security-Policy: the browser may only load scripts, styles and images from this
+     * app itself - no inline scripts, no outside sites. This makes cross-site-scripting bugs far
+     * harder to exploit. It's why the HTML templates contain no {@code <script>} blocks or
+     * {@code style="..."} attributes.
+     */
+    static final String CONTENT_SECURITY_POLICY =
+            "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+                    + "connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'";
+
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   LoginAttemptService loginAttempts,
+                                                   AdminAccountRepository accounts) throws Exception {
+        http
+                .authorizeHttpRequests(auth -> auth
+                        // Internal forwards (e.g. "/" -> index.html) and error pages are re-checked
+                        // by Spring Security; let them through so they render normally.
+                        .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                        // The kiosk.
+                        .requestMatchers("/", "/index.html", "/kiosk.js", "/kiosk.css", "/favicon.ico").permitAll()
+                        .requestMatchers("/api/kiosk/**").permitAll()
+                        // Reachable before signing in.
+                        .requestMatchers("/admin/login", "/admin/setup", "/admin/admin.css", "/error").permitAll()
+                        // Everything else under /admin needs an admin.
+                        .requestMatchers("/admin/**").hasRole(AccountRole.ADMIN.name())
+                        // Deny by default.
+                        .anyRequest().denyAll())
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/kiosk/**"))
+                .formLogin(form -> form
+                        .loginPage("/admin/login")            // our page (AdminLoginController)
+                        .loginProcessingUrl("/admin/login")   // where the form POSTs; handled by Spring Security
+                        .defaultSuccessUrl("/admin", true)
+                        .failureUrl("/admin/login?error"))
+                .logout(logout -> logout
+                        .logoutUrl("/admin/logout")           // must be a POST (with the CSRF token)
+                        .logoutSuccessUrl("/admin/login?logout"))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .frameOptions(frame -> frame.deny())
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
+                // Spring Security also adds "Cache-Control: no-store" (pages and API responses
+                // contain student data) and "X-Content-Type-Options: nosniff" by default.
+                .addFilterBefore(new LoginThrottleFilter(loginAttempts), UsernamePasswordAuthenticationFilter.class)
+                .addFilterBefore(new ActiveAccountFilter(accounts), AuthorizationFilter.class);
+        return http.build();
+    }
+
+    /**
+     * How passwords are hashed. The "delegating" encoder uses BCrypt today and stores hashes as
+     * {@code {bcrypt}...}; the prefix means we could move to a stronger algorithm later and old
+     * hashes would still work.
+     */
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return PasswordEncoderFactories.createDelegatingPasswordEncoder();
+    }
+}

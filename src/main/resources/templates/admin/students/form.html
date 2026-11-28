@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!--
+  Add / edit student form (StudentAdminController). The same template does both:
+  when the model has "existing" we're editing that student, otherwise adding a new one.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head(${existing} ? 'Edit student' : 'Add student')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/students}">&larr; All students</a></p>
+    <h1 th:text="${existing} ? 'Edit student' : 'Add student'">Add student</h1>
+
+    <p th:if="${existing != null and !existing.active}" class="flash error">
+        This student is inactive: their badge is not recognized at the kiosk.
+    </p>
+
+    <form th:action="${existing} ? @{/admin/students/{id}(id=${existing.id})} : @{/admin/students}"
+          th:object="${student}" method="post" class="stack">
+        <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
+
+        <label>Student ID (as printed on the badge)
+            <input type="text" th:field="*{studentNumber}" th:errorclass="invalid" required maxlength="32"
+                   autocomplete="off" autocapitalize="characters">
+            <span class="field-error" th:if="${#fields.hasErrors('studentNumber')}" th:errors="*{studentNumber}">Error</span>
+            <span class="hint" th:if="${existing}">Changing this (e.g. for a replacement badge) keeps all of the student's time history.</span>
+        </label>
+        <label>First name
+            <input type="text" th:field="*{firstName}" th:errorclass="invalid" required maxlength="100">
+            <span class="field-error" th:if="${#fields.hasErrors('firstName')}" th:errors="*{firstName}">Error</span>
+        </label>
+        <label>Last name
+            <input type="text" th:field="*{lastName}" th:errorclass="invalid" required maxlength="100">
+            <span class="field-error" th:if="${#fields.hasErrors('lastName')}" th:errors="*{lastName}">Error</span>
+        </label>
+        <label>Graduation year (optional)
+            <input type="number" th:field="*{graduationYear}" th:errorclass="invalid" min="1990" max="2100">
+            <span class="field-error" th:if="${#fields.hasErrors('graduationYear')}" th:errors="*{graduationYear}">Error</span>
+        </label>
+        <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add student'">Save</button>
+    </form>
+
+    <!-- Separate forms for (de)activating, because they're different actions from "save". -->
+    <section th:if="${existing}" class="danger-zone">
+        <h2>Kiosk access</h2>
+        <form th:if="${existing.active}" th:action="@{/admin/students/{id}/deactivate(id=${existing.id})}" method="post">
+            <p>Deactivating stops this badge working at the kiosk. Their time history is kept, and you
+                can reactivate them at any time.</p>
+            <button type="submit" class="danger">Deactivate student</button>
+        </form>
+        <form th:unless="${existing.active}" th:action="@{/admin/students/{id}/reactivate(id=${existing.id})}" method="post">
+            <button type="submit">Reactivate student</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

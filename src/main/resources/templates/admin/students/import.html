@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<!-- CSV roster upload (StudentAdminController.importCsv / StudentImportService). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Import students')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/students}">&larr; All students</a></p>
+    <h1>Import students from CSV</h1>
+
+    <!-- Result of an upload -->
+    <div th:if="${result != null and result.succeeded()}" class="flash success">
+        <strong>Import complete.</strong>
+        <span th:text="|${result.created()} added, ${result.updated()} updated, ${result.reactivated()} reactivated, ${result.unchanged()} unchanged.|">
+            3 added</span>
+    </div>
+    <div th:if="${result != null and !result.succeeded()}" class="flash error">
+        <strong>Nothing was imported.</strong> Fix these problems in the file and upload it again:
+        <ul>
+            <li th:each="e : ${result.errors()}"
+                th:text="${e.line() > 0} ? |Line ${e.line()}: ${e.message()}| : ${e.message()}">Line 2: problem</li>
+        </ul>
+    </div>
+
+    <!-- enctype="multipart/form-data" is required for file uploads. -->
+    <form th:action="@{/admin/students/import}" method="post" enctype="multipart/form-data" class="stack">
+        <label>CSV file
+            <input type="file" name="file" accept=".csv,text/csv" required>
+        </label>
+        <button type="submit" class="primary">Upload and import</button>
+    </form>
+
+    <h2>File format</h2>
+    <p>A header row, then one student per row. In Excel or Google Sheets use
+        <em>File &rarr; Save as / Download &rarr; CSV</em>.
+        <a th:href="@{/admin/students/import/template.csv}">Download an example file</a>.</p>
+    <pre class="example">student_number,first_name,last_name,graduation_year
+123456,Ada,Lovelace,2027
+A-778,Grace,Hopper,</pre>
+    <ul>
+        <li><code>graduation_year</code> is optional.</li>
+        <li>If a student ID already exists, that student's name and year are updated and they are reactivated.</li>
+        <li>Students who aren't in the file are left alone - nobody is deleted.</li>
+        <li>If any row has a problem, <strong>nothing</strong> is imported, so you can fix the file and try again safely.</li>
+    </ul>
+    <p class="hint">The file contains student records: delete your copy once the import is done.</p>
+</main>
+</body>
+</html>

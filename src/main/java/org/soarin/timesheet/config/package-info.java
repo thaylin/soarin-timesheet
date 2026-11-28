@@ -1,9 +1,10 @@
 /**
  * Application-wide wiring: settings ({@link org.soarin.timesheet.config.ShopProperties}),
- * the clock and calendar beans, background scheduling, and HTTP security headers.
+ * the clock and calendar beans, background scheduling, and security
+ * ({@link org.soarin.timesheet.config.SecurityConfig}: which URLs are public, admin sign-in,
+ * password hashing, CSRF, and browser security headers).
  *
- * <p>When the admin area is added, its Spring Security configuration (login, password hashing,
- * which URLs need a login) belongs here too. Keep {@code /} and {@code /api/kiosk/**} public and
- * require a login for everything under {@code /admin}.
+ * <p>Keep {@code /} and {@code /api/kiosk/**} public and everything under {@code /admin} behind
+ * a login. Anything else is denied by default.
  */
 package org.soarin.timesheet.config;

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- One-time first-run setup: create the first admin account (AdminSetupController). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('First-time setup')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Welcome! Create the first admin account</h1>
+    <p>This page only appears once. After this account is created, other admins can be added from
+        the <em>Accounts</em> page.</p>
+
+    <form th:action="@{/admin/setup}" th:object="${form}" method="post" class="stack">
+        <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
+
+        <label>Username
+            <input type="text" th:field="*{username}" autocomplete="username" autocapitalize="none"
+                   required minlength="3" maxlength="50">
+            <span class="hint">3-50 characters: letters, digits, dots, dashes or underscores.</span>
+        </label>
+        <label>Display name
+            <input type="text" th:field="*{displayName}" required maxlength="100">
+            <span class="hint">How you'll appear in the admin area, e.g. "Coach Smith".</span>
+        </label>
+        <label>Password
+            <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="12">
+            <span class="hint">At least 12 characters. A short phrase like "robots build on saturdays" works well.</span>
+        </label>
+        <label>Confirm password
+            <input type="password" th:field="*{confirmPassword}" autocomplete="new-password" required minlength="12">
+        </label>
+        <button type="submit" class="primary">Create admin account</button>
+    </form>
+</main>
+</body>
+</html>

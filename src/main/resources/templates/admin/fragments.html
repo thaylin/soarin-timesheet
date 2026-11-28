@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!--
+  Shared pieces ("fragments") reused by every admin page, so the header and styling are defined
+  once. A page pulls one in with, for example:
+      <head th:replace="~{admin/fragments :: head('Students')}"></head>
+      <header th:replace="~{admin/fragments :: nav}"></header>
+
+  Thymeleaf basics used across the admin templates:
+    th:text="${x}"      put the value of x here (HTML-escaped, so names can't inject code)
+    th:if="${cond}"     only render this element when cond is true
+    th:each="s : ${list}"  repeat this element for each item
+    th:href / th:action="@{/path}"  build a link; th:action also adds the hidden CSRF token to forms
+    th:object + th:field="*{name}"  bind a form field to a Java object's property
+    sec:authorize / sec:authentication  ask Spring Security about the signed-in user
+
+  No inline <script> or style="..." anywhere: the Content-Security-Policy blocks them.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' · Soarin Admin'">Soarin Admin</title>
+    <link rel="stylesheet" th:href="@{/admin/admin.css}">
+</head>
+
+<body>
+
+<header th:fragment="nav" class="topbar">
+    <a class="brand" th:href="@{/admin}">Soarin Admin</a>
+    <nav sec:authorize="isAuthenticated()">
+        <a th:href="@{/admin/students}">Students</a>
+        <a th:href="@{/admin/accounts}">Accounts</a>
+    </nav>
+    <div class="who" sec:authorize="isAuthenticated()">
+        <span>Signed in as <strong sec:authentication="name">user</strong></span>
+        <a th:href="@{/admin/account/password}">Change password</a>
+        <!-- Signing out must be a POST with the CSRF token, so it's a tiny form, not a link. -->
+        <form th:action="@{/admin/logout}" method="post" class="inline">
+            <button type="submit" class="link">Sign out</button>
+        </form>
+    </div>
+</header>
+
+<!-- One-off success/error messages (set by controllers as "message" / "error"). -->
+<div th:fragment="flash">
+    <p class="flash success" th:if="${message}" th:text="${message}">Saved.</p>
+    <p class="flash error" th:if="${error}" th:text="${error}">Something went wrong.</p>
+</div>
+
+</body>
+</html>

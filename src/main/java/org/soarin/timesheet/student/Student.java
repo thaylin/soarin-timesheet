@@ -10,6 +10,7 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * A student on the team roster. This is an education record under FERPA: keep the set of
@@ -67,8 +68,30 @@ public class Student {
 
     public Student(String studentNumber, String firstName, String lastName) {
         this.studentNumber = normalizeStudentNumber(studentNumber);
-        this.firstName = firstName;
-        this.lastName = lastName;
+        this.firstName = firstName == null ? null : firstName.strip();
+        this.lastName = lastName == null ? null : lastName.strip();
+    }
+
+    /**
+     * Changes the roster details (used by the admin area and the CSV import). The student ID can
+     * change too - e.g. when a badge is replaced - and their time history stays attached, because
+     * time entries point at the internal {@link #getId() id}, not the student number.
+     *
+     * @return true if anything actually changed
+     */
+    public boolean updateDetails(String studentNumber, String firstName, String lastName, Integer graduationYear) {
+        String newNumber = normalizeStudentNumber(studentNumber);
+        String newFirst = firstName.strip();
+        String newLast = lastName.strip();
+        boolean changed = !newNumber.equals(this.studentNumber)
+                || !newFirst.equals(this.firstName)
+                || !newLast.equals(this.lastName)
+                || !Objects.equals(graduationYear, this.graduationYear);
+        this.studentNumber = newNumber;
+        this.firstName = newFirst;
+        this.lastName = newLast;
+        this.graduationYear = graduationYear;
+        return changed;
     }
 
     /**

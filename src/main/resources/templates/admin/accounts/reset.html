@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!-- Set a new password for another admin who forgot theirs (AccountAdminController.reset). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Set password')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/accounts}">&larr; All accounts</a></p>
+    <h1>Set a new password for <span class="mono" th:text="${account.username}">chris</span></h1>
+    <p>Tell them the new password in person and ask them to change it after signing in.</p>
+
+    <form th:action="@{/admin/accounts/{id}/password(id=${account.id})}" method="post" class="stack">
+        <label>New password
+            <input type="password" name="password" autocomplete="new-password" required minlength="12">
+            <span class="hint">At least 12 characters.</span>
+        </label>
+        <label>Confirm new password
+            <input type="password" name="confirmPassword" autocomplete="new-password" required minlength="12">
+        </label>
+        <button type="submit" class="primary">Set password</button>
+    </form>
+</main>
+</body>
+</html>
