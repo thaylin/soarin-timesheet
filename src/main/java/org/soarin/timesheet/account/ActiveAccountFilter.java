@@ -10,6 +10,7 @@ import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Makes deactivating an account take effect <b>immediately</b>.
@@ -29,9 +30,11 @@ public class ActiveAccountFilter extends OncePerRequestFilter {
         this.accounts = accounts;
     }
 
+    /** Only admin-area requests are checked; the kiosk is never slowed down by this. */
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getServletPath().startsWith("/admin");
+        // UrlPathHelper gives the path inside the app reliably (getServletPath() can be empty).
+        return !UrlPathHelper.defaultInstance.getPathWithinApplication(request).startsWith("/admin");
     }
 
     @Override

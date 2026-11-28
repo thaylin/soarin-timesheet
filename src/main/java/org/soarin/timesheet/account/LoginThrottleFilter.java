@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 /**
  * Blocks sign-in attempts for a username that is in its lock-out period (see
@@ -28,8 +29,10 @@ public class LoginThrottleFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        // UrlPathHelper gives the path inside the app (e.g. "/admin/login") reliably, whatever
+        // the server setup. (getServletPath() is empty in some setups, including test runs.)
         boolean isLoginPost = "POST".equals(request.getMethod())
-                && "/admin/login".equals(request.getServletPath());
+                && "/admin/login".equals(UrlPathHelper.defaultInstance.getPathWithinApplication(request));
         if (isLoginPost && attempts.isLocked(request.getParameter("username"))) {
             response.sendRedirect(request.getContextPath() + "/admin/login?locked");
             return;
