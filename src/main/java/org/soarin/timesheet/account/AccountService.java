@@ -117,12 +117,20 @@ public class AccountService {
     }
 
     /**
-     * Sets a new password for someone else's account (e.g. they forgot theirs). Tell them the
-     * new password in person and ask them to change it after signing in.
+     * Sets a new password for <em>someone else's</em> account (e.g. they forgot theirs). Tell them
+     * the new password in person and ask them to change it after signing in.
+     *
+     * <p>Refuses to reset the actor's own account: that must go through
+     * {@link #changeOwnPassword}, which asks for the current password. Otherwise anyone at an
+     * unattended, signed-in computer could take over the owner's account via the reset page.
      */
     @Transactional
     public void resetPassword(long accountId, String newPassword, String actorUsername) {
         AdminAccount account = find(accountId);
+        if (isSelf(account, actorUsername)) {
+            throw new AccountException(
+                    "To change your own password, use \"Change password\" (it asks for your current password).");
+        }
         requireAcceptablePassword(newPassword, account.getUsername());
         account.changePasswordHash(passwordEncoder.encode(newPassword));
         log.info("Admin '{}' reset the password of account '{}' (id {})",
@@ -137,7 +145,7 @@ public class AccountService {
     public void setActive(long accountId, boolean active, String actorUsername) {
         AdminAccount account = find(accountId);
         if (!active) {
-            if (account.getUsername().equals(AdminAccount.normalizeUsername(actorUsername))) {
+            if (isSelf(account, actorUsername)) {
                 throw new AccountException("You can't deactivate your own account.");
             }
             if (account.isActive() && account.getRole() == AccountRole.ADMIN
@@ -158,6 +166,11 @@ public class AccountService {
     }
 
     // ---- helpers --------------------------------------------------------------------------
+
+    /** True if {@code account} belongs to the person doing the action. */
+    private static boolean isSelf(AdminAccount account, String actorUsername) {
+        return account.getUsername().equals(AdminAccount.normalizeUsername(actorUsername));
+    }
 
     private AdminAccount find(long accountId) {
         return accounts.findById(accountId).orElseThrow(() -> new AccountException("Account not found."));

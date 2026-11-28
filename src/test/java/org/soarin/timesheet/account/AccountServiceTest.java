@@ -90,6 +90,17 @@ class AccountServiceTest extends IntegrationTest {
     }
 
     @Test
+    void youCannotResetYourOwnPasswordWithoutTheCurrentOne() {
+        AdminAccount chris = createAdmin("chris");
+
+        assertThatThrownBy(() -> accountService.resetPassword(chris.getId(), "attacker chosen passphrase", "CHRIS"))
+                .isInstanceOf(AccountException.class)
+                .hasMessageContaining("Change password");
+        String stored = accounts.findById(chris.getId()).orElseThrow().getPasswordHash();
+        assertThat(passwordEncoder.matches(TEST_PASSWORD, stored)).isTrue();
+    }
+
+    @Test
     void youCannotDeactivateYourself() {
         AdminAccount chris = createAdmin("chris");
         createAdmin("pat");

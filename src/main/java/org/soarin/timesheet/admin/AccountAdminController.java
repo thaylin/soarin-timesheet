@@ -82,9 +82,18 @@ public class AccountAdminController {
 
     // ---- reset someone else's password -----------------------------------------------------
 
+    /**
+     * Shows the reset form for someone else's account. For your own account you're sent to
+     * "Change password" instead, which checks your current password (the service enforces this
+     * too, so it can't be bypassed by posting the form directly).
+     */
     @GetMapping("/admin/accounts/{id}/password")
-    public String resetForm(@PathVariable long id, Model model) {
-        model.addAttribute("account", findForDisplay(id));
+    public String resetForm(@PathVariable long id, Model model, Principal admin) {
+        AdminAccount account = findForDisplay(id);
+        if (account.getUsername().equals(AdminAccount.normalizeUsername(admin.getName()))) {
+            return "redirect:/admin/account/password";
+        }
+        model.addAttribute("account", account);
         return "admin/accounts/reset";
     }
 

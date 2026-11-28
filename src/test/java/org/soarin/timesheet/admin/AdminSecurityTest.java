@@ -193,6 +193,29 @@ class AdminSecurityTest extends IntegrationTest {
                     .andExpect(redirectedUrl("/admin/login?deactivated"));
         }
 
+        /**
+         * Someone at an unattended, signed-in computer must not be able to change the owner's
+         * password without knowing the current one (Codex review on PR #2).
+         */
+        @Test
+        void theResetPageCannotBeUsedOnYourOwnAccount() throws Exception {
+            AdminAccount chris = createAdmin("chris");
+
+            mvc.perform(get("/admin/accounts/" + chris.getId() + "/password").with(admin("chris")))
+                    .andExpect(redirectedUrl("/admin/account/password"));
+
+            mvc.perform(post("/admin/accounts/" + chris.getId() + "/password").with(admin("chris")).with(csrf())
+                            .param("password", "attacker chosen passphrase")
+                            .param("confirmPassword", "attacker chosen passphrase"))
+                    .andExpect(status().isOk());
+
+            // The old password still works; the attacker's doesn't.
+            mvc.perform(formLogin("/admin/login").user("chris").password(TEST_PASSWORD))
+                    .andExpect(authenticated());
+            mvc.perform(formLogin("/admin/login").user("chris").password("attacker chosen passphrase"))
+                    .andExpect(unauthenticated());
+        }
+
         @Test
         void signOut() throws Exception {
             createAdmin("chris");
@@ -207,7 +230,8 @@ class AdminSecurityTest extends IntegrationTest {
 
         @Test
         void allAdminPagesLoad() throws Exception {
-            AdminAccount chris = createAdmin("chris");
+            createAdmin("chris");
+            AdminAccount pat = createAdmin("pat");
             Student ada = createStudent("123456", "Ada", "Lovelace");
 
             String[] pages = {
@@ -219,7 +243,7 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/students/import",
                     "/admin/accounts",
                     "/admin/accounts/new",
-                    "/admin/accounts/" + chris.getId() + "/password",
+                    "/admin/accounts/" + pat.getId() + "/password",
                     "/admin/account/password",
             };
             for (String page : pages) {
