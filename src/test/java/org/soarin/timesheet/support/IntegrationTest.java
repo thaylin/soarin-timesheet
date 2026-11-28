@@ -6,6 +6,9 @@ import java.time.ZoneId;
 import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.soarin.timesheet.account.AccountRole;
+import org.soarin.timesheet.account.AccountService;
+import org.soarin.timesheet.account.AdminAccount;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentRepository;
 import org.soarin.timesheet.timelog.TimeEntry;
@@ -43,13 +46,30 @@ public abstract class IntegrationTest {
     protected TimeEntryRepository entries;
 
     @Autowired
+    protected AccountService accountService;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     /** Runs before every test: empty tables and a known starting time (a plain winter weekday). */
     @BeforeEach
     protected void resetDatabaseAndClock() {
-        jdbc.execute("TRUNCATE time_entry, student RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE time_entry, student, admin_account RESTART IDENTITY CASCADE");
         setNow("2026-01-15T15:00");
+    }
+
+    /** A password that satisfies the password policy, used for test accounts. */
+    protected static final String TEST_PASSWORD = "correct horse battery staple";
+
+    /**
+     * Creates an active ADMIN account with {@link #TEST_PASSWORD}.
+     *
+     * <p>Tests that act "as" an admin with Spring Security's {@code user("name")} helper must create
+     * the matching account first, because {@code ActiveAccountFilter} checks the account exists
+     * and is active on every admin request.
+     */
+    protected AdminAccount createAdmin(String username) {
+        return accountService.createAccount(username, "Test " + username, TEST_PASSWORD, AccountRole.ADMIN, "test");
     }
 
     /** Converts a New York wall-clock time to an instant (not for the ambiguous fall-back hour). */

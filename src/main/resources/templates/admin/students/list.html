@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Student roster list and search (StudentAdminController.list). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Students')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+
+    <div class="title-row">
+        <h1>Students</h1>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/students/new}">Add student</a>
+            <a class="button" th:href="@{/admin/students/import}">Import CSV</a>
+        </div>
+    </div>
+
+    <!-- A GET form: the search ends up in the URL (?q=...), which is fine here because only
+         signed-in admins can load this page. -->
+    <form th:action="@{/admin/students}" method="get" class="search">
+        <input type="search" name="q" th:value="${q}" placeholder="Search by name or student ID" aria-label="Search">
+        <select name="show" aria-label="Which students">
+            <option value="ACTIVE" th:selected="${show.name() == 'ACTIVE'}">Active</option>
+            <option value="INACTIVE" th:selected="${show.name() == 'INACTIVE'}">Inactive</option>
+            <option value="ALL" th:selected="${show.name() == 'ALL'}">All</option>
+        </select>
+        <button type="submit">Search</button>
+    </form>
+
+    <p th:if="${#lists.isEmpty(students)}" class="empty">
+        No students found.
+        <a th:href="@{/admin/students/new}">Add one</a> or <a th:href="@{/admin/students/import}">import a CSV</a>.
+    </p>
+
+    <table th:unless="${#lists.isEmpty(students)}">
+        <thead>
+        <tr>
+            <th>Last name</th>
+            <th>First name</th>
+            <th>Student ID</th>
+            <th>Grad year</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${students}" th:classappend="${s.active} ? '' : 'inactive'">
+            <td th:text="${s.lastName}">Lovelace</td>
+            <td th:text="${s.firstName}">Ada</td>
+            <td class="mono" th:text="${s.studentNumber}">123456</td>
+            <td th:text="${s.graduationYear} ?: '-'">2027</td>
+            <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>
+            <td><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">Edit</a></td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint" th:unless="${#lists.isEmpty(students)}" th:text="${#lists.size(students)} + ' shown'">3 shown</p>
+</main>
+</body>
+</html>

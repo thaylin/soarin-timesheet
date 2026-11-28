@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!-- Add another admin account (AccountAdminController.create). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Add admin')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <p><a th:href="@{/admin/accounts}">&larr; All accounts</a></p>
+    <h1>Add an admin</h1>
+    <p>Choose a temporary password, tell it to them in person, and ask them to change it after
+        signing in (<em>Change password</em> at the top of every page).</p>
+
+    <form th:action="@{/admin/accounts}" th:object="${form}" method="post" class="stack">
+        <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
+        <label>Username
+            <input type="text" th:field="*{username}" autocomplete="off" autocapitalize="none"
+                   required minlength="3" maxlength="50">
+            <span class="hint">3-50 characters: letters, digits, dots, dashes or underscores.</span>
+        </label>
+        <label>Display name
+            <input type="text" th:field="*{displayName}" required maxlength="100">
+        </label>
+        <label>Temporary password
+            <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="12">
+            <span class="hint">At least 12 characters.</span>
+        </label>
+        <label>Confirm password
+            <input type="password" th:field="*{confirmPassword}" autocomplete="new-password" required minlength="12">
+        </label>
+        <button type="submit" class="primary">Create account</button>
+    </form>
+</main>
+</body>
+</html>

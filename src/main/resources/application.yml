@@ -35,9 +35,26 @@ spring:
   flyway:
     enabled: true
 
+  # Admin CSV uploads: a roster of a few hundred students is a few kilobytes, so 1 MB is plenty
+  # and stops someone uploading something huge by mistake.
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 1MB
+
 server:
   port: 8080
   shutdown: graceful
+  servlet:
+    session:
+      # Admins are signed out after 30 minutes without clicking anything - important on shared
+      # shop computers.
+      timeout: 30m
+      cookie:
+        # The session cookie can't be read by JavaScript, and is never sent along with requests
+        # that start on other websites.
+        http-only: true
+        same-site: strict
   error:
     # Never put exception details or stack traces in HTTP error responses.
     include-message: never

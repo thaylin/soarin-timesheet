@@ -15,15 +15,20 @@ If you only read one section, read [The rules that keep this app correct](#the-r
  │ Kiosk browser        │  POST /api/kiosk/scan     │ Spring Boot app (Java)  │  ───────────▶  │ PostgreSQL   │
  │ index.html/kiosk.js  │  ───────────────────────▶ │  container "app"        │                │ container    │
  │ + USB barcode scanner│  ◀─── JSON result ─────── │  port 8080              │                │ "db"         │
- └──────────────────────┘                           └─────────────────────────┘                │ volume pgdata│
-                                                                                               └──────────────┘
+ └──────────────────────┘                           │                         │                │ volume pgdata│
+ ┌──────────────────────┐   GET/POST /admin/...     │  Spring Security checks │                └──────────────┘
+ │ Admin's browser      │  ───────────────────────▶ │  the login, Thymeleaf   │
+ │ (any LAN computer)   │  ◀─── HTML pages ──────── │  renders the pages      │
+ └──────────────────────┘                           └─────────────────────────┘
 ```
 
 - **Kiosk page** - plain HTML/CSS/JavaScript in `src/main/resources/static/`. No framework,
-  nothing to build. The barcode scanner "types" into the page like a keyboard.
-- **Spring Boot app** - one Java program that serves the page, handles scans, and runs the
-  midnight auto sign-out job.
-- **PostgreSQL** - stores students and time entries. Its schema is defined by SQL files in
+  nothing to build. The barcode scanner "types" into the page like a keyboard. Public.
+- **Admin area** - server-rendered HTML pages (Thymeleaf templates in
+  `src/main/resources/templates/admin/`) behind a password login. No JavaScript at all.
+- **Spring Boot app** - one Java program that serves both, handles scans, checks admin
+  sign-ins, and runs the midnight auto sign-out job.
+- **PostgreSQL** - stores students, time entries and admin accounts. Its schema is defined by SQL files in
   `src/main/resources/db/migration/`, applied automatically by Flyway at startup.
 - **Docker Compose** - runs the two containers together on the Pi (`docker-compose.yml`).
 
@@ -53,9 +58,11 @@ explaining what it does and why - read the code alongside this guide.
 | Package | Classes | Responsibility |
 |---|---|---|
 | *(root)* | `TimesheetApplication` | `main()` - starts Spring Boot. |
-| `config` | `ShopProperties`, `TimeConfig`, `SchedulingConfig`, `SecurityHeadersFilter` | Settings, the shared `Clock`, turning on scheduled jobs, HTTP security headers. |
+| `config` | `ShopProperties`, `TimeConfig`, `SchedulingConfig`, `SecurityConfig` | Settings, the shared `Clock`, turning on scheduled jobs, **who may see which URL**, password hashing, browser security headers. |
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
-| `student` | `Student`, `StudentRepository` | The roster. |
+| `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
+| `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in `student` / `account`). |
 | `timelog` | `TimeEntry`, `CloseReason`, `TimeEntryRepository`, `AutoCloseService`, `AutoCloseScheduler` | The time log and the midnight auto sign-out. |
 | `kiosk` | `KioskController`, `KioskService`, `ScanResult`, `ScanOutcome` | The public kiosk: HTTP endpoint and sign-in/out rules. |
 | `demo` | `DemoDataSeeder` | Fake students for the `demo` profile. |
@@ -106,8 +113,21 @@ created_at/updated_at timestamptz         version        integer (optimistic loc
   before sign-in (`CHECK` constraints). Even buggy code can't store impossible data.
 - Students are never deleted (`ON DELETE RESTRICT`); set `active = false` instead.
 
+```
+admin_account   (V2 - adults who can sign in to /admin; students never have accounts)
+───────────────────────────────────────────────
+id              bigint PK
+username        varchar(50) UNIQUE, lower-case
+display_name    varchar(100)
+password_hash   varchar(255)   "{bcrypt}$2a$..." - never the password itself
+role            ADMIN | MENTOR (MENTOR reserved, not granted yet)
+active          boolean        deactivated = can't sign in
+last_login_at, created_at, updated_at  timestamptz
+```
+
 The full, commented schema is in
-[`src/main/resources/db/migration/V1__init.sql`](../src/main/resources/db/migration/V1__init.sql).
+[`V1__init.sql`](../src/main/resources/db/migration/V1__init.sql) and
+[`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql).
 
 ---
 
@@ -144,6 +164,54 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
 10. Entities and migrations must match - Hibernate checks at startup
     (`ddl-auto: validate`) and refuses to start otherwise.
 
+### Security (admin area)
+
+11. **Deny by default.** `SecurityConfig` ends with `anyRequest().denyAll()`. A new URL is
+    unreachable until you add a rule. Put admin pages under `/admin/...` and they're protected
+    automatically.
+12. **Rules live in services, not controllers.** "Can't deactivate the last admin", "student
+    IDs must be unique", password length... are enforced in `AccountService` / `StudentService`,
+    so a new page or import can't skip them.
+13. **Never handle plain passwords** beyond passing them to `AccountService`. Never log them,
+    never put them back into a page (`AccountForm.clearPasswords()`).
+14. **Every change-making request is a POST with a CSRF token** - use `th:action` on forms and
+    Thymeleaf adds the token. Never change data in a GET handler.
+
+---
+
+## 4b. How the admin area works
+
+### Signing in
+
+1. Someone opens `/admin`. Spring Security sees they aren't signed in and redirects to
+   `/admin/login` (`AdminLoginController` shows `templates/admin/login.html`).
+   - If there are **no accounts at all**, the login page redirects to `/admin/setup` instead
+     (`AdminSetupController`), the one-time "create the first admin" screen.
+2. The login form POSTs to `/admin/login`. That URL has no controller of ours:
+   - `LoginThrottleFilter` first refuses it if the username is locked out (5 recent failures).
+   - Spring Security calls `AccountUserDetailsService.loadUserByUsername`, then checks the typed
+     password against the stored BCrypt hash.
+   - Success or failure is published as an event; `LoginEvents` updates the lock-out counter and
+     `last_login_at`, and logs it.
+3. On success the browser gets a session cookie and is sent to `/admin`.
+4. On every later admin request, `ActiveAccountFilter` re-checks the account is still active,
+   then the URL rules in `SecurityConfig` decide whether the role may see the page.
+
+### A typical admin page (Post/Redirect/Get)
+
+```
+GET  /admin/students/new      → controller puts an empty StudentDetails in the Model
+                              → templates/admin/students/form.html renders the form
+POST /admin/students          → Spring binds the form fields into StudentDetails,
+                                @Valid runs its validation annotations
+       ├─ errors?             → re-render the form with messages next to fields
+       └─ OK                  → StudentService.create(...) (rules + save + log)
+                              → redirect:/admin/students with a one-off "flash" message
+GET  /admin/students          → list page shows the message once
+```
+
+Redirecting after a successful POST means pressing refresh can't submit the form twice.
+
 ---
 
 ## 5. Spring Boot in five minutes
@@ -167,10 +235,23 @@ Spring Boot does a lot "by magic". Here's what the annotations you'll see actual
 | `@ConditionalOnProperty`, `@Profile` | Only create this bean when a setting/profile is on. |
 | `@PostMapping`, `@RequestBody` | Handle `POST` requests; turn the JSON body into a Java object. |
 | `@ExceptionHandler` | Turn a specific exception into a specific HTTP response. |
+| `@Controller` (vs `@RestController`) | Methods return a **template name** to render as HTML (e.g. `"admin/students/list"`), or `"redirect:/somewhere"`. |
+| `Model` / `model.addAttribute("x", value)` | Hands values to the template, where they're `${x}`. |
+| `@ModelAttribute("student") StudentDetails form` | Fill this object from the submitted form fields (matching names), and expose it to the template as `student`. |
+| `@Valid` + `BindingResult` | Run the validation annotations (`@NotBlank`, `@Size`, `@Pattern`...) and collect the problems instead of failing. |
+| `RedirectAttributes.addFlashAttribute` | A message that survives one redirect, then disappears. |
+| `@PathVariable` / `@RequestParam` | Take a value from the URL path (`/students/{id}`) or the query string/form (`?q=...`). |
+| `SecurityFilterChain` bean | Spring Security's configuration: URL rules, login page, logout, headers, extra filters. |
+| `UserDetailsService` | How Spring Security looks up an account by username at sign-in. |
+| `PasswordEncoder` | Hashes passwords and checks a typed password against a stored hash. |
+| `@EventListener` | Run this method whenever an event of the parameter's type is published (e.g. a failed sign-in). |
 
 Good references: the [Spring Boot reference guide](https://docs.spring.io/spring-boot/reference/),
-[Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/), and
-[Flyway](https://documentation.red-gate.com/fd).
+[Spring Data JPA](https://docs.spring.io/spring-data/jpa/reference/),
+[Spring Security](https://docs.spring.io/spring-security/reference/),
+[Thymeleaf + Spring](https://www.thymeleaf.org/doc/tutorials/3.1/thymeleafspring.html), and
+[Flyway](https://documentation.red-gate.com/fd). `templates/admin/fragments.html` has a
+cheat-sheet of the Thymeleaf attributes used in this project.
 
 ---
 
@@ -187,6 +268,12 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `kiosk/KioskServiceTest` | Integration (real DB) | Toggle, today's hours, 60 s duplicate suppression, unknown/inactive/junk IDs, New York vs UTC day, stale entries, DST. |
 | `timelog/AutoCloseServiceTest` | Integration | Midnight auto-close, idempotency, Pi-off-for-days catch-up, all four DST midnights. |
 | `kiosk/KioskControllerTest` | Integration (HTTP) | JSON shape, privacy (no full name/ID in responses, no read endpoints), JSON-only, security headers. |
+| `account/PasswordPolicyTest` | Unit | Minimum/maximum length, password ≠ username. |
+| `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too. |
+| `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
+| `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
+| `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
+| `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
 
 Integration tests extend `support/IntegrationTest`, which starts the app once against a
 throwaway PostgreSQL container, turns the scheduler off, empties the tables and resets the fake
@@ -195,6 +282,16 @@ clock before every test. To control time in a test:
 ```java
 setNow("2026-11-14T23:59");             // New York local time
 clock.advance(Duration.ofSeconds(30));  // move forward
+```
+
+To test an admin page, create the account first, then act as it:
+
+```java
+createAdmin("chris");                                   // real account (ActiveAccountFilter checks it)
+mvc.perform(post("/admin/students")
+        .with(user("chris").roles("ADMIN"))             // "signed in as chris"
+        .with(csrf())                                   // include the CSRF token, like a real form
+        .param("studentNumber", "123").param("firstName", "Ada").param("lastName", "Lovelace"));
 ```
 
 **When you fix a bug, first write a test that fails because of it.** When you add a rule, add
@@ -208,20 +305,34 @@ These are suggestions to keep the code consistent - adapt as needed.
 
 ### Adding a database column or table
 
-1. Create `src/main/resources/db/migration/V2__add_student_group.sql` (next number, short
+1. Create `src/main/resources/db/migration/V3__add_student_group.sql` (next number, short
    description, two underscores).
 2. Update/add the entity class to match.
 3. Run `mvn verify` - Hibernate validation will tell you if they don't match.
 
-### Admin area (password protected)
+### Adding an admin page or section
 
-1. Add `spring-boot-starter-security` to `pom.xml`.
-2. Create `config/SecurityConfig.java`: permit `/`, `/kiosk.*`, `/index.html` and
-   `/api/kiosk/**` without login; require login for `/admin/**` and `/api/admin/**`; use form
-   login and BCrypt password hashes. Keep CSRF protection on for the admin area.
-3. Create an `admin` table (and a migration) for admin/mentor accounts - don't hard-code passwords.
-4. Put admin controllers in their own package (e.g. `org.soarin.timesheet.admin`).
-5. Consider server-rendered pages with `spring-boot-starter-thymeleaf` - no JavaScript build needed.
+1. Put the rules in a service (e.g. `timelog/CorrectionService`) with `@Transactional` methods
+   that take the acting admin's username and log what they did.
+2. Add a controller in `org.soarin.timesheet.admin` mapped under `/admin/...` (protected
+   automatically). Follow `StudentAdminController`: GET shows a form, POST validates, calls the
+   service, then redirects with a flash message.
+3. Add templates under `templates/admin/<section>/`, starting each with the `head`/`nav`
+   fragments from `templates/admin/fragments.html`. No inline scripts or styles (CSP).
+4. Add a link in the `nav` fragment and a card on `templates/admin/home.html`.
+5. Add the page to `AdminSecurityTest.EveryPageRenders` and write tests for the rules.
+
+### Mentor accounts (read-only)
+
+The groundwork is there: `AccountRole.MENTOR` exists in Java and in the database constraint.
+
+1. Let admins choose the role on "Add admin" (`AccountAdminController.create`, `accounts/new.html`).
+2. In `SecurityConfig`, before the `/admin/**` rule, allow mentors to *read*:
+   `.requestMatchers(HttpMethod.GET, "/admin", "/admin/students", ...).hasAnyRole("ADMIN", "MENTOR")`.
+   Keep every POST `hasRole("ADMIN")`.
+3. Hide admin-only buttons in templates with `sec:authorize="hasRole('ADMIN')"`.
+4. Make `AccountService.setActive`'s "last active admin" rule count only ADMINs (it already does).
+5. Test that a mentor gets 403 on every POST.
 
 ### Manual timesheet corrections
 
@@ -233,7 +344,10 @@ These are suggestions to keep the code consistent - adapt as needed.
 
 ### Mentors, administrators, groups, hour requirements, forms
 
-- New entities + tables, each in its own package. Mentors are not students - give them their own table.
+- New entities + tables, each in its own package. Mentors are not students: their *login* is an
+  `admin_account` with role MENTOR (above); if mentors also scan in for "Mentor time", give them
+  their own `mentor` table (badge number, name, link to their account) rather than mixing them
+  into `student`.
 - Group membership: a `student_group` table and a `student_group_member` join table.
 - Required hours per group: a column on the group table, plus a report service that sums
   time with `TimeEntryRepository.findOverlapping` and `ShopCalendar`.

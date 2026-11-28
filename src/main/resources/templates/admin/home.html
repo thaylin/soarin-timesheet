@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<!-- Admin dashboard (AdminHomeController). Add a card here for each new admin section. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Dashboard')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <h1>Dashboard</h1>
+
+    <section class="cards">
+        <a class="card" th:href="@{/admin/students}">
+            <span class="number" th:text="${activeStudents}">0</span>
+            <span class="label">active students</span>
+        </a>
+        <div class="card">
+            <span class="number" th:text="${signedInNow}">0</span>
+            <span class="label">signed in right now</span>
+        </div>
+        <div class="card">
+            <span class="number" th:text="${needsReview}">0</span>
+            <span class="label">time entries needing review</span>
+            <span class="hint">e.g. auto signed out at midnight. A correction screen is coming in a later update.</span>
+        </div>
+    </section>
+
+    <h2>Quick links</h2>
+    <ul class="links">
+        <li><a th:href="@{/admin/students/new}">Add a student</a></li>
+        <li><a th:href="@{/admin/students/import}">Import students from a CSV file</a></li>
+        <li><a th:href="@{/admin/accounts}">Manage admin accounts</a></li>
+    </ul>
+</main>
+</body>
+</html>

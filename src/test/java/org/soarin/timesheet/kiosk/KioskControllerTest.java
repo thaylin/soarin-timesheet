@@ -42,7 +42,7 @@ class KioskControllerTest extends IntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body("123456")))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(header().string("Cache-Control", containsString("no-store")))
                 .andExpect(jsonPath("$.status").value("SIGNED_IN"))
                 .andExpect(jsonPath("$.displayName").value("Ada L."))
                 .andExpect(jsonPath("$.todayHours").value("0h 00m"))

@@ -44,6 +44,12 @@ public interface TimeEntryRepository extends JpaRepository<TimeEntry, Long> {
                                     @Param("from") Instant from,
                                     @Param("to") Instant to);
 
+    /** How many students are signed in right now (admin dashboard). */
+    long countBySignedOutAtIsNull();
+
+    /** How many entries are waiting for an admin to check them, e.g. midnight auto sign-outs (admin dashboard). */
+    long countByNeedsReviewTrue();
+
     /** Entries still open that were started before {@code cutoff} (i.e. on an earlier shop day). */
     @Query("select e from TimeEntry e where e.signedOutAt is null and e.signedInAt < :cutoff")
     List<TimeEntry> findOpenStartedBefore(@Param("cutoff") Instant cutoff);

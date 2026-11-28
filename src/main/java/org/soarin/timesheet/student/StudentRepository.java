@@ -1,6 +1,8 @@
 package org.soarin.timesheet.student;
 
 import jakarta.persistence.LockModeType;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -14,12 +16,12 @@ import org.springframework.data.repository.query.Param;
  * implementing it in our code. At startup Spring Data generates the implementation. By extending
  * {@link JpaRepository} we get {@code save}, {@code findById}, {@code findAll}, {@code count},
  * {@code delete}, etc. for free. Extra queries are added either by naming a method following
- * Spring Data's conventions (e.g. {@code findByLastName(String)}), or with an explicit
+ * Spring Data's conventions (e.g. {@code findByStudentNumber(String)}), or with an explicit
  * {@code @Query} in JPQL (a SQL-like language that uses Java class/field names rather than
  * table/column names), as below.
  *
- * <p>The future admin area will add roster queries here (search, list by graduation year, ...).
- * Those must never be reachable from the kiosk controller.
+ * <p><b>FERPA:</b> the roster queries ({@link #search}, {@link #findByStudentNumber}) are for the
+ * password-protected admin area only. Never call them from the kiosk package.
  */
 public interface StudentRepository extends JpaRepository<Student, Long> {
 
@@ -37,4 +39,32 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Student s where s.studentNumber = :studentNumber and s.active = true")
     Optional<Student> findActiveByStudentNumberForUpdate(@Param("studentNumber") String studentNumber);
+
+    /** Any student (active or not) with this normalized ID. Admin use only. */
+    Optional<Student> findByStudentNumber(String studentNumber);
+
+    /** Number of students who can currently sign in (for the admin dashboard). */
+    long countByActiveTrue();
+
+    /**
+     * Admin roster search, sorted by last name then first name.
+     *
+     * @param activeStates which students to include: {@code [true]} = active only,
+     *                     {@code [false]} = inactive only, {@code [true, false]} = everyone
+     * @param namePattern  a lower-case SQL LIKE pattern for names, e.g. {@code %ada%}
+     *                     ({@code %} matches anything); use {@code %} to match all
+     * @param idPattern    an upper-case LIKE pattern for the student ID
+     */
+    @Query("""
+            select s from Student s
+            where s.active in :activeStates
+              and (lower(s.firstName) like :namePattern escape '\\'
+                   or lower(s.lastName) like :namePattern escape '\\'
+                   or lower(concat(s.firstName, ' ', s.lastName)) like :namePattern escape '\\'
+                   or s.studentNumber like :idPattern escape '\\')
+            order by lower(s.lastName), lower(s.firstName)
+            """)
+    List<Student> search(@Param("activeStates") Collection<Boolean> activeStates,
+                         @Param("namePattern") String namePattern,
+                         @Param("idPattern") String idPattern);
 }

@@ -1,0 +1,208 @@
+package org.soarin.timesheet.admin;
+
+import jakarta.validation.Valid;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.Principal;
+import org.soarin.timesheet.student.Student;
+import org.soarin.timesheet.student.StudentDetails;
+import org.soarin.timesheet.student.StudentException;
+import org.soarin.timesheet.student.StudentImportService;
+import org.soarin.timesheet.student.StudentService;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/**
+ * Admin pages for the student roster, all under {@code /admin/students} (so only signed-in
+ * admins can reach them - see {@code SecurityConfig}).
+ *
+ * <table>
+ *   <caption>Pages</caption>
+ *   <tr><th>Request</th><th>What it does</th></tr>
+ *   <tr><td>GET  /admin/students?q=ada&amp;show=ACTIVE</td><td>List / search</td></tr>
+ *   <tr><td>GET  /admin/students/new, POST /admin/students</td><td>Add a student</td></tr>
+ *   <tr><td>GET  /admin/students/{id}/edit, POST /admin/students/{id}</td><td>Edit a student</td></tr>
+ *   <tr><td>POST /admin/students/{id}/deactivate | /reactivate</td><td>Turn kiosk access off / on</td></tr>
+ *   <tr><td>GET  /admin/students/import, POST /admin/students/import</td><td>Upload a CSV roster</td></tr>
+ *   <tr><td>GET  /admin/students/import/template.csv</td><td>Download an example CSV</td></tr>
+ * </table>
+ *
+ * <p><b>Privacy:</b> URLs use the internal database id ({@code /admin/students/42/edit}), never the
+ * student ID or name, and searches are only ever typed by signed-in admins.
+ *
+ * <p><b>Pattern used for forms ("Post/Redirect/Get"):</b> after a successful POST we redirect to
+ * a GET page instead of rendering HTML directly, so refreshing the browser can't submit the form
+ * twice. One-off messages ("Student added") travel across the redirect as "flash attributes".
+ */
+@Controller
+@RequestMapping("/admin/students")
+public class StudentAdminController {
+
+    /** The example file offered for download on the import page. */
+    static final String CSV_TEMPLATE = """
+            student_number,first_name,last_name,graduation_year
+            123456,Ada,Lovelace,2027
+            A-778,Grace,Hopper,
+            """;
+
+    private final StudentService students;
+    private final StudentImportService importer;
+
+    public StudentAdminController(StudentService students, StudentImportService importer) {
+        this.students = students;
+        this.importer = importer;
+    }
+
+    // ---- list ------------------------------------------------------------------------------
+
+    @GetMapping
+    public String list(@RequestParam(name = "q", required = false) String query,
+                       @RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show,
+                       Model model) {
+        model.addAttribute("students", students.search(query, show));
+        model.addAttribute("q", query == null ? "" : query);
+        model.addAttribute("show", show);
+        return "admin/students/list";
+    }
+
+    // ---- add -------------------------------------------------------------------------------
+
+    @GetMapping("/new")
+    public String newForm(Model model) {
+        model.addAttribute("student", new StudentDetails());
+        return "admin/students/form";
+    }
+
+    /**
+     * {@code @Valid} runs the rules declared on {@link StudentDetails}; any problems land in
+     * {@code errors} and are shown next to the fields when we re-display the form.
+     */
+    @PostMapping
+    public String create(@Valid @ModelAttribute("student") StudentDetails details, BindingResult errors,
+                         Principal admin, RedirectAttributes redirect) {
+        if (errors.hasErrors()) {
+            return "admin/students/form";
+        }
+        try {
+            Student created = students.create(details, admin.getName());
+            redirect.addFlashAttribute("message", "Added " + created.getFirstName() + " " + created.getLastName() + ".");
+            return "redirect:/admin/students";
+        } catch (StudentException e) {
+            rejectOn(errors, e);
+            return "admin/students/form";
+        }
+    }
+
+    // ---- edit ------------------------------------------------------------------------------
+
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable long id, Model model) {
+        Student student = load(id);
+        model.addAttribute("student", StudentDetails.of(student));
+        model.addAttribute("existing", student);
+        return "admin/students/form";
+    }
+
+    @PostMapping("/{id}")
+    public String update(@PathVariable long id,
+                         @Valid @ModelAttribute("student") StudentDetails details, BindingResult errors,
+                         Principal admin, Model model, RedirectAttributes redirect) {
+        Student existing = load(id);
+        model.addAttribute("existing", existing);
+        if (errors.hasErrors()) {
+            return "admin/students/form";
+        }
+        try {
+            Student saved = students.update(id, details, admin.getName());
+            redirect.addFlashAttribute("message", "Saved " + saved.getFirstName() + " " + saved.getLastName() + ".");
+            return "redirect:/admin/students";
+        } catch (StudentException e) {
+            rejectOn(errors, e);
+            return "admin/students/form";
+        }
+    }
+
+    @PostMapping("/{id}/deactivate")
+    public String deactivate(@PathVariable long id, Principal admin, RedirectAttributes redirect) {
+        Student student = load(id);
+        students.setActive(id, false, admin.getName());
+        redirect.addFlashAttribute("message", student.getFirstName() + " " + student.getLastName()
+                + " was deactivated and can no longer sign in at the kiosk.");
+        return "redirect:/admin/students/" + id + "/edit";
+    }
+
+    @PostMapping("/{id}/reactivate")
+    public String reactivate(@PathVariable long id, Principal admin, RedirectAttributes redirect) {
+        Student student = load(id);
+        students.setActive(id, true, admin.getName());
+        redirect.addFlashAttribute("message", student.getFirstName() + " " + student.getLastName()
+                + " was reactivated.");
+        return "redirect:/admin/students/" + id + "/edit";
+    }
+
+    // ---- CSV import ------------------------------------------------------------------------
+
+    @GetMapping("/import")
+    public String importForm() {
+        return "admin/students/import";
+    }
+
+    /**
+     * Imports an uploaded CSV. The result (counts, or a list of problems) is shown on the same
+     * page rather than redirecting, because it can be a long list the admin needs to read.
+     */
+    @PostMapping("/import")
+    public String importCsv(@RequestParam("file") MultipartFile file, Principal admin, Model model) throws IOException {
+        if (file.isEmpty()) {
+            model.addAttribute("error", "Please choose a CSV file to upload.");
+            return "admin/students/import";
+        }
+        try (InputStream in = file.getInputStream()) {
+            model.addAttribute("result", importer.importCsv(in, admin.getName()));
+        }
+        return "admin/students/import";
+    }
+
+    @GetMapping(value = "/import/template.csv")
+    public ResponseEntity<byte[]> csvTemplate() {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"students-template.csv\"")
+                .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))
+                .body(CSV_TEMPLATE.getBytes(StandardCharsets.UTF_8));
+    }
+
+    // ---- helpers ---------------------------------------------------------------------------
+
+    /** Loads a student or answers "404 Not Found". */
+    private Student load(long id) {
+        try {
+            return students.get(id);
+        } catch (StudentException e) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    /** Shows a service error next to the right field, or at the top of the form. */
+    private static void rejectOn(BindingResult errors, StudentException e) {
+        if (e.getField() != null) {
+            errors.rejectValue(e.getField(), "invalid", e.getMessage());
+        } else {
+            errors.reject("invalid", e.getMessage());
+        }
+    }
+}
