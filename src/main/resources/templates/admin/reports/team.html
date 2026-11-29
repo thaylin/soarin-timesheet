@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- Team time report (ReportAdminController.team / ReportService.teamTime). -->
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{admin/fragments :: head('Team time')}"></head>
 <body>
 <header th:replace="~{admin/fragments :: nav}"></header>
@@ -9,7 +10,7 @@
     <p><a th:href="@{/admin/reports}">&larr; Reports</a></p>
     <div class="title-row">
         <h1>Team time</h1>
-        <div class="actions">
+        <div class="actions" sec:authorize="hasRole('ADMIN')">
             <a class="button primary" th:href="@{/admin/reports/team.csv(from=${range.from()},to=${range.to()})}">Download CSV</a>
         </div>
     </div>

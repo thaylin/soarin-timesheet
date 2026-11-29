@@ -122,7 +122,7 @@ id              bigint PK
 username        varchar(50) UNIQUE, lower-case
 display_name    varchar(100)
 password_hash   varchar(255)   "{bcrypt}$2a$..." - never the password itself
-role            ADMIN | MENTOR (MENTOR reserved, not granted yet)
+role            ADMIN | MENTOR (read-only)  - V2's comment calls MENTOR "reserved"; it's in use now
 active          boolean        deactivated = can't sign in
 version         integer        optimistic lock (V3) - stale saves fail instead of overwriting
 last_login_at, created_at, updated_at  timestamptz
@@ -194,7 +194,10 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
 13. **Never handle plain passwords** beyond passing them to `AccountService`. Never log them,
     never put them back into a page (`AccountForm.clearPasswords()`).
 14. **Every change-making request is a POST with a CSRF token** - use `th:action` on forms and
-    Thymeleaf adds the token. Never change data in a GET handler.
+    Thymeleaf adds the token. Never change data in a GET handler. (This also matters for
+    mentors: they may make some GET requests, never POSTs.)
+15. **Two roles.** ADMIN can do everything; MENTOR may only GET the pages listed in
+    `SecurityConfig.MENTOR_READABLE_PAGES`. New pages are admin-only unless you add them there.
 
 ---
 
@@ -213,8 +216,9 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
    - Success or failure is published as an event; `LoginEvents` updates the lock-out counter and
      `last_login_at`, and logs it.
 3. On success the browser gets a session cookie and is sent to `/admin`.
-4. On every later admin request, `ActiveAccountFilter` re-checks the account is still active,
-   then the URL rules in `SecurityConfig` decide whether the role may see the page.
+4. On every later admin request, `ActiveAccountFilter` re-checks the account is still active
+   and still has the role the session was signed in with, then the URL rules in
+   `SecurityConfig` decide whether that role (ADMIN or MENTOR) may see the page.
 
 ### A typical admin page (Post/Redirect/Get)
 
@@ -291,6 +295,7 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too. |
 | `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
 | `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
+| `admin/MentorAccessTest` | Integration (HTTP) | Mentors: every read-only page 200; edit pages, accounts and all CSVs 403; every change (POST) 403 and nothing changes; own password change works; admin-only buttons hidden. |
 | `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
 | `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
 | `timelog/TimesheetCorrectionServiceTest` | Integration | Fix/confirm auto-closed entries, add missed entries (counted at the kiosk), every rule (order, future, 24 h, overlap, reason, open entries), delete keeps history, audit rows, fall-back DST night. |
@@ -348,17 +353,22 @@ These are suggestions to keep the code consistent - adapt as needed.
 4. Add a link in the `nav` fragment and a card on `templates/admin/home.html`.
 5. Add the page to `AdminSecurityTest.EveryPageRenders` and write tests for the rules.
 
-### Mentor accounts (read-only)
+### Roles: admins and read-only mentors (already built)
 
-The groundwork is there: `AccountRole.MENTOR` exists in Java and in the database constraint.
+- `AccountRole` has `ADMIN` (everything) and `MENTOR` (look, don't touch; no CSV downloads).
+- **Server-side rules:** `SecurityConfig.MENTOR_READABLE_PAGES` lists the pages mentors may
+  GET; `/admin/account/password` is open to both roles; everything else under `/admin` is
+  `hasRole(ADMIN)`. So every POST, every `.csv` and the accounts pages are admin-only by default.
+- **Templates** hide admin-only buttons with `sec:authorize="hasRole('ADMIN')"` - that's only
+  tidiness; the rules above are the real protection.
+- **Role changes** (`AccountService.setRole`) take the same table lock and last-admin check as
+  deactivation, and `ActiveAccountFilter` signs the person out on their next click if their role
+  in the database no longer matches their session.
 
-1. Let admins choose the role on "Add admin" (`AccountAdminController.create`, `accounts/new.html`).
-2. In `SecurityConfig`, before the `/admin/**` rule, allow mentors to *read*:
-   `.requestMatchers(HttpMethod.GET, "/admin", "/admin/students", ...).hasAnyRole("ADMIN", "MENTOR")`.
-   Keep every POST `hasRole("ADMIN")`.
-3. Hide admin-only buttons in templates with `sec:authorize="hasRole('ADMIN')"`.
-4. Make `AccountService.setActive`'s "last active admin" rule count only ADMINs (it already does).
-5. Test that a mentor gets 403 on every POST.
+**Letting mentors see a new page:** add its URL to `MENTOR_READABLE_PAGES` (GET only, never a
+page that changes data), hide any edit buttons on it, and add it to `MentorAccessTest`
+(`mentorCanViewTheReadOnlyPages`). **A new admin-only page needs nothing extra** - it's
+protected automatically; add it to `mentorCannotOpenEditPagesAccountsOrDownloads`.
 
 ### Changing time entries (how corrections work - already built)
 

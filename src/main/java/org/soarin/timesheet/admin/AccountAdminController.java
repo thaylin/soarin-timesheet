@@ -29,11 +29,11 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *   <tr><td>GET  /admin/accounts/new, POST /admin/accounts</td><td>Add an admin</td></tr>
  *   <tr><td>GET/POST /admin/accounts/{id}/password</td><td>Set a new password for someone who forgot theirs</td></tr>
  *   <tr><td>POST /admin/accounts/{id}/deactivate | /reactivate</td><td>Turn an account off / on</td></tr>
+ *   <tr><td>POST /admin/accounts/{id}/role</td><td>Switch between Admin and Mentor (read-only)</td></tr>
  *   <tr><td>GET/POST /admin/account/password</td><td>Change your own password</td></tr>
  * </table>
  *
- * <p>Every account created here is an ADMIN for now. When mentor accounts are added, this is
- * where the role choice goes (see {@link AccountRole}).
+ * <p>New accounts are a MENTOR (read-only) unless the admin picks Admin - see {@link AccountRole}.
  *
  * <p>{@link Principal} is the signed-in admin; Spring passes it in automatically. We pass its name
  * to the service so the log records who made each change.
@@ -70,7 +70,7 @@ public class AccountAdminController {
         } else {
             try {
                 accounts.createAccount(form.getUsername(), form.getDisplayName(), form.getPassword(),
-                        AccountRole.ADMIN, admin.getName());
+                        form.getRole() == null ? AccountRole.MENTOR : form.getRole(), admin.getName());
                 redirect.addFlashAttribute("message", "Account created. Give them their password in person "
                         + "and ask them to change it after signing in.");
                 return "redirect:/admin/accounts";
@@ -129,6 +129,20 @@ public class AccountAdminController {
     @PostMapping("/admin/accounts/{id}/reactivate")
     public String reactivate(@PathVariable long id, Principal admin, RedirectAttributes redirect) {
         return changeActive(id, true, admin, redirect);
+    }
+
+    /** Switches an account between Admin and Mentor. The person is signed out on their next click. */
+    @PostMapping("/admin/accounts/{id}/role")
+    public String changeRole(@PathVariable long id, @RequestParam AccountRole role, Principal admin,
+                             RedirectAttributes redirect) {
+        try {
+            accounts.setRole(id, role, admin.getName());
+            redirect.addFlashAttribute("message", "Role changed to " + role.label()
+                    + ". If they're signed in, they'll need to sign in again.");
+        } catch (AccountException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/accounts";
     }
 
     private String changeActive(long id, boolean active, Principal admin, RedirectAttributes redirect) {

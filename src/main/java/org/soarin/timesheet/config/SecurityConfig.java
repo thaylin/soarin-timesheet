@@ -8,6 +8,7 @@ import org.soarin.timesheet.account.LoginAttemptService;
 import org.soarin.timesheet.account.LoginThrottleFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,7 +26,9 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  *   <tr><th>URLs</th><th>Who</th></tr>
  *   <tr><td>{@code /}, kiosk page files, {@code /api/kiosk/**}</td><td>Everyone (it's the kiosk)</td></tr>
  *   <tr><td>{@code /admin/login}, {@code /admin/setup}, admin stylesheet</td><td>Everyone (you must be able to reach the login page!)</td></tr>
- *   <tr><td>{@code /admin/**}</td><td>Signed-in accounts with the ADMIN role</td></tr>
+ *   <tr><td>{@code /admin/account/password}</td><td>Any signed-in account (change your own password)</td></tr>
+ *   <tr><td>GET of the pages in {@link #MENTOR_READABLE_PAGES}</td><td>ADMIN or MENTOR (mentors are read-only)</td></tr>
+ *   <tr><td>everything else under {@code /admin/**}</td><td>ADMIN only - every change, every CSV download, accounts</td></tr>
  *   <tr><td>anything else</td><td>Nobody ("deny by default" - new URLs are locked until you add a rule)</td></tr>
  * </table>
  *
@@ -57,6 +60,28 @@ public class SecurityConfig {
             "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
                     + "connect-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'";
 
+    private static final String ADMIN = AccountRole.ADMIN.name();
+    private static final String MENTOR = AccountRole.MENTOR.name();
+
+    /**
+     * The admin-area pages a MENTOR may view (GET requests only). A {@code *} matches exactly one
+     * path segment, so {@code /admin/students/*}{@code /timesheet} matches {@code /admin/students/42/timesheet}
+     * but not {@code /admin/students/42/edit} or {@code /admin/students/42/timesheet.csv}.
+     *
+     * <p>To give mentors another read-only page, add its URL here (and hide any edit buttons on it with
+     * {@code sec:authorize="hasRole('ADMIN')"}). Never add a URL that changes data.
+     */
+    static final String[] MENTOR_READABLE_PAGES = {
+            "/admin",
+            "/admin/students",
+            "/admin/students/*/timesheet",
+            "/admin/timesheets",
+            "/admin/reports",
+            "/admin/reports/team",
+            "/admin/reports/daily",
+            "/admin/reports/roster",
+    };
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    LoginAttemptService loginAttempts,
@@ -71,8 +96,13 @@ public class SecurityConfig {
                         .requestMatchers("/api/kiosk/**").permitAll()
                         // Reachable before signing in.
                         .requestMatchers("/admin/login", "/admin/setup", "/admin/admin.css", "/error").permitAll()
+                        // Anyone signed in (admin or mentor) may change their own password.
+                        .requestMatchers("/admin/account/password").hasAnyRole(ADMIN, MENTOR)
+                        // Mentors may LOOK at these pages (GET only - never change anything).
+                        // CSV downloads (".csv") are deliberately not listed: exports stay admin-only.
+                        .requestMatchers(HttpMethod.GET, MENTOR_READABLE_PAGES).hasAnyRole(ADMIN, MENTOR)
                         // Everything else under /admin needs an admin.
-                        .requestMatchers("/admin/**").hasRole(AccountRole.ADMIN.name())
+                        .requestMatchers("/admin/**").hasRole(ADMIN)
                         // Deny by default.
                         .anyRequest().denyAll())
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/kiosk/**"))

@@ -100,6 +100,10 @@ public class AdminAccount {
         this.displayName = Objects.requireNonNull(displayName).strip();
     }
 
+    void setRole(AccountRole role) {
+        this.role = Objects.requireNonNull(role);
+    }
+
     void setActive(boolean active) {
         this.active = active;
     }

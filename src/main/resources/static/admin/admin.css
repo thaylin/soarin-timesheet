@@ -404,6 +404,29 @@ form.stack-inline input[type="text"] {
     min-width: 14rem;
 }
 
+/* ---- Role choice on "Add account" ------------------------------------------------- */
+
+fieldset.roles {
+    border: 1px solid var(--border);
+    border-radius: 0.4rem;
+    padding: 0.5rem 0.9rem 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+fieldset.roles legend {
+    font-weight: 600;
+    padding: 0 0.3rem;
+}
+
+form.stack label.choice {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-weight: 400;
+}
+
 /* ---- Reports --------------------------------------------------------------------- */
 
 /* Number columns line up on the right so they're easy to compare. */

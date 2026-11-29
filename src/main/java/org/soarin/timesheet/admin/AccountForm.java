@@ -1,5 +1,7 @@
 package org.soarin.timesheet.admin;
 
+import org.soarin.timesheet.account.AccountRole;
+
 /**
  * The fields of the "create account" forms (first-run setup and "Add account").
  *
@@ -13,6 +15,21 @@ public class AccountForm {
     private String displayName;
     private String password;
     private String confirmPassword;
+
+    /**
+     * "Add account" only: ADMIN or MENTOR. Defaults to the least powerful role, so forgetting to
+     * pick one never creates an admin by accident. (First-run setup ignores this - the first account
+     * is always an admin.)
+     */
+    private AccountRole role = AccountRole.MENTOR;
+
+    public AccountRole getRole() {
+        return role;
+    }
+
+    public void setRole(AccountRole role) {
+        this.role = role;
+    }
 
     public String getUsername() {
         return username;

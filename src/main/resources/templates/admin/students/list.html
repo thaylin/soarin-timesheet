@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- Student roster list and search (StudentAdminController.list). -->
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{admin/fragments :: head('Students')}"></head>
 <body>
 <header th:replace="~{admin/fragments :: nav}"></header>
@@ -9,7 +10,7 @@
 
     <div class="title-row">
         <h1>Students</h1>
-        <div class="actions">
+        <div class="actions" sec:authorize="hasRole('ADMIN')">
             <a class="button primary" th:href="@{/admin/students/new}">Add student</a>
             <a class="button" th:href="@{/admin/students/import}">Import CSV</a>
         </div>
@@ -51,7 +52,7 @@
             <td th:text="${s.graduationYear} ?: '-'">2027</td>
             <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>
             <td class="row-actions">
-                <a th:href="@{/admin/students/{id}/edit(id=${s.id})}">Edit</a>
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/students/{id}/edit(id=${s.id})}">Edit</a>
                 <a th:href="@{/admin/students/{id}/timesheet(id=${s.id})}">Timesheet</a>
             </td>
         </tr>

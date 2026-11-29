@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.soarin.timesheet.account.AccountRole;
 import org.soarin.timesheet.account.AdminAccount;
 import org.soarin.timesheet.account.AdminAccountRepository;
 import org.soarin.timesheet.account.LoginAttemptService;
@@ -215,6 +216,45 @@ class AdminSecurityTest extends IntegrationTest {
                     .andExpect(authenticated());
             mvc.perform(formLogin("/admin/login").user("chris").password("attacker chosen passphrase"))
                     .andExpect(unauthenticated());
+        }
+
+        @Test
+        void aRoleChangeSignsSomeoneOutOnTheirNextClick() throws Exception {
+            createAdmin("chris");
+            AdminAccount pat = createAdmin("pat");
+            accountService.setRole(pat.getId(), AccountRole.MENTOR, "chris");
+
+            // pat's session still says ADMIN - the filter notices the database now says MENTOR.
+            mvc.perform(get("/admin").with(admin("pat")))
+                    .andExpect(redirectedUrl("/admin/login?roleChanged"));
+        }
+
+        @Test
+        void addingAnAccountDefaultsToMentorAndCanBeAnAdmin() throws Exception {
+            createAdmin("chris");
+
+            mvc.perform(post("/admin/accounts").with(admin("chris")).with(csrf())
+                            .param("username", "mona").param("displayName", "Mona")
+                            .param("password", TEST_PASSWORD).param("confirmPassword", TEST_PASSWORD))
+                    .andExpect(redirectedUrl("/admin/accounts"));
+            mvc.perform(post("/admin/accounts").with(admin("chris")).with(csrf())
+                            .param("username", "pat").param("displayName", "Pat").param("role", "ADMIN")
+                            .param("password", TEST_PASSWORD).param("confirmPassword", TEST_PASSWORD))
+                    .andExpect(redirectedUrl("/admin/accounts"));
+
+            assertThat(accounts.findByUsername("mona").orElseThrow().getRole()).isEqualTo(AccountRole.MENTOR);
+            assertThat(accounts.findByUsername("pat").orElseThrow().getRole()).isEqualTo(AccountRole.ADMIN);
+        }
+
+        @Test
+        void changeRoleFromTheAccountsPage() throws Exception {
+            createAdmin("chris");
+            AdminAccount pat = createAdmin("pat");
+
+            mvc.perform(post("/admin/accounts/" + pat.getId() + "/role").with(admin("chris")).with(csrf())
+                            .param("role", "MENTOR"))
+                    .andExpect(redirectedUrl("/admin/accounts"));
+            assertThat(accounts.findById(pat.getId()).orElseThrow().getRole()).isEqualTo(AccountRole.MENTOR);
         }
 
         @Test

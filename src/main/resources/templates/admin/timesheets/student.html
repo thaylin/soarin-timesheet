@@ -1,17 +1,19 @@
 <!DOCTYPE html>
 <!-- One student's timesheet (TimesheetAdminController.studentTimesheet): entries grouped by
      shop day (newest first), daily and period totals, and the change history. -->
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{admin/fragments :: head('Timesheet')}"></head>
 <body>
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main th:with="s=${timesheet.student()}">
     <div th:replace="~{admin/fragments :: flash}"></div>
-    <p><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">&larr; Student details</a></p>
+    <p sec:authorize="hasRole('ADMIN')"><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">&larr; Student details</a></p>
+    <p sec:authorize="!hasRole('ADMIN')"><a th:href="@{/admin/students}">&larr; Students</a></p>
 
     <div class="title-row">
         <h1>Timesheet: <span th:text="${s.firstName} + ' ' + ${s.lastName}">Ada Lovelace</span></h1>
-        <div class="actions">
+        <div class="actions" sec:authorize="hasRole('ADMIN')">
             <a class="button primary" th:href="@{/admin/students/{id}/timesheet/new(id=${s.id})}">Add missed entry</a>
             <!-- Individual time report: this student's entries for the range shown below. -->
             <a class="button" th:href="@{/admin/students/{id}/timesheet.csv(id=${s.id},from=${timesheet.from()},to=${timesheet.to()})}">Download CSV</a>
@@ -40,7 +42,7 @@
             <th>Signed out</th>
             <th>Length</th>
             <th>How it ended</th>
-            <th></th>
+            <th sec:authorize="hasRole('ADMIN')"></th>
         </tr>
         </thead>
         <!-- One <tbody> per day: a heading row with the day's total, then its entries. -->
@@ -54,7 +56,7 @@
             <td th:text="${e.open()} ? 'still signed in' : ${@adminFormat.dateTime(e.signedOutAt())}">6:00 PM</td>
             <td th:text="${@adminFormat.duration(e.length())}">3h 00m</td>
             <td th:text="${@adminFormat.status(e.closeReason(), e.needsReview())}">Scanned out</td>
-            <td class="row-actions">
+            <td class="row-actions" sec:authorize="hasRole('ADMIN')">
                 <a th:href="@{/admin/timesheets/entries/{id}(id=${e.id()})}">Edit</a>
                 <form th:if="${e.needsReview()}" th:action="@{/admin/timesheets/entries/{id}/confirm(id=${e.id()})}"
                       method="post" class="inline">
