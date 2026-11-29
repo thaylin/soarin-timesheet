@@ -167,7 +167,12 @@ It appears as **"Caddy Local Authority"**.
 
 - **Windows (Chrome, Edge):** double-click the file → **Install Certificate** → *Current User* →
   *Place all certificates in the following store* → **Browse** → **Trusted Root Certification
-  Authorities** → Next → Finish → **Yes** to the security warning. Restart the browser.
+  Authorities** → Next → Finish → **Yes** to the security warning. Close **every** browser window
+  and reopen it.
+  **Don't** pick *Automatically select the certificate store* (what right-click → Install
+  suggests): Windows then files it under *Intermediate* authorities, which browsers ignore for
+  this. Or do it in one PowerShell command (Windows still asks you to confirm):
+  `Import-Certificate -FilePath "$env:USERPROFILE\Downloads\soarin-https.crt" -CertStoreLocation Cert:\CurrentUser\Root`
 - **Mac (Safari, Chrome):** double-click the file (it opens Keychain Access) → find *Caddy Local
   Authority* in the **login** keychain → double-click it → **Trust** → *When using this
   certificate:* **Always Trust** → close the window and enter your Mac password.
@@ -184,7 +189,10 @@ It appears as **"Caddy Local Authority"**.
   Certificates → View Certificates → Authorities → Import** → tick *Trust this CA to identify
   websites*.
 
-Then open `https://<pi-address>/admin` - there should be a padlock and no warning.
+Then open `https://<pi-address>/admin` - there should be a padlock and no warning. **No `:8080`**
+in an `https://` address: port 8080 is the plain-HTTP kiosk port, and `https://<pi-address>:8080`
+fails with a "protocol error" (`ERR_SSL_PROTOCOL_ERROR`). Old `http://<pi-address>:8080/admin`
+bookmarks are fine - they redirect to the right address by themselves.
 
 Only install a certificate you got from your own Pi: a trusted certificate authority can vouch
 for *any* website on that device. Caddy's authority only ever signs certificates for this Pi, and
@@ -661,7 +669,8 @@ the image still builds for the Pi.
 | Problem | What to check |
 |---|---|
 | `docker compose up` says `Set POSTGRES_PASSWORD in .env` | You haven't created `.env` - `cp .env.example .env` and edit it. |
-| Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
+| Browser says "This site can't provide a secure connection" / `ERR_SSL_PROTOCOL_ERROR` | The address has `https://` **and** `:8080`. Use `https://<pi-address>/admin` (no port). Port 8080 is plain HTTP for the kiosk. |
+| Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). On Windows, check it went into **Trusted Root** (not *Intermediate*) Certification Authorities, and restart the browser. If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
 | `docker compose up` says "port is already allocated" for 80 or 443 | Something else on the Pi uses that port (another web server). Stop it, or ask for help changing the ports in `docker-compose.yml`. |
 | Kiosk page shows "Cannot reach the server" | `docker compose ps` - is `app` running? `docker compose logs app` for errors. |
 | App keeps restarting, log mentions Flyway "checksum mismatch" | Someone edited an already-applied migration file. Undo that edit and put the change in a new `V<n>__...sql` file instead. |
