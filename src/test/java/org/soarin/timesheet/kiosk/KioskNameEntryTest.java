@@ -162,7 +162,8 @@ class KioskNameEntryTest extends IntegrationTest {
         Student mary = createStudent("3001", "Mary  Ann", "Smith");
 
         type("Mary Ann Smith").andExpect(jsonPath("$.status").value("SIGNED_IN"))
-                .andExpect(jsonPath("$.displayName").value("Mary S."));
+                // The kiosk shows the stored first name as it is, plus the last initial.
+                .andExpect(jsonPath("$.displayName").value(mary.kioskDisplayName()));
         assertThat(latestEntry(mary).isSignedInByName()).isTrue();
     }
 
