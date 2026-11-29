@@ -5,6 +5,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
+import java.util.List;
+import org.soarin.timesheet.groups.GroupService;
+import org.soarin.timesheet.groups.StudentGroup;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentDetails;
 import org.soarin.timesheet.student.StudentException;
@@ -64,10 +67,21 @@ public class StudentAdminController {
 
     private final StudentService students;
     private final StudentImportService importer;
+    private final GroupService groups;
 
-    public StudentAdminController(StudentService students, StudentImportService importer) {
+    public StudentAdminController(StudentService students, StudentImportService importer, GroupService groups) {
         this.students = students;
         this.importer = importer;
+        this.groups = groups;
+    }
+
+    /**
+     * Every group, for the checkboxes on the add/edit form. A method marked {@code @ModelAttribute}
+     * runs before every request in this controller and puts its result in the model.
+     */
+    @ModelAttribute("allGroups")
+    public List<StudentGroup> allGroups() {
+        return groups.all();
     }
 
     // ---- list ------------------------------------------------------------------------------

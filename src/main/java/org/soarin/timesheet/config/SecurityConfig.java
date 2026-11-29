@@ -75,11 +75,14 @@ public class SecurityConfig {
             "/admin",
             "/admin/students",
             "/admin/students/*/timesheet",
+            "/admin/groups",
+            "/admin/groups/*/members",
             "/admin/timesheets",
             "/admin/reports",
             "/admin/reports/team",
             "/admin/reports/daily",
             "/admin/reports/roster",
+            "/admin/reports/requirements",
     };
 
     @Bean

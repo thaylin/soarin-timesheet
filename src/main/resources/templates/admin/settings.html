@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- Settings (SettingsAdminController): season dates and the kiosk season-progress switch. Admins only. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Settings')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <h1>Settings</h1>
+
+    <h2>Season</h2>
+    <p class="hint">Required hours (set per group on the <a th:href="@{/admin/groups}">Groups</a> page) are counted
+        between these dates. One season for the whole team, at most a year long.</p>
+    <form th:action="@{/admin/settings/season}" th:object="${form}" method="post" class="stack">
+        <label>Season name (optional)
+            <input type="text" th:field="*{name}" maxlength="60" placeholder="e.g. 2026–27 Season">
+        </label>
+        <label>Start date
+            <input type="date" th:field="*{start}" required>
+        </label>
+        <label>End date
+            <input type="date" th:field="*{end}" required>
+        </label>
+        <button type="submit" class="primary">Save season</button>
+    </form>
+
+    <h2>Kiosk</h2>
+    <div class="danger-zone">
+        <p><strong>Show season progress on the kiosk:</strong>
+            <span th:text="${settings.kioskShowsSeasonProgress} ? 'On' : 'Off'">Off</span></p>
+        <p class="hint">When on, students with a requirement see a line like
+            "2026–27 Season: 34h 00m of 60h 00m – 26h 00m to go" when they scan, during the season.
+            <strong>Privacy:</strong> anyone standing near the kiosk can see it too. It stays off until you
+            turn it on.</p>
+        <form th:action="@{/admin/settings/kiosk}" method="post" class="inline">
+            <input type="hidden" name="show" th:value="${!settings.kioskShowsSeasonProgress}">
+            <button type="submit" th:classappend="${settings.kioskShowsSeasonProgress} ? '' : 'primary'"
+                    th:text="${settings.kioskShowsSeasonProgress} ? 'Turn off' : 'Turn on'">Turn on</button>
+        </form>
+        <p th:if="${settings.kioskShowsSeasonProgress and !settings.hasSeason()}" class="flash error">
+            It's on, but nothing will show until the season dates are set.</p>
+    </div>
+</main>
+</body>
+</html>

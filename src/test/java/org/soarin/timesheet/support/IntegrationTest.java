@@ -1,5 +1,6 @@
 package org.soarin.timesheet.support;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.soarin.timesheet.account.AccountRole;
 import org.soarin.timesheet.account.AccountService;
 import org.soarin.timesheet.account.AdminAccount;
+import org.soarin.timesheet.groups.GroupService;
+import org.soarin.timesheet.groups.StudentGroup;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentRepository;
 import org.soarin.timesheet.timelog.TimeEntry;
@@ -51,11 +54,32 @@ public abstract class IntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-    /** Runs before every test: empty tables and a known starting time (a plain winter weekday). */
+    @Autowired
+    protected GroupService groupService;
+
+    /**
+     * Runs before every test: empty tables, settings back to their defaults (no season, kiosk
+     * progress off), and a known starting time (a plain winter weekday).
+     */
     @BeforeEach
     protected void resetDatabaseAndClock() {
-        jdbc.execute("TRUNCATE time_entry_audit, time_entry, student, admin_account RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE time_entry_audit, time_entry, student_group_member, student_group, student, "
+                + "admin_account RESTART IDENTITY CASCADE");
+        jdbc.execute("UPDATE shop_settings SET season_name = NULL, season_start = NULL, season_end = NULL, "
+                + "kiosk_shows_season_progress = FALSE");
         setNow("2026-01-15T15:00");
+    }
+
+    /** Creates a group requiring {@code hours} hours in the season. */
+    protected StudentGroup createGroup(String name, int hours) {
+        return groupService.create(name, BigDecimal.valueOf(hours), "test");
+    }
+
+    /** Puts a student in exactly these groups (replacing any others). */
+    protected void putInGroups(Student student, StudentGroup... groups) {
+        Student loaded = students.findWithGroupsById(student.getId()).orElseThrow();
+        loaded.setGroups(List.of(groups));
+        students.save(loaded);
     }
 
     /** A password that satisfies the password policy, used for test accounts. */

@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.List;
+import org.soarin.timesheet.groups.StudentGroup;
 
 /**
  * The editable details of a student, as typed into the admin form or read from a CSV row.
@@ -35,6 +37,14 @@ public class StudentDetails {
     @Max(value = 2100, message = "Graduation year looks wrong.")
     private Integer graduationYear;
 
+    /**
+     * Ids of the groups the student should be in (the checkboxes on the student form).
+     * {@code null} means "don't change their groups" - the CSV import leaves this null. An empty
+     * list means "in no groups". (Spring sets an empty list when every box is unticked, thanks to
+     * the hidden marker field {@code th:field} adds next to checkboxes.)
+     */
+    private List<Long> groupIds;
+
     public StudentDetails() {
     }
 
@@ -45,10 +55,20 @@ public class StudentDetails {
         this.graduationYear = graduationYear;
     }
 
-    /** Pre-fills the edit form from an existing student. */
+    /** Pre-fills the edit form from an existing student (whose groups must be loaded). */
     public static StudentDetails of(Student student) {
-        return new StudentDetails(student.getStudentNumber(), student.getFirstName(),
+        StudentDetails details = new StudentDetails(student.getStudentNumber(), student.getFirstName(),
                 student.getLastName(), student.getGraduationYear());
+        details.setGroupIds(student.getGroups().stream().map(StudentGroup::getId).toList());
+        return details;
+    }
+
+    public List<Long> getGroupIds() {
+        return groupIds;
+    }
+
+    public void setGroupIds(List<Long> groupIds) {
+        this.groupIds = groupIds;
     }
 
     /** The student ID trimmed and upper-cased, exactly as it will be stored. */

@@ -4,6 +4,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -51,6 +52,28 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
 
     /** Any student (active or not) with this normalized ID. Admin use only. */
     Optional<Student> findByStudentNumber(String studentNumber);
+
+    /**
+     * A student with their groups loaded ({@code @EntityGraph} tells JPA to fetch {@code groups} in
+     * the same query), so pages can show the group checkboxes after the transaction ends.
+     */
+    @EntityGraph(attributePaths = "groups")
+    Optional<Student> findWithGroupsById(Long id);
+
+    /** Members of a group: active students first, then by last name, first name. */
+    @Query("""
+            select s from Student s join s.groups g
+            where g.id = :groupId
+            order by s.active desc, lower(s.lastName), lower(s.firstName)
+            """)
+    List<Student> findMembersOfGroup(@Param("groupId") Long groupId);
+
+    /**
+     * Every active student with their groups loaded in the same query ({@code left join fetch}
+     * includes students in no group). {@code distinct} removes the duplicate rows the join creates.
+     */
+    @Query("select distinct s from Student s left join fetch s.groups where s.active = true")
+    List<Student> findActiveWithGroups();
 
     /** Number of students who can currently sign in (for the admin dashboard). */
     long countByActiveTrue();

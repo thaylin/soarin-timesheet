@@ -77,9 +77,18 @@ public class KioskController {
      * @param todayHours   today's total, pre-formatted for display (e.g. {@code "2h 05m"}), or {@code null}
      * @param todayMinutes today's total in whole minutes, or {@code null}
      * @param message      a short human-friendly sentence to show in big letters
+     * @param season       season progress (only when an admin has turned it on and the student has
+     *                     a requirement), otherwise {@code null}
      */
     public record ScanResponse(String status, String displayName, String todayHours, Long todayMinutes,
-                               String message) {
+                               String message, SeasonLine season) {
+    }
+
+    /**
+     * The optional season-progress line, pre-formatted, e.g. "2026–27 Season", "34h 00m", "60h 00m",
+     * "26h 00m".
+     */
+    public record SeasonLine(String name, String done, String required, String remaining, boolean met) {
     }
 
     /** Records a scan and tells the kiosk what to display. */
@@ -88,12 +97,19 @@ public class KioskController {
     public ScanResponse scan(@RequestBody ScanRequest request) {
         ScanResult result = kioskService.scan(request.studentId());
         Duration today = result.todayTotal();
+        SeasonLine season = result.season() == null ? null : new SeasonLine(
+                result.season().seasonName(),
+                formatHours(result.season().done()),
+                formatHours(result.season().required()),
+                formatHours(result.season().remaining()),
+                result.season().met());
         return new ScanResponse(
                 result.outcome().name(),
                 result.displayName(),
                 today == null ? null : formatHours(today),
                 today == null ? null : today.toMinutes(),
-                messageFor(result.outcome()));
+                messageFor(result.outcome()),
+                season);
     }
 
     /** The sentence shown to the student for each outcome. Keep these friendly and short. */
@@ -137,6 +153,6 @@ public class KioskController {
     }
 
     private static ResponseEntity<ScanResponse> error(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(new ScanResponse("ERROR", null, null, null, message));
+        return ResponseEntity.status(status).body(new ScanResponse("ERROR", null, null, null, message, null));
     }
 }

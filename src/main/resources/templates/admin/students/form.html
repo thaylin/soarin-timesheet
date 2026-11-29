@@ -39,6 +39,19 @@
             <input type="number" th:field="*{graduationYear}" th:errorclass="invalid" min="1990" max="2100">
             <span class="field-error" th:if="${#fields.hasErrors('graduationYear')}" th:errors="*{graduationYear}">Error</span>
         </label>
+        <!-- Group checkboxes. th:field on a checkbox bound to a list also writes a hidden "_groupIds"
+             marker, so unticking every box saves "no groups" instead of "don't change". -->
+        <fieldset class="roles" th:unless="${#lists.isEmpty(allGroups)}">
+            <legend>Groups</legend>
+            <label class="choice" th:each="g : ${allGroups}">
+                <input type="checkbox" th:field="*{groupIds}" th:value="${g.id}">
+                <span th:text="${g.name + (g.requiredMinutes > 0 ? ' (' + g.requiredHours() + ' h required)' : '')}">Build (60 h)</span>
+            </label>
+            <span class="field-error" th:if="${#fields.hasErrors('groupIds')}" th:errors="*{groupIds}">Error</span>
+            <span class="hint">Their season requirement is the highest of the ticked groups' hours.</span>
+        </fieldset>
+        <p th:if="${#lists.isEmpty(allGroups)}" class="hint">No groups yet -
+            <a th:href="@{/admin/groups/new}">add groups</a> to set required hours.</p>
         <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add student'">Save</button>
     </form>
 
