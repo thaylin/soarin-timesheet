@@ -62,8 +62,8 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in `student` / `account`). |
-| `timelog` | `TimeEntry`, `CloseReason`, `TimeEntryRepository`, `AutoCloseService`, `AutoCloseScheduler` | The time log and the midnight auto sign-out. |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `TimesheetAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in `student` / `account` / `timelog`). |
+| `timelog` | `TimeEntry`, `CloseReason`, `TimeEntryRepository`, `AutoCloseService`, `AutoCloseScheduler`, `TimesheetService`, `TimesheetCorrectionService`, `TimeEntryAudit` | The time log, the midnight auto sign-out, timesheet views, and audited admin corrections. |
 | `kiosk` | `KioskController`, `KioskService`, `ScanResult`, `ScanOutcome` | The public kiosk: HTTP endpoint and sign-in/out rules. |
 | `demo` | `DemoDataSeeder` | Fake students for the `demo` profile. |
 
@@ -127,10 +127,25 @@ version         integer        optimistic lock (V3) - stale saves fail instead o
 last_login_at, created_at, updated_at  timestamptz
 ```
 
+```
+time_entry_audit   (V4 - permanent history of admin changes to time entries; write-once)
+───────────────────────────────────────────────
+id                 bigint PK
+time_entry_id      bigint        NOT a foreign key - history survives deleting the entry
+student_id         bigint FK → student.id
+action             ADDED | EDITED | DELETED | CONFIRMED
+old_signed_in_at, old_signed_out_at   timestamptz   before the change (NULL for ADDED)
+new_signed_in_at, new_signed_out_at   timestamptz   after the change (NULL for DELETED)
+reason             varchar(500)  required, typed by the admin
+admin_username     varchar(50)   who made the change
+created_at         timestamptz
+```
+
 The full, commented schema is in
 [`V1__init.sql`](../src/main/resources/db/migration/V1__init.sql),
-[`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql) and
-[`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql).
+[`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql),
+[`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql) and
+[`V4__time_entry_audit.sql`](../src/main/resources/db/migration/V4__time_entry_audit.sql).
 
 ---
 
@@ -277,6 +292,9 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
 | `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
 | `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
+| `timelog/TimesheetCorrectionServiceTest` | Integration | Fix/confirm auto-closed entries, add missed entries (counted at the kiosk), every rule (order, future, 24 h, overlap, reason, open entries), delete keeps history, audit rows, fall-back DST night. |
+| `timelog/TimesheetServiceTest` | Integration | Timesheet grouped by day, midnight split like the kiosk, open entries, default/custom/invalid ranges. |
+| `admin/TimesheetAdminTest` | Integration (HTTP) | Review list, confirm (CSRF required), fix via the form's datetime values, add, delete with reason, redirects, bad ranges, 404s. |
 
 Integration tests extend `support/IntegrationTest`, which starts the app once against a
 throwaway PostgreSQL container, turns the scheduler off, empties the tables and resets the fake
@@ -308,7 +326,7 @@ These are suggestions to keep the code consistent - adapt as needed.
 
 ### Adding a database column or table
 
-1. Create `src/main/resources/db/migration/V4__add_student_group.sql` (next number, short
+1. Create `src/main/resources/db/migration/V5__add_student_group.sql` (next number, short
    description, two underscores).
 2. Update/add the entity class to match.
 3. Run `mvn verify` - Hibernate validation will tell you if they don't match.
@@ -337,13 +355,21 @@ The groundwork is there: `AccountRole.MENTOR` exists in Java and in the database
 4. Make `AccountService.setActive`'s "last active admin" rule count only ADMINs (it already does).
 5. Test that a mentor gets 403 on every POST.
 
-### Manual timesheet corrections
+### Changing time entries (how corrections work - already built)
 
-- Add a method on `TimeEntry` such as `correct(Instant in, Instant out)` that sets
-  `CloseReason.MANUAL` and clears `needsReview`. `MANUAL` already exists in the enum and the
-  database check constraint.
-- The review queue is `SELECT ... WHERE needs_review` (there's already an index for it).
-- Add an audit table recording who changed what and when.
+All admin changes to time entries go through `timelog/TimesheetCorrectionService`. It:
+
+1. Row-locks the student (the same lock the kiosk takes), then loads the entry, so a correction
+   and a scan never interleave.
+2. Converts the admin's New York wall-clock input with `ShopCalendar.atShopTime`.
+3. Checks the rules (order, not in the future, ≤ 24 h, no overlaps, reason required, only
+   today's current entry may stay open).
+4. Changes the entry through `TimeEntry.manual / correct / markReviewed`.
+5. Writes a `TimeEntryAudit` row in the same transaction.
+
+If you add a new way to change entries (e.g. a bulk "sign everyone out" button), add it to this
+service so it gets the same checks and audit trail - never change entries directly from a
+controller.
 
 ### Mentors, administrators, groups, hour requirements, forms
 
@@ -362,6 +388,7 @@ The groundwork is there: `AccountRole.MENTOR` exists in Java and in the database
 Create a `reports` package with services that read `TimeEntryRepository` and use
 `ShopCalendar.overlapWithDay(...)` to split time by day. Never group by the UTC date in SQL -
 convert with `AT TIME ZONE 'America/New_York'` or do it in Java via `ShopCalendar`.
+`TimesheetService.forStudent` already does this for one student and is a good starting point.
 
 ### Remaining-hours display on sign-in (`+` in the feature list)
 

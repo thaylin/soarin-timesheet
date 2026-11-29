@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--
+  Add / edit a time entry (TimesheetAdminController). The same template does both: when the
+  model has "entry" we're editing it, otherwise adding a new one for "student".
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head(${entry} ? 'Edit entry' : 'Add entry')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/students/{id}/timesheet(id=${student.id})}">&larr; Timesheet</a></p>
+    <h1>
+        <span th:text="${entry} ? 'Edit entry' : 'Add missed entry'">Edit entry</span> –
+        <span th:text="${student.firstName} + ' ' + ${student.lastName}">Ada Lovelace</span>
+    </h1>
+
+    <p th:if="${entry != null and entry.needsReview}" class="flash error">
+        Signed out automatically at midnight - the real time they left is unknown. Set the real
+        sign-out time below, or go back and <em>Confirm</em> it as it is.
+    </p>
+
+    <!-- datetime-local inputs send e.g. 2026-11-28T15:30, in shop (New York) time. -->
+    <form th:action="${entry} ? @{/admin/timesheets/entries/{id}(id=${entry.id})} : @{/admin/students/{id}/timesheet(id=${student.id})}"
+          th:object="${form}" method="post" class="stack">
+        <!-- Edit only: the version of the entry this page showed. If someone else changes the entry
+             before this form is saved, the save is refused instead of overwriting their change. -->
+        <input th:if="${entry}" type="hidden" th:field="*{version}">
+        <label>Signed in
+            <input type="datetime-local" th:field="*{signedIn}" required>
+        </label>
+        <label>Signed out
+            <input type="datetime-local" th:field="*{signedOut}" th:required="${entry == null}">
+            <span class="hint" th:if="${entry != null and entry.open}">Leave empty if they're still in the shop.</span>
+        </label>
+        <label>Reason for the change
+            <input type="text" th:field="*{reason}" required minlength="3" maxlength="500"
+                   placeholder="e.g. Forgot to scan out - left at 8 pm (per Coach S.)">
+            <span class="hint">Saved in the change history together with your username.</span>
+        </label>
+        <button type="submit" class="primary" th:text="${entry} ? 'Save changes' : 'Add entry'">Save</button>
+    </form>
+
+    <section th:if="${entry}" class="danger-zone">
+        <h2>Delete this entry</h2>
+        <p>Only for entries recorded by mistake. The deletion (and what the entry was) stays in the
+            change history.</p>
+        <form th:action="@{/admin/timesheets/entries/{id}/delete(id=${entry.id})}" method="post" class="stack-inline">
+            <input type="hidden" name="version" th:value="${entry.version}">
+            <input type="text" name="deleteReason" required minlength="3" maxlength="500"
+                   placeholder="Reason, e.g. Scanned the wrong badge" aria-label="Reason for deleting">
+            <button type="submit" class="danger">Delete entry</button>
+        </form>
+    </section>
+
+    <section th:if="${entry}">
+        <h2>History of this entry</h2>
+        <p th:if="${#lists.isEmpty(history)}" class="hint">No admin changes yet - recorded by the kiosk.</p>
+        <th:block th:unless="${#lists.isEmpty(history)}">
+            <table th:replace="~{admin/fragments :: historyTable(${history})}"></table>
+        </th:block>
+    </section>
+</main>
+</body>
+</html>

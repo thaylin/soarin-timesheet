@@ -13,21 +13,22 @@
             <span class="number" th:text="${activeStudents}">0</span>
             <span class="label">active students</span>
         </a>
-        <div class="card">
+        <a class="card" th:href="@{/admin/timesheets}">
             <span class="number" th:text="${signedInNow}">0</span>
             <span class="label">signed in right now</span>
-        </div>
-        <div class="card">
+        </a>
+        <a class="card" th:href="@{/admin/timesheets}">
             <span class="number" th:text="${needsReview}">0</span>
             <span class="label">time entries needing review</span>
-            <span class="hint">e.g. auto signed out at midnight. A correction screen is coming in a later update.</span>
-        </div>
+            <span class="hint">e.g. auto signed out at midnight - fix or confirm them.</span>
+        </a>
     </section>
 
     <h2>Quick links</h2>
     <ul class="links">
         <li><a th:href="@{/admin/students/new}">Add a student</a></li>
         <li><a th:href="@{/admin/students/import}">Import students from a CSV file</a></li>
+        <li><a th:href="@{/admin/timesheets}">Review timesheets</a></li>
         <li><a th:href="@{/admin/accounts}">Manage admin accounts</a></li>
     </ul>
 </main>

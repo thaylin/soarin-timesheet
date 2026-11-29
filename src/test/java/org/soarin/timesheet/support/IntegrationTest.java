@@ -54,7 +54,7 @@ public abstract class IntegrationTest {
     /** Runs before every test: empty tables and a known starting time (a plain winter weekday). */
     @BeforeEach
     protected void resetDatabaseAndClock() {
-        jdbc.execute("TRUNCATE time_entry, student, admin_account RESTART IDENTITY CASCADE");
+        jdbc.execute("TRUNCATE time_entry_audit, time_entry, student, admin_account RESTART IDENTITY CASCADE");
         setNow("2026-01-15T15:00");
     }
 

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!-- One student's timesheet (TimesheetAdminController.studentTimesheet): entries grouped by
+     shop day (newest first), daily and period totals, and the change history. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Timesheet')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main th:with="s=${timesheet.student()}">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">&larr; Student details</a></p>
+
+    <div class="title-row">
+        <h1>Timesheet: <span th:text="${s.firstName} + ' ' + ${s.lastName}">Ada Lovelace</span></h1>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/students/{id}/timesheet/new(id=${s.id})}">Add missed entry</a>
+        </div>
+    </div>
+
+    <!-- Date range. A GET form, so the range shows in the URL and the page can be bookmarked. -->
+    <form th:action="@{/admin/students/{id}/timesheet(id=${s.id})}" method="get" class="search">
+        <label>From <input type="date" name="from" th:value="${timesheet.from()}"></label>
+        <label>To <input type="date" name="to" th:value="${timesheet.to()}"></label>
+        <button type="submit">Show</button>
+    </form>
+
+    <p class="total">
+        Total <span th:text="${@adminFormat.day(timesheet.from())}">Nov 15</span> –
+        <span th:text="${@adminFormat.day(timesheet.to())}">Nov 28</span>:
+        <strong th:text="${@adminFormat.duration(timesheet.total())}">12h 30m</strong>
+    </p>
+
+    <p th:if="${#lists.isEmpty(timesheet.days())}" class="empty">No time recorded in this range.</p>
+
+    <table th:unless="${#lists.isEmpty(timesheet.days())}" class="timesheet">
+        <thead>
+        <tr>
+            <th>Signed in</th>
+            <th>Signed out</th>
+            <th>Length</th>
+            <th>How it ended</th>
+            <th></th>
+        </tr>
+        </thead>
+        <!-- One <tbody> per day: a heading row with the day's total, then its entries. -->
+        <tbody th:each="d : ${timesheet.days()}">
+        <tr class="day-row">
+            <th colspan="2" th:text="${@adminFormat.day(d.date())}">Sat, Nov 28, 2026</th>
+            <th colspan="3" th:text="'Day total: ' + ${@adminFormat.duration(d.total())}">Day total: 3h 00m</th>
+        </tr>
+        <tr th:each="e : ${d.entries()}" th:classappend="${e.needsReview()} ? 'needs-review' : ''">
+            <td th:text="${@adminFormat.time(e.signedInAt())}">3:00 PM</td>
+            <td th:text="${e.open()} ? 'still signed in' : ${@adminFormat.dateTime(e.signedOutAt())}">6:00 PM</td>
+            <td th:text="${@adminFormat.duration(e.length())}">3h 00m</td>
+            <td th:text="${@adminFormat.status(e.closeReason(), e.needsReview())}">Scanned out</td>
+            <td class="row-actions">
+                <a th:href="@{/admin/timesheets/entries/{id}(id=${e.id()})}">Edit</a>
+                <form th:if="${e.needsReview()}" th:action="@{/admin/timesheets/entries/{id}/confirm(id=${e.id()})}"
+                      method="post" class="inline">
+                    <input type="hidden" name="returnTo" value="student">
+                    <button type="submit" class="link">Confirm</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint">An entry that crosses midnight is listed on the day it started; its time is
+        split between the days in the day totals (the same way the kiosk counts "today").</p>
+
+    <h2>Change history</h2>
+    <p th:if="${#lists.isEmpty(history)}" class="hint">No admin changes to this student's time yet.</p>
+    <!-- th:block = a wrapper that disappears from the output. The condition must be on the
+         wrapper: Thymeleaf processes th:replace before th:if/th:unless on the same element. -->
+    <th:block th:unless="${#lists.isEmpty(history)}">
+        <table th:replace="~{admin/fragments :: historyTable(${history})}"></table>
+    </th:block>
+</main>
+</body>
+</html>

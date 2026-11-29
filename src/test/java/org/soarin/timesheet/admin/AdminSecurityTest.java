@@ -19,6 +19,7 @@ import org.soarin.timesheet.account.AdminAccountRepository;
 import org.soarin.timesheet.account.LoginAttemptService;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.support.IntegrationTest;
+import org.soarin.timesheet.timelog.TimeEntry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
@@ -233,6 +234,7 @@ class AdminSecurityTest extends IntegrationTest {
             createAdmin("chris");
             AdminAccount pat = createAdmin("pat");
             Student ada = createStudent("123456", "Ada", "Lovelace");
+            TimeEntry entry = entries.save(new TimeEntry(ada, clock.instant()));
 
             String[] pages = {
                     "/admin",
@@ -245,6 +247,11 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/accounts/new",
                     "/admin/accounts/" + pat.getId() + "/password",
                     "/admin/account/password",
+                    "/admin/timesheets",
+                    "/admin/students/" + ada.getId() + "/timesheet",
+                    "/admin/students/" + ada.getId() + "/timesheet?from=2026-01-01&to=2026-01-15",
+                    "/admin/students/" + ada.getId() + "/timesheet/new",
+                    "/admin/timesheets/entries/" + entry.getId(),
             };
             for (String page : pages) {
                 mvc.perform(get(page).with(admin("chris"))).andExpect(status().isOk());

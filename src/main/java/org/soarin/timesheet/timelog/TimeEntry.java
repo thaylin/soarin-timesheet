@@ -36,10 +36,10 @@ import org.soarin.timesheet.student.Student;
  *       from database rows. Application code uses the public constructor.</li>
  * </ul>
  *
- * <h2>Adding admin corrections later</h2>
- * Add a method such as {@code correct(Instant in, Instant out, String reason)} that sets
- * {@link CloseReason#MANUAL}, clears {@code needsReview}, and validates the times. Consider an
- * audit table (who changed what, when) in a new migration.
+ * <h2>Admin corrections</h2>
+ * {@link #manual}, {@link #correct} and {@link #markReviewed} are used by
+ * {@code TimesheetCorrectionService}, which also writes a {@link TimeEntryAudit} row for every
+ * change. Don't call them from anywhere else - you'd skip the checks and the audit trail.
  */
 @Entity
 @Table(name = "time_entry")
@@ -114,6 +114,53 @@ public class TimeEntry {
         this.needsReview = true;
     }
 
+    /**
+     * Creates an entry an admin is adding by hand (e.g. the student forgot to scan at all). It is
+     * created already closed, marked {@link CloseReason#MANUAL}. Use
+     * {@code TimesheetCorrectionService.addEntry}, which checks the times and records who did it.
+     */
+    public static TimeEntry manual(Student student, Instant signedInAt, Instant signedOutAt) {
+        TimeEntry entry = new TimeEntry(student, signedInAt);
+        entry.requireOutAfterIn(signedInAt, Objects.requireNonNull(signedOutAt, "signedOutAt"));
+        entry.signedOutAt = signedOutAt;
+        entry.closeReason = CloseReason.MANUAL;
+        return entry;
+    }
+
+    /**
+     * An admin's correction of this entry's times. Use
+     * {@code TimesheetCorrectionService.editEntry}, which checks the wider rules (no overlaps, not
+     * in the future, ...) and records an audit row.
+     *
+     * <p>If a sign-out time is given, the entry becomes {@link CloseReason#MANUAL} (closed by an
+     * admin). Leaving it {@code null} keeps (or makes) the entry open - only allowed by the service
+     * for the student's current, same-day entry. Either way the entry no longer needs review.
+     */
+    public void correct(Instant newSignedInAt, Instant newSignedOutAt) {
+        Objects.requireNonNull(newSignedInAt, "newSignedInAt");
+        if (newSignedOutAt != null) {
+            requireOutAfterIn(newSignedInAt, newSignedOutAt);
+        }
+        this.signedInAt = newSignedInAt;
+        this.signedOutAt = newSignedOutAt;
+        this.closeReason = newSignedOutAt == null ? null : CloseReason.MANUAL;
+        this.needsReview = false;
+    }
+
+    /**
+     * An admin looked at this entry (e.g. a midnight auto sign-out) and confirmed the recorded
+     * times are acceptable as they are. Clears the review flag without changing any times.
+     */
+    public void markReviewed() {
+        this.needsReview = false;
+    }
+
+    private void requireOutAfterIn(Instant in, Instant out) {
+        if (!out.isAfter(in)) {
+            throw new IllegalArgumentException("Sign-out must be after sign-in for entry " + id);
+        }
+    }
+
     private void close(Instant at, CloseReason reason) {
         if (!isOpen()) {
             throw new IllegalStateException("Time entry " + id + " is already closed");
@@ -148,6 +195,15 @@ public class TimeEntry {
 
     public Long getId() {
         return id;
+    }
+
+    /**
+     * The optimistic-lock counter. The admin edit page sends it back with the form so
+     * {@code TimesheetCorrectionService} can tell if someone else changed the entry after the page
+     * was opened. Read-only - Hibernate manages it.
+     */
+    public int getVersion() {
+        return version;
     }
 
     public Student getStudent() {

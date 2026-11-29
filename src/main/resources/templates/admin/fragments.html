@@ -31,6 +31,7 @@
     <a class="brand" th:href="@{/admin}">Soarin Admin</a>
     <nav sec:authorize="isAuthenticated()">
         <a th:href="@{/admin/students}">Students</a>
+        <a th:href="@{/admin/timesheets}">Timesheets</a>
         <a th:href="@{/admin/accounts}">Accounts</a>
     </nav>
     <div class="who" sec:authorize="isAuthenticated()">
@@ -42,6 +43,31 @@
         </form>
     </div>
 </header>
+
+<!-- Time-entry change history (TimeEntryAudit rows), used on the student timesheet and the
+     entry edit page. Usage: <table th:replace="~{admin/fragments :: historyTable(${history})}"></table> -->
+<table th:fragment="historyTable(rows)" class="history">
+    <thead>
+    <tr>
+        <th>When</th>
+        <th>Admin</th>
+        <th>Change</th>
+        <th>Before</th>
+        <th>After</th>
+        <th>Reason</th>
+    </tr>
+    </thead>
+    <tbody>
+    <tr th:each="h : ${rows}">
+        <td th:text="${@adminFormat.dateTime(h.createdAt)}">Nov 28, 2026 9:00 AM</td>
+        <td class="mono" th:text="${h.adminUsername}">chris</td>
+        <td th:text="${h.action.label()}">Edited</td>
+        <td th:text="${@adminFormat.span(h.oldSignedInAt, h.oldSignedOutAt)}">-</td>
+        <td th:text="${h.action.name() == 'DELETED'} ? '(deleted)' : ${@adminFormat.span(h.newSignedInAt, h.newSignedOutAt)}">-</td>
+        <td th:text="${h.reason}">Forgot to scan out</td>
+    </tr>
+    </tbody>
+</table>
 
 <!-- One-off success/error messages (set by controllers as "message" / "error"). -->
 <div th:fragment="flash">

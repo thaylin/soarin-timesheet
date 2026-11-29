@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,35 @@ class ShopCalendarTest {
         private Duration lengthOf(String date) {
             LocalDate day = LocalDate.parse(date);
             return Duration.between(calendar.startOfDay(day), calendar.endOfDay(day));
+        }
+    }
+
+    /** Converting what an admin types (New York wall-clock time) into exact instants. */
+    @Nested
+    class ShopTimeConversion {
+
+        @Test
+        void winterAndSummerTimesUseTheRightOffset() {
+            assertThat(calendar.atShopTime(LocalDateTime.parse("2026-01-15T15:00"))).isEqualTo("2026-01-15T20:00:00Z");
+            assertThat(calendar.atShopTime(LocalDateTime.parse("2026-07-15T15:00"))).isEqualTo("2026-07-15T19:00:00Z");
+        }
+
+        @Test
+        void aTimeInTheSpringForwardGapIsMovedForward() {
+            // 2:30 AM doesn't exist on 2026-03-08; it becomes 3:30 AM EDT (07:30 UTC).
+            assertThat(calendar.atShopTime(LocalDateTime.parse("2026-03-08T02:30"))).isEqualTo("2026-03-08T07:30:00Z");
+        }
+
+        @Test
+        void anAmbiguousFallBackTimeUsesTheFirstOccurrence() {
+            // 1:30 AM happens twice on 2026-11-01; the first (EDT, UTC-4) is used.
+            assertThat(calendar.atShopTime(LocalDateTime.parse("2026-11-01T01:30"))).isEqualTo("2026-11-01T05:30:00Z");
+        }
+
+        @Test
+        void toShopTimeIsTheInverse() {
+            assertThat(calendar.toShopTime(Instant.parse("2026-11-16T04:30:00Z")))
+                    .isEqualTo(LocalDateTime.parse("2026-11-15T23:30"));
         }
     }
 

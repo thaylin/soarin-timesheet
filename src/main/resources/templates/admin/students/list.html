@@ -50,7 +50,10 @@
             <td class="mono" th:text="${s.studentNumber}">123456</td>
             <td th:text="${s.graduationYear} ?: '-'">2027</td>
             <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>
-            <td><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">Edit</a></td>
+            <td class="row-actions">
+                <a th:href="@{/admin/students/{id}/edit(id=${s.id})}">Edit</a>
+                <a th:href="@{/admin/students/{id}/timesheet(id=${s.id})}">Timesheet</a>
+            </td>
         </tr>
         </tbody>
     </table>
