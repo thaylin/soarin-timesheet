@@ -2,6 +2,9 @@ services:
   db:
     image: postgres:16-alpine   # official image is multi-arch (amd64 + arm64)
     restart: unless-stopped
+    # Hardening: no process in the container may gain extra privileges (e.g. via setuid programs).
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-soarin}
       POSTGRES_USER: ${POSTGRES_USER:-soarin}
@@ -19,6 +22,12 @@ services:
     build: .
     image: soarin-timesheet:latest
     restart: unless-stopped
+    # Hardening: no process in the container may gain extra privileges (e.g. via setuid programs).
+    security_opt:
+      - no-new-privileges:true
+    # The app runs as a normal user and needs no special Linux capabilities at all.
+    cap_drop:
+      - ALL
     depends_on:
       db:
         condition: service_healthy
@@ -34,6 +43,9 @@ services:
   proxy:
     image: caddy:2-alpine        # official image is multi-arch (amd64 + arm64)
     restart: unless-stopped
+    # Hardening: no process in the container may gain extra privileges (e.g. via setuid programs).
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       - app
     environment:

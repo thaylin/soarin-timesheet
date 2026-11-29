@@ -1,0 +1,31 @@
+# Dependabot opens a pull request when a newer version of something we depend on is out -
+# especially security fixes. CI runs on each one; merge it like any other PR, then update the Pi.
+# Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates
+version: 2
+updates:
+  # Java libraries in pom.xml (Spring Boot, PostgreSQL driver, Commons CSV, ...)
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # One PR for all Spring Boot-managed updates instead of dozens.
+      spring:
+        patterns:
+          - "org.springframework*"
+  # Base images in the Dockerfile (Maven/JDK build image, Java runtime image)
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+  # Images in docker-compose.yml (PostgreSQL, Caddy)
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+  # The actions used by .github/workflows/ci.yml
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

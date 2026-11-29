@@ -1,5 +1,6 @@
 package org.soarin.timesheet.kiosk;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,9 +58,11 @@ public class KioskController {
     private static final Logger log = LoggerFactory.getLogger(KioskController.class);
 
     private final KioskService kioskService;
+    private final KioskThrottle throttle;
 
-    public KioskController(KioskService kioskService) {
+    public KioskController(KioskService kioskService, KioskThrottle throttle) {
         this.kioskService = kioskService;
+        this.throttle = throttle;
     }
 
     /**
@@ -97,8 +100,17 @@ public class KioskController {
     /** Records a scan and tells the kiosk what to display. */
     @PostMapping(path = "/scan", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.APPLICATION_JSON_VALUE)
-    public ScanResponse scan(@RequestBody ScanRequest request) {
+    public ScanResponse scan(@RequestBody ScanRequest request, HttpServletRequest http) {
+        // Too many unrecognized scans from this computer recently? Refuse everything for a bit
+        // (see KioskThrottle - it stops the kiosk being used to guess IDs or names).
+        String client = http.getRemoteAddr();
+        if (throttle.isPaused(client)) {
+            throw new KioskPausedException();
+        }
         ScanResult result = kioskService.scan(request.studentId());
+        if (result.outcome() == ScanOutcome.UNKNOWN_ID || result.outcome() == ScanOutcome.UNKNOWN_NAME) {
+            throttle.recordUnknown(client);
+        }
         Duration today = result.todayTotal();
         SeasonLine season = result.season() == null ? null : new SeasonLine(
                 result.season().seasonName(),
@@ -150,6 +162,20 @@ public class KioskController {
         log.warn("Kiosk scan conflicted with a concurrent update ({}); asked the student to retry",
                 e.getClass().getSimpleName());
         return error(HttpStatus.CONFLICT, "Please scan again.");
+    }
+
+    /** Thrown when {@link KioskThrottle} has paused scans from this computer. */
+    static class KioskPausedException extends RuntimeException {
+        KioskPausedException() {
+            super("Kiosk scans paused for this computer", null, false, false);
+        }
+    }
+
+    /** 429 "Too Many Requests", with a sentence the kiosk shows in its red "Try again" panel. */
+    @ExceptionHandler(KioskPausedException.class)
+    public ResponseEntity<ScanResponse> paused(KioskPausedException e) {
+        return error(HttpStatus.TOO_MANY_REQUESTS,
+                "Too many unrecognized scans. Please wait two minutes, or tell a mentor.");
     }
 
     /** The request body was missing or wasn't valid JSON. We don't log the body on purpose. */

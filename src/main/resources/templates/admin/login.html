@@ -12,6 +12,7 @@
     <p class="flash error" th:if="${param.locked}">Too many failed attempts. Wait 5 minutes, then try again.</p>
     <p class="flash error" th:if="${param.deactivated}">This account has been deactivated.</p>
     <p class="flash success" th:if="${param.roleChanged}">Your account's role was changed. Please sign in again.</p>
+    <p class="flash success" th:if="${param.passwordChanged}">Your password was changed. Please sign in with the new one.</p>
     <p class="flash success" th:if="${param.logout}">You have been signed out.</p>
     <p class="flash success" th:if="${param.setup}">Setup complete. Sign in with the account you just created.</p>
 

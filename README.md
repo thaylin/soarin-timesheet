@@ -512,14 +512,18 @@ even if a mentor types the address directly.
 - **Make admin / Make mentor** - switch someone's role. They're signed out on their next click
   and sign in again with the new role. You can't change your own role or turn the last active
   admin into a mentor.
-- **Set password** - for someone who forgot theirs.
+- **Set password** - for someone who forgot theirs, or whose account may have been misused.
+  Anywhere they're already signed in is signed out on their next click (they sign in again with
+  the new password). Changing your **own** password does the same to your *other* sessions, but
+  keeps you signed in where you changed it.
 - **Deactivate** - they're signed out on their next click and can't sign in again. You can't
   deactivate yourself or the last active admin.
 
 Security behaviour worth knowing:
 
 - Passwords are stored only as BCrypt hashes. Use a passphrase - length beats symbols.
-- **5 wrong passwords in a row lock that username for 5 minutes.**
+- **5 wrong passwords in a row lock that username for 5 minutes.** (Wrong passwords more than 15
+  minutes apart don't add up.)
 - You're signed out after **30 minutes** without clicking anything.
 - Everyone has their own account - please don't share logins.
 
@@ -610,6 +614,7 @@ protect it. **Please keep them when adding features.**
 | **Local network only.** No cloud services, analytics, CDNs, fonts or external scripts. The database port isn't published at all; only the app container can reach it. | Data never leaves the Pi. |
 | **The kiosk shows the minimum:** first name + last initial, signed in/out, and today's hours. Never the full name, the student ID or anyone else's data. | The kiosk screen is visible to everyone in the shop. |
 | **The kiosk can't list or look up students.** Its only API is `POST /api/kiosk/scan`. There's no endpoint to browse the roster or query a student. You only learn the first name + initial of a badge you physically hold. | An unauthenticated kiosk must not become a roster lookup tool. |
+| **The kiosk can't be used to guess IDs or names.** After 15 unrecognized scans from one computer within 2 minutes, every scan from it is refused for 2 minutes (valid badges too, so the refusal gives nothing away). Kiosk requests over 2 KB are refused. | Otherwise a script could try every possible ID and rebuild the roster (first names + last initials) in a few hours. |
 | **Name entry reveals as little as possible.** Exact full name only - no autocomplete, suggestions or partial matches. "Nobody by that name" and "several people by that name" get the identical answer. A name sign-in shows only the outcome and first name + last initial (no hours, season progress or notice). Every name sign-in/out creates a time entry marked **by name** that admins can see, so "testing" names at the kiosk isn't silent. Admins can switch it off. Typed names are never logged or put in URLs. | Anyone who knows a classmate's name could otherwise learn whether they're on the team and how long they've been in the shop, or sign them in. FERPA covers disclosure to other students too. |
 | **No personal information in URLs.** The ID is sent in the POST body. | URLs end up in browser history and logs. |
 | **No names or IDs in application logs.** Logs only mention internal entry numbers and counts. `Student.toString()` deliberately prints only the internal id. SQL logging is off, and bad requests aren't echoed or logged. | Logs get copied around when debugging. |
@@ -687,6 +692,10 @@ Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): the full
 and a Docker image build for both `linux/amd64` and `linux/arm64` (the Raspberry Pi) to prove
 the image still builds for the Pi.
 
+**Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a pull request each
+week when a library, Docker image or GitHub Action we use has a newer version - that's how
+security fixes arrive. Let CI run, merge it like any other PR, then update the Pi as usual.
+
 ### Project layout
 
 ```
@@ -733,6 +742,8 @@ the image still builds for the Pi.
 | Browser says "This site can't provide a secure connection" / `ERR_SSL_PROTOCOL_ERROR` | The address has `https://` **and** `:8080`. Use `https://<pi-address>/admin` (no port). Port 8080 is plain HTTP for the kiosk. |
 | Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). On Windows, check it went into **Trusted Root** (not *Intermediate*) Certification Authorities, and restart the browser. If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
 | `docker compose up` says "port is already allocated" for 80 or 443 | Something else on the Pi uses that port (another web server). Stop it, or ask for help changing the ports in `docker-compose.yml`. |
+| Kiosk says "Too many unrecognized scans. Please wait two minutes" | 15 unrecognized IDs or names were tried from that computer within 2 minutes, so it's paused for 2 minutes (this stops anyone using the kiosk to guess IDs). Wait, then carry on. If it keeps happening with real badges, check the scanner is reading correctly and the students are on the roster. `docker compose logs app` shows when it happened. |
+| Login page says "Your password was changed" | An admin set a new password for the account (or you changed it on another computer). Sign in with the new password. |
 | Kiosk page shows "Cannot reach the server" | `docker compose ps` - is `app` running? `docker compose logs app` for errors. |
 | App keeps restarting, log mentions Flyway "checksum mismatch" | Someone edited an already-applied migration file. Undo that edit and put the change in a new `V<n>__...sql` file instead. |
 | App log says "Schema-validation: missing column" | An entity was changed without a matching migration. Add the migration. |

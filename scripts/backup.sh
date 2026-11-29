@@ -29,6 +29,9 @@ cd "$(dirname "$0")/.."
 
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 KEEP="${KEEP:-30}"
+case "$KEEP" in
+    ''|*[!0-9]*|0) echo "KEEP must be a whole number of 1 or more (got '$KEEP')." >&2; exit 1 ;;
+esac
 
 umask 077
 mkdir -p "$BACKUP_DIR"
