@@ -11,15 +11,16 @@ If you only read one section, read [The rules that keep this app correct](#the-r
 ## 1. The big picture
 
 ```
- ┌──────────────────────┐      HTTP (LAN only)      ┌─────────────────────────┐      JDBC      ┌──────────────┐
- │ Kiosk browser        │  POST /api/kiosk/scan     │ Spring Boot app (Java)  │  ───────────▶  │ PostgreSQL   │
- │ index.html/kiosk.js  │  ───────────────────────▶ │  container "app"        │                │ container    │
- │ + USB barcode scanner│  ◀─── JSON result ─────── │  port 8080              │                │ "db"         │
- └──────────────────────┘                           │                         │                │ volume pgdata│
- ┌──────────────────────┐   GET/POST /admin/...     │  Spring Security checks │                └──────────────┘
- │ Admin's browser      │  ───────────────────────▶ │  the login, Thymeleaf   │
- │ (any LAN computer)   │  ◀─── HTML pages ──────── │  renders the pages      │
- └──────────────────────┘                           └─────────────────────────┘
+ ┌──────────────────────┐  HTTP :8080 (LAN)  ┌───────────────┐        ┌─────────────────────────┐  JDBC  ┌──────────────┐
+ │ Kiosk browser        │  POST /api/kiosk/  │ Caddy proxy   │  HTTP  │ Spring Boot app (Java)  │ ─────▶ │ PostgreSQL   │
+ │ index.html/kiosk.js  │ ─────────────────▶ │ container     │ ─────▶ │  container "app"        │        │ container    │
+ │ + USB barcode scanner│ ◀── JSON result ── │ "proxy"       │        │  port 8080 (not         │        │ "db"         │
+ └──────────────────────┘                    │ proxy/        │        │  published - only the   │        │ volume pgdata│
+ ┌──────────────────────┐  HTTPS :443 (LAN)  │ Caddyfile     │        │  proxy can reach it)    │        └──────────────┘
+ │ Admin's browser      │  GET/POST /admin/  │               │        │  Spring Security checks │
+ │ (any LAN computer)   │ ─────────────────▶ │ volume        │        │  the login, Thymeleaf   │
+ │                      │ ◀── HTML pages ─── │ caddy_data    │        │  renders the pages      │
+ └──────────────────────┘                    └───────────────┘        └─────────────────────────┘
 ```
 
 - **Kiosk page** - plain HTML/CSS/JavaScript in `src/main/resources/static/`. No framework,
@@ -30,7 +31,10 @@ If you only read one section, read [The rules that keep this app correct](#the-r
   sign-ins, and runs the midnight auto sign-out job.
 - **PostgreSQL** - stores students, time entries and admin accounts. Its schema is defined by SQL files in
   `src/main/resources/db/migration/`, applied automatically by Flyway at startup.
-- **Docker Compose** - runs the two containers together on the Pi (`docker-compose.yml`).
+- **Caddy proxy** - provides HTTPS with its own local certificate authority, keeps the kiosk on
+  plain HTTP port 8080, and redirects admin pages to HTTPS once `HTTPS_ADDRESS` is set
+  (`scripts/setup-https.sh`). Every rule is explained in `proxy/Caddyfile`.
+- **Docker Compose** - runs the three containers together on the Pi (`docker-compose.yml`).
 
 ### What happens when a student scans
 
@@ -245,6 +249,13 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
     mentors: they may make some GET requests, never POSTs.)
 15. **Two roles.** ADMIN can do everything; MENTOR may only GET the pages listed in
     `SecurityConfig.MENTOR_READABLE_PAGES`. New pages are admin-only unless you add them there.
+16. **HTTPS is the proxy's job.** The app itself only speaks plain HTTP inside Docker; Caddy
+    (`proxy/Caddyfile`) does HTTPS and adds `X-Forwarded-Proto: https`.
+    `server.forward-headers-strategy: native` makes Tomcat trust that header from private
+    addresses, so `request.isSecure()` is true, redirects stay on https:// and the session cookie
+    is `Secure`. Keep URLs relative (`@{/admin/...}`) - never hard-code `http://`. Admin pages
+    must stay under `/admin`: that's the path the proxy refuses to serve over plain HTTP.
+    There's deliberately no HSTS header (it would break the plain-HTTP kiosk port).
 
 ---
 
@@ -341,6 +352,8 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `account/PasswordPolicyTest` | Unit | Minimum/maximum length, password ≠ username. |
 | `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too. |
 | `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
+| `config/ProxyHeadersTest` | Integration (real Tomcat) | Behind the proxy (`X-Forwarded-Proto: https`): redirects stay on https://, session cookie Secure, no HSTS; without the header nothing changes. |
+| CI job `https` | End-to-end (docker compose) | Caddyfile valid with HTTPS on/off; starts the whole stack, runs `scripts/setup-https.sh`, checks kiosk still on HTTP, admin redirects to HTTPS, HTTPS works with the saved certificate, Secure cookie, certificate download, and `--off`. |
 | `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
 | `groups/GroupServiceTest` | Integration | Create/edit/list, unique names ignoring case, hours and name validation, active member counts, delete keeps students. |
 | `season/SeasonServiceTest` | Integration | Season validation, highest-group requirement, MET / ON_TRACK / BEHIND / NO_REQUIREMENT at an even pace, season clipping, before/after the season, inactive left out, kiosk progress on/off/hidden cases. |

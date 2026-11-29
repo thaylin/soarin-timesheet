@@ -17,14 +17,15 @@ no internet exposure and no external sign-in**.
 
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
-3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, accounts
-5. [Backups and restore](#backups-and-restore)
-6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
-7. [Privacy and FERPA](#privacy-and-ferpa)
-8. [Configuration reference](#configuration-reference)
-9. [Development](#development)
-10. [Troubleshooting](#troubleshooting)
+3. [HTTPS for the admin area](#https-for-the-admin-area) - encrypting passwords and student data on the network
+4. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
+5. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, accounts
+6. [Backups and restore](#backups-and-restore)
+7. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
+8. [Privacy and FERPA](#privacy-and-ferpa)
+9. [Configuration reference](#configuration-reference)
+10. [Development](#development)
+11. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -34,6 +35,7 @@ no internet exposure and no external sign-in**.
 
 | Feature | How it behaves |
 |---|---|
+| **HTTPS** | The admin area is encrypted (`https://<pi-address>/admin`) once set up with one script; admin pages are never served over plain HTTP after that. The kiosk keeps working unchanged. See [HTTPS for the admin area](#https-for-the-admin-area). |
 | **Admin area** | Each adult has their own login - **admin** (full access) or **mentor** (read-only). Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage accounts and passwords. See [The admin area](#the-admin-area). |
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
@@ -73,8 +75,12 @@ docker compose up -d --build      # first build takes a few minutes on a Pi
 
 Open **http://&lt;pi-address&gt;:8080/** in a browser. That's the kiosk.
 
-**Then immediately open http://&lt;pi-address&gt;:8080/admin and create the first admin account**
-(see [First-time setup](#first-time-setup)). Until you do, anyone on the network could.
+Then, straight away:
+
+1. **Turn on HTTPS** so passwords are encrypted: `scripts/setup-https.sh` (see
+   [HTTPS for the admin area](#https-for-the-admin-area)).
+2. **Open https://&lt;pi-address&gt;/admin and create the first admin account** (see
+   [First-time setup](#first-time-setup)). Until you do, anyone on the network could.
 
 Useful commands:
 
@@ -89,8 +95,8 @@ git pull && docker compose up -d --build   # update to the latest code
 Data lives in the Docker volume `pgdata`, so it survives restarts, rebuilds and
 `docker compose down`. **`docker compose down -v` deletes the volume and all data - don't.**
 
-Both containers have `restart: unless-stopped`, so they come back automatically after the Pi
-reboots.
+All three containers (`db` = PostgreSQL, `app` = this app, `proxy` = Caddy for HTTPS) have
+`restart: unless-stopped`, so they come back automatically after the Pi reboots.
 
 ### Pi with only 1 GB of RAM
 
@@ -110,6 +116,94 @@ and run `docker compose up -d` to undo. Not needed on a 4 GB+ Pi.
 Set `SPRING_PROFILES_ACTIVE=demo` in `.env` and run `docker compose up -d`. If the roster is
 empty, three fake students are added with IDs `DEMO-1001`, `DEMO-1002` and `DEMO-1003`.
 Don't use the demo profile on the real kiosk.
+
+---
+
+## HTTPS for the admin area
+
+Without HTTPS, admin passwords and student data cross the shop network as plain text that
+anyone on the same network could capture. With it, they're encrypted.
+
+**How it works.** A small web server, [Caddy](https://caddyserver.com/), runs in front of the app
+(the `proxy` container, configured in [`proxy/Caddyfile`](proxy/Caddyfile)). The shop has no
+public domain name, so instead of a normal certificate Caddy runs its own little *certificate
+authority* on the Pi. Each device admins use installs that authority's certificate **once**, and
+from then on the browser trusts the site (padlock, no warnings).
+
+| Address | What it is |
+|---|---|
+| `https://<pi-address>/admin` | the admin area, encrypted |
+| `http://<pi-address>:8080/` | the kiosk - **unchanged**, so the kiosk computer needs nothing new |
+| `http://<pi-address>:8080/admin`, `http://<pi-address>/...` | redirect to the HTTPS address |
+| `http://<pi-address>/soarin-https.crt` | download the certificate to install on admin devices |
+
+### Turning it on
+
+1. Give the Pi a **fixed address** - in the router's settings, a "DHCP reservation" for the Pi.
+   The certificate is made for one address; if the address changes, browsers will complain until
+   you run the script again.
+2. On the Pi, in the app folder:
+
+   ```bash
+   scripts/setup-https.sh                 # uses the Pi's current IP address
+   scripts/setup-https.sh 192.168.1.50    # ...or say which address/name people use
+   ```
+
+   It saves the address as `HTTPS_ADDRESS` in `.env`, restarts the proxy, checks HTTPS works,
+   and prints the certificate's **fingerprint** and the next steps. Run it again any time
+   (e.g. after an address change). `scripts/setup-https.sh --off` switches back to plain HTTP.
+3. Install the certificate on every computer, phone or tablet that admins and mentors use
+   (below). The kiosk computer doesn't need it.
+
+Until step 2 is done, everything works exactly as it did before HTTPS existed (admin area on
+`http://<pi-address>:8080/admin`), so updating a Pi can't lock anyone out.
+
+### Installing the certificate on a device
+
+On the device, open **http://&lt;pi-address&gt;/soarin-https.crt** to download it. If you want
+to be sure it really came from your Pi, compare its SHA-256 fingerprint with the one the setup
+script printed (on the Pi: `openssl x509 -in soarin-https.crt -noout -fingerprint -sha256`).
+It appears as **"Caddy Local Authority"**.
+
+- **Windows (Chrome, Edge):** double-click the file → **Install Certificate** → *Current User* →
+  *Place all certificates in the following store* → **Browse** → **Trusted Root Certification
+  Authorities** → Next → Finish → **Yes** to the security warning. Restart the browser.
+- **Mac (Safari, Chrome):** double-click the file (it opens Keychain Access) → find *Caddy Local
+  Authority* in the **login** keychain → double-click it → **Trust** → *When using this
+  certificate:* **Always Trust** → close the window and enter your Mac password.
+- **iPhone / iPad:** open the link in **Safari** → **Allow** → open **Settings** → *Profile
+  Downloaded* → **Install**. Then **Settings → General → About → Certificate Trust Settings** and
+  switch on *Caddy Local Authority*. (Both steps are needed.)
+- **Android:** **Settings** → search for **"CA certificate"** (usually *Security → More security
+  settings → Encryption & credentials → Install a certificate → CA certificate*) → **Install
+  anyway** → choose the downloaded file. The menu names vary by phone maker.
+- **Chromebook:** **Settings → Privacy and security → Security → Manage certificates →
+  Authorities → Import** → choose the file → tick *Trust this certificate for identifying
+  websites* → OK.
+- **Firefox (any computer):** Firefox may keep its own list: **Settings → Privacy & Security →
+  Certificates → View Certificates → Authorities → Import** → tick *Trust this CA to identify
+  websites*.
+
+Then open `https://<pi-address>/admin` - there should be a padlock and no warning.
+
+Only install a certificate you got from your own Pi: a trusted certificate authority can vouch
+for *any* website on that device. Caddy's authority only ever signs certificates for this Pi, and
+its private key never leaves the Pi (it's in the Docker volume `caddy_data`). To remove trust
+later, delete *Caddy Local Authority* from the same place you installed it.
+
+### Good to know
+
+- **Keep the `caddy_data` volume.** It holds the certificate authority. If it's deleted (e.g.
+  `docker compose down -v`, or setting up a new Pi), Caddy makes a new one and every device has to
+  install the new certificate. Certificates renew automatically; nothing to do yearly.
+- **Moving to a new Pi:** run `scripts/setup-https.sh` there and re-install the certificate on
+  admin devices (or copy the `caddy_data` volume across to avoid that).
+- **Why is the kiosk still plain HTTP?** So kiosk computers keep working without installing
+  anything, and because the kiosk exchanges very little (a badge number, and back a first name +
+  last initial). It can be moved to HTTPS later by installing the certificate on the kiosk
+  computer and pointing it at `https://<pi-address>/`.
+- Ports **80** and **443** on the Pi are now used by the proxy. If something else on the Pi
+  already uses them, `docker compose up` reports "port is already allocated".
 
 ---
 
@@ -146,7 +240,8 @@ Pi itself.
 
 ## The admin area
 
-Open **http://&lt;pi-address&gt;:8080/admin** from any computer on the shop network. There's
+Open **https://&lt;pi-address&gt;/admin** (or, before [HTTPS](#https-for-the-admin-area) is set up,
+http://&lt;pi-address&gt;:8080/admin) from any computer on the shop network. There's
 deliberately no link to it from the kiosk screen.
 
 ### First-time setup
@@ -408,6 +503,8 @@ the backup in a single transaction (if it fails, nothing changes), and starts th
 1. On the old Pi: `scripts/backup.sh`, then copy the newest `.dump` file and your `.env`.
 2. On the new Pi: clone the repository, put `.env` in place, run `docker compose up -d --build`.
 3. `scripts/restore.sh --yes path/to/the.dump`.
+4. `scripts/setup-https.sh`, and re-install the new certificate on admin devices (see
+   [HTTPS - good to know](#good-to-know)).
 
 ### Testing your backups
 
@@ -464,15 +561,13 @@ protect it. **Please keep them when adding features.**
 | **Timesheet changes are audited in the database** (`time_entry_audit`): before/after times, required reason, admin, timestamp. Audit rows are never edited or deleted by the app, and survive deletion of the entry. | Education records must be accurate, and every change accountable. |
 | **CSV exports are admin-only, never cached, and logged** (which admin downloaded which report for which dates - no student data in the log). File names contain dates or internal ids, never student names. Cells that look like spreadsheet formulas are neutralized. | Exports are copies of education records; a crafted name must not run as a formula when the file is opened. |
 | **CSRF protection** on every admin form; session cookie is HttpOnly and SameSite=Strict. | Stops other web pages from acting on a signed-in admin's behalf. |
+| **Admin area over HTTPS** (once `scripts/setup-https.sh` has been run): admin pages are only served encrypted, plain-HTTP admin addresses redirect, the app container isn't reachable directly, and the session cookie is marked Secure. The kiosk stays plain HTTP on port 8080 (it sends only a badge number and gets back a first name + last initial). | Passwords and full student records can't be read off the shop network. |
 
 Still to do (tracked as follow-up work):
 
 - A retention policy: how long to keep records of students who have left, and a way to export
   a student's records if a parent/eligible student asks to inspect them.
-- **HTTPS on the LAN.** Admin passwords currently cross the shop network unencrypted (plain
-  HTTP). Anyone able to capture traffic on that network could read them. Consider a reverse
-  proxy (e.g. Caddy) with a locally-trusted certificate, and avoid signing in to the admin area
-  over shared/guest Wi-Fi.
+- Optionally move the kiosk to HTTPS too (see [HTTPS - good to know](#good-to-know)).
 
 ---
 
@@ -484,7 +579,8 @@ Set these in `.env` (used by `docker-compose.yml`):
 |---|---|---|
 | `POSTGRES_PASSWORD` | *(required)* | Database password. Make it long and random. |
 | `POSTGRES_DB` / `POSTGRES_USER` | `soarin` | Database name / user. |
-| `APP_PORT` | `8080` | Port the kiosk is served on. |
+| `APP_PORT` | `8080` | Port the kiosk is served on (plain HTTP). |
+| `HTTPS_ADDRESS` | *(empty)* | The Pi's address for HTTPS, e.g. `192.168.1.50`. Empty = HTTPS off. Set with `scripts/setup-https.sh`. |
 | `SPRING_PROFILES_ACTIVE` | *(empty)* | `demo` adds fake students to an empty roster. |
 
 App settings live in [`src/main/resources/application.yml`](src/main/resources/application.yml)
@@ -530,9 +626,10 @@ the image still builds for the Pi.
 ├── docker-compose.yml          app + PostgreSQL, persistent volume
 ├── Dockerfile                  multi-stage, multi-arch image build
 ├── pom.xml                     Maven build: dependencies and versions
-├── scripts/                    backup.sh, restore.sh, import-students.sh,
+├── scripts/                    backup.sh, restore.sh, import-students.sh, setup-https.sh,
 │                               setup-kiosk-autostart.sh (run on the kiosk computer)
 ├── docker-compose.override.example.yml   per-machine settings example (low-memory Pi)
+├── proxy/Caddyfile             HTTPS proxy rules (Caddy)
 ├── docs/ARCHITECTURE.md        how the code fits together; how to add features
 └── src/
     ├── main/java/org/soarin/timesheet/
@@ -564,6 +661,8 @@ the image still builds for the Pi.
 | Problem | What to check |
 |---|---|
 | `docker compose up` says `Set POSTGRES_PASSWORD in .env` | You haven't created `.env` - `cp .env.example .env` and edit it. |
+| Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
+| `docker compose up` says "port is already allocated" for 80 or 443 | Something else on the Pi uses that port (another web server). Stop it, or ask for help changing the ports in `docker-compose.yml`. |
 | Kiosk page shows "Cannot reach the server" | `docker compose ps` - is `app` running? `docker compose logs app` for errors. |
 | App keeps restarting, log mentions Flyway "checksum mismatch" | Someone edited an already-applied migration file. Undo that edit and put the change in a new `V<n>__...sql` file instead. |
 | App log says "Schema-validation: missing column" | An entity was changed without a matching migration. Add the migration. |

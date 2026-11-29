@@ -46,6 +46,13 @@ spring:
 server:
   port: 8080
   shutdown: graceful
+  # The app runs behind the Caddy proxy (proxy/Caddyfile), which handles HTTPS and tells the app
+  # with "X-Forwarded-Proto: https" / "X-Forwarded-For" headers. "native" makes Tomcat believe
+  # those headers - but only from private-network addresses such as the proxy's container
+  # (Tomcat's RemoteIpValve "internal proxies" list). The result: the app knows the browser used
+  # HTTPS, so its redirects stay on https:// and the session cookie is marked "Secure" (never
+  # sent over plain HTTP). Without a proxy (e.g. "mvn spring-boot:run"), nothing changes.
+  forward-headers-strategy: native
   servlet:
     session:
       # Admins are signed out after 30 minutes without clicking anything - important on shared

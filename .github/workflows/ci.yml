@@ -34,3 +34,56 @@ jobs:
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # End-to-end check of HTTPS (proxy/Caddyfile + scripts/setup-https.sh): starts the real stack
+  # with docker compose, turns HTTPS on and off with the script, and checks what browsers see.
+  https:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: proxy/Caddyfile is valid with HTTPS on and off
+        run: |
+          for addr in "" "192.168.1.50"; do
+            docker run --rm -e HTTPS_ADDRESS="$addr" -e HTTPS_SITE_ADDRESS="${addr:-localhost}" \
+              -v "$PWD/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
+              caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
+      - name: Start the stack (HTTPS off, like a Pi that just pulled this change)
+        run: |
+          cp .env.example .env
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-only-password/' .env
+          docker compose up -d --build
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8080/ && break; sleep 3; done
+      - name: HTTPS off behaves like before (no redirects)
+        run: |
+          # Fresh database, so the admin area shows first-run setup.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/admin/setup)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 200
+      - name: Turn HTTPS on with the setup script
+        run: scripts/setup-https.sh localhost
+      - name: What browsers see with HTTPS on
+        run: |
+          set -x
+          # The kiosk stays on plain HTTP.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 200
+          # Admin pages over plain HTTP are sent to HTTPS (port 8080 and port 80).
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost:8080/admin/setup)" = "https://localhost/admin/setup"
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' http://localhost/admin)" = "https://localhost/admin"
+          # HTTPS works with the saved certificate, and the app knows the browser used HTTPS:
+          # its own redirects stay on https:// and the session cookie is Secure.
+          test "$(curl -s --cacert soarin-https.crt -o /dev/null -w '%{http_code}' https://localhost/admin/setup)" = 200
+          test "$(curl -s --cacert soarin-https.crt -o /dev/null -w '%{redirect_url}' https://localhost/admin)" = "https://localhost/admin/login"
+          curl -s --cacert soarin-https.crt -D - -o /dev/null https://localhost/admin | grep -i '^set-cookie: JSESSIONID=.*; Secure'
+          # The certificate download for admin devices.
+          curl -fsS http://localhost/soarin-https.crt | grep -q 'BEGIN CERTIFICATE'
+      - name: Turn HTTPS off again
+        run: |
+          scripts/setup-https.sh --off
+          for i in $(seq 1 20); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/admin/setup)" = 200 ] && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Container logs (if something failed)
+        if: failure()
+        run: docker compose logs --tail 150

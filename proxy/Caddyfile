@@ -1,0 +1,95 @@
+# Caddy: the small web server in front of the app that provides HTTPS.
+# (docker-compose.yml runs it as the "proxy" service. Docs: https://caddyserver.com/docs/caddyfile)
+#
+# Why: without HTTPS, admin passwords and student data cross the shop network as plain text.
+# The shop has no public domain name, so a normal (Let's Encrypt) certificate isn't possible.
+# Instead Caddy runs its own small certificate authority ("tls internal"). Each admin device
+# installs that authority's certificate once (README -> "HTTPS") and then trusts the site.
+#
+# What listens where (all ports on the Pi):
+#
+#   443  https://<HTTPS_ADDRESS>/...   everything (admin area and kiosk), encrypted
+#    80  http://<pi>/...               redirects to HTTPS (just a convenience for typing the address)
+#   8080 http://<pi>:8080/...          the KIOSK, unencrypted, exactly as before - so a kiosk computer
+#                                      set up with the old address keeps working. Admin pages here
+#                                      are redirected to HTTPS, so passwords never go over plain HTTP.
+#
+# HTTPS_ADDRESS (in .env, set by scripts/setup-https.sh) is the IP address or name people type to
+# reach the Pi, e.g. 192.168.1.50. The certificate is made for exactly that address.
+# **While it's empty, HTTPS is off** and ports 80/8080 behave like the old setup (no redirects),
+# so pulling this change onto a Pi can't lock anyone out before HTTPS has been set up.
+#
+# {$NAME} is replaced with the environment variable NAME when Caddy starts. docker-compose.yml sets:
+#   HTTPS_ADDRESS       exactly what is in .env - empty means HTTPS is off
+#   HTTPS_SITE_ADDRESS  the same, or "localhost" when it is empty (Caddy always needs a name for
+#                       its certificate, and Caddy's own "default value" syntax ignores empty values)
+
+{
+	# Caddy can't (and shouldn't) add its certificate authority to the trust store inside its
+	# own container; admins install it on their devices instead.
+	skip_install_trust
+
+	# Browsers don't say which site they want (no "SNI") when connecting to a bare IP address.
+	# This tells Caddy which certificate to use then.
+	default_sni {$HTTPS_SITE_ADDRESS}
+
+	# We write our own port-80 rules below instead of Caddy's automatic redirect.
+	auto_https disable_redirects
+
+	# Caddy's remote-control API isn't used; turn it off.
+	admin off
+}
+
+# Serves the certificate authority's PUBLIC certificate, so admins can download and install it
+# (http://<pi>/soarin-https.crt). Never anything else from that folder - the private key lives
+# next to it, so the path is rewritten to exactly root.crt.
+(certificate_download) {
+	handle /soarin-https.crt {
+		root * /data/caddy/pki/authorities/local
+		rewrite * /root.crt
+		header Content-Type application/x-x509-ca-cert
+		header Content-Disposition "attachment; filename=soarin-https.crt"
+		file_server
+	}
+}
+
+# ---- HTTPS ----------------------------------------------------------------------------------
+https://{$HTTPS_SITE_ADDRESS} {
+	tls internal
+	# Passes the request to the app. Caddy adds X-Forwarded-Proto: https, which the app trusts
+	# (server.forward-headers-strategy in application.yml) so it knows the browser used HTTPS.
+	reverse_proxy app:8080
+}
+
+# ---- Port 80: send people to HTTPS ------------------------------------------------------------
+http://:80 {
+	import certificate_download
+
+	# "{$HTTPS_ADDRESS}" is filled in when Caddy starts, so this is simply "is HTTPS set up?".
+	@https_on expression `"{$HTTPS_ADDRESS}" != ""`
+	handle @https_on {
+		redir https://{$HTTPS_ADDRESS}{uri}
+	}
+	handle {
+		reverse_proxy app:8080
+	}
+}
+
+# ---- Port 8080: the kiosk (plain HTTP, as before) ---------------------------------------------
+http://:8080 {
+	import certificate_download
+
+	# Admin pages over plain HTTP -> the same page over HTTPS (once HTTPS is set up).
+	@admin_over_http {
+		path /admin /admin/*
+		expression `"{$HTTPS_ADDRESS}" != ""`
+	}
+	handle @admin_over_http {
+		redir https://{$HTTPS_ADDRESS}{uri}
+	}
+
+	# Everything else - the kiosk page and its scan API - goes to the app unchanged.
+	handle {
+		reverse_proxy app:8080
+	}
+}

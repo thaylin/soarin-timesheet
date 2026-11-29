@@ -8,3 +8,5 @@ backups/
 *.iml
 # Machine-specific compose settings (see docker-compose.override.example.yml)
 docker-compose.override.yml
+# Copy of the HTTPS certificate made by scripts/setup-https.sh (public, but machine-specific)
+soarin-https.crt
