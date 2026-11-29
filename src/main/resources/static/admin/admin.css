@@ -638,3 +638,10 @@ h1.with-photo {
     border: 1px solid var(--border);
     border-radius: 0.35rem;
 }
+
+/* Two or more buttons side by side (e.g. "Save and add another" / "Save and finish"). */
+.button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
