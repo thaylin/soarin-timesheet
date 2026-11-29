@@ -2,6 +2,7 @@ package org.soarin.timesheet.admin;
 
 import jakarta.validation.Valid;
 import java.security.Principal;
+import org.soarin.timesheet.notices.NoticeService;
 import org.soarin.timesheet.photos.PhotoService;
 import org.soarin.timesheet.student.PersonKind;
 import org.soarin.timesheet.student.Student;
@@ -46,10 +47,12 @@ public class MentorAdminController {
 
     private final StudentService people;
     private final PhotoService photos;
+    private final NoticeService notices;
 
-    public MentorAdminController(StudentService people, PhotoService photos) {
+    public MentorAdminController(StudentService people, PhotoService photos, NoticeService notices) {
         this.people = people;
         this.photos = photos;
+        this.notices = notices;
     }
 
     @GetMapping
@@ -59,6 +62,7 @@ public class MentorAdminController {
         java.util.List<Student> found = people.search(query, show, PersonKind.MENTOR);
         model.addAttribute("mentors", found);
         model.addAttribute("withPhoto", photos.idsWithPhoto(found.stream().map(Student::getId).toList()));
+        model.addAttribute("withNotice", notices.idsWithNotice(found.stream().map(Student::getId).toList()));
         model.addAttribute("q", query == null ? "" : query);
         model.addAttribute("show", show);
         return "admin/mentors/list";
@@ -97,6 +101,7 @@ public class MentorAdminController {
         model.addAttribute("mentor", details);
         model.addAttribute("existing", mentor);
         model.addAttribute("photo", photos.info(id).orElse(null));
+        model.addAttribute("notice", notices.info(id).orElse(null));
         return "admin/mentors/form";
     }
 
@@ -106,6 +111,7 @@ public class MentorAdminController {
         Student existing = load(id);
         model.addAttribute("existing", existing);
         model.addAttribute("photo", photos.info(id).orElse(null));
+        model.addAttribute("notice", notices.info(id).orElse(null));
         if (errors.hasErrors()) {
             return "admin/mentors/form";
         }

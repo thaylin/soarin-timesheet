@@ -23,6 +23,9 @@
     /** How long a result stays on screen before resetting, in milliseconds. */
     const RESET_AFTER_MS = 5000;
 
+    /** ...and when it includes an admin's notice, which takes longer to read. */
+    const RESET_AFTER_NOTICE_MS = 12000;
+
     /** Headline text for each status returned by the API (see ScanOutcome.java). */
     const HEADLINES = {
         SIGNED_IN: 'Signed IN',
@@ -41,6 +44,7 @@
     const hoursLine = document.getElementById('result-hours');
     const messageLine = document.getElementById('result-message');
     const seasonLine = document.getElementById('result-season');
+    const noticeLine = document.getElementById('result-notice');
 
     let resetTimer = null;
 
@@ -70,9 +74,11 @@
         hoursLine.textContent = data.todayHours ? 'Today: ' + data.todayHours : '';
         seasonLine.textContent = seasonText(data.season);
         messageLine.textContent = data.message || '';
+        // The admin's notice (sign-in only). textContent, so it can never run as code.
+        noticeLine.textContent = data.notice || '';
 
         clearTimeout(resetTimer);
-        resetTimer = setTimeout(showIdle, RESET_AFTER_MS);
+        resetTimer = setTimeout(showIdle, data.notice ? RESET_AFTER_NOTICE_MS : RESET_AFTER_MS);
     }
 
     /**
@@ -97,6 +103,7 @@
         nameLine.textContent = '';
         hoursLine.textContent = '';
         seasonLine.textContent = '';
+        noticeLine.textContent = '';
         messageLine.textContent = 'Scan your badge to sign in or out.';
     }
 

@@ -27,7 +27,8 @@ import org.springframework.web.bind.annotation.RestController;
  * </pre>
  * Response (always JSON; see {@link ScanResponse}):
  * <pre>
- * {"status":"SIGNED_IN","displayName":"Ada L.","todayHours":"1h 05m","todayMinutes":65,"message":"Signed in"}
+ * {"status":"SIGNED_IN","displayName":"Ada L.","todayHours":"1h 05m","todayMinutes":65,"message":"Signed in",
+ *  "season":null,"notice":"Please see Mr. Lee before starting."}
  * </pre>
  *
  * <h2>FERPA / privacy design - please keep these properties when changing this class</h2>
@@ -79,9 +80,11 @@ public class KioskController {
      * @param message      a short human-friendly sentence to show in big letters
      * @param season       season progress (only when an admin has turned it on and the student has
      *                     a requirement), otherwise {@code null}
+     * @param notice       the admin's notice for this person - only on a sign-in, only if they have one
+     *                     (see {@code NoticeService}); otherwise {@code null}. Shown as plain text.
      */
     public record ScanResponse(String status, String displayName, String todayHours, Long todayMinutes,
-                               String message, SeasonLine season) {
+                               String message, SeasonLine season, String notice) {
     }
 
     /**
@@ -109,7 +112,8 @@ public class KioskController {
                 today == null ? null : formatHours(today),
                 today == null ? null : today.toMinutes(),
                 messageFor(result.outcome()),
-                season);
+                season,
+                result.notice());
     }
 
     /** The sentence shown to the student for each outcome. Keep these friendly and short. */
@@ -153,6 +157,6 @@ public class KioskController {
     }
 
     private static ResponseEntity<ScanResponse> error(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(new ScanResponse("ERROR", null, null, null, message, null));
+        return ResponseEntity.status(status).body(new ScanResponse("ERROR", null, null, null, message, null, null));
     }
 }

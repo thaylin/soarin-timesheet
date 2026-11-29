@@ -66,11 +66,12 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `NoticeAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
 | `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport` | Team time, daily attendance, roster and individual reports; safe CSV export. |
 | `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups and their required hours. |
 | `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
+| `notices` | `StudentNotice`, `StudentNoticeRepository`, `NoticeService`, `NoticeException` | Kiosk notices: one short message per person, shown on the kiosk when they sign in. |
 | `photos` | `StudentPhoto`, `StudentPhotoRepository`, `PhotoService`, `ExifOrientation`, `PhotoException` | Profile pictures (admin-only): checks, shrinks and strips uploaded photos, stores them. |
 
 > `student` also holds **mentors who scan in** (`PersonKind.MENTOR`, migration V7) - see
@@ -161,8 +162,9 @@ The full, commented schema is in
 [`V4__time_entry_audit.sql`](../src/main/resources/db/migration/V4__time_entry_audit.sql) and
 [`V5__groups_and_season.sql`](../src/main/resources/db/migration/V5__groups_and_season.sql),
 [`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql),
-[`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql) and
-[`V8__profile_photos.sql`](../src/main/resources/db/migration/V8__profile_photos.sql).
+[`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql),
+[`V8__profile_photos.sql`](../src/main/resources/db/migration/V8__profile_photos.sql) and
+[`V9__kiosk_notices.sql`](../src/main/resources/db/migration/V9__kiosk_notices.sql).
 
 ```
 form_type (V6)                          student_form (V6) - a row = "turned in"
@@ -194,6 +196,18 @@ content_type  varchar(30)   always image/jpeg today
 width, height integer       of the stored JPEG
 uploaded_by   varchar(50)   admin username
 uploaded_at   timestamptz
+```
+
+```
+student_notice (V9 - at most one per student or mentor; shown on the kiosk at sign-in)
+───────────────────────────────────────────────
+student_id   bigint PK, FK → student.id (ON DELETE CASCADE)
+message      varchar(200)  not blank (CHECK)
+show_once    boolean       deleted right after it has been shown
+show_until   date NULL     last shop day to show it; NULL = until removed
+set_by       varchar(50)   admin username
+set_at       timestamptz
+version      integer       optimistic lock (see "Kiosk notices" below)
 ```
 
 A student can be in several groups (`Student.groups`, `@ManyToMany`); their requirement is the
@@ -365,6 +379,9 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `admin/MentorAccessTest` | Integration (HTTP) | Mentors: every read-only page 200; edit pages, accounts and all CSVs 403; every change (POST) 403 and nothing changes; own password change works; admin-only buttons hidden. |
 | `photos/PhotoProcessingTest` | Unit | Shrinks big photos to 400 px (keeps small ones), transparency → white, EXIF/GPS removed, phone photos marked as rotated turned upright (both byte orders; broken EXIF ignored), GIF/text/empty/truncated files refused, a huge "decompression bomb" PNG refused before decoding. |
 | `admin/PhotoAdminTest` | Integration (HTTP) | Upload → JPEG ≤ 400 px + edit page, replace, remove, friendly error for non-photos, mentor photos return to the mentor page, unknown person 404, no photo box on Add pages, thumbnails for admins, mentor logins 403 and no photo links, kiosk (signed out) can't fetch. |
+| `notices/NoticeServiceTest` | Integration | Set/replace/remove, whitespace tidied, empty/too long/past date/unknown person refused, until-removed vs show-once, "show until" includes that whole New York day then the notice is cleaned up, an admin's change during a kiosk scan isn't lost, `toString` hides the message. |
+| `kiosk/KioskNoticeTest` | Integration (HTTP) | `notice` in the scan JSON only on SIGNED_IN (not repeat scans, sign-out or unknown IDs), show-once only at the next sign-in, markup stays plain text. |
+| `admin/NoticeAdminTest` | Integration (HTTP) | Add from the edit page (warning shown), untick/clear saves them off, friendly errors (empty, past or garbled date), remove, mentors' notices, no box on Add pages, 📌 badge for admins only, mentor logins 403, unknown person 404. |
 | `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
 | `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
 | `timelog/TimesheetCorrectionServiceTest` | Integration | Fix/confirm auto-closed entries, add missed entries (counted at the kiosk), every rule (order, future, 24 h, overlap, reason, open entries), delete keeps history, audit rows, fall-back DST night. |
@@ -526,6 +543,21 @@ chosen range, so it lives in `SeasonService.requirementReport` (with `season/Req
 `KioskController` sends it as the optional `season` object and `kiosk.js` shows one line. It is
 empty unless the Settings switch is on, the season is under way, and the student has a
 requirement. Anything else added to the kiosk must follow the same opt-in, minimal approach.
+
+### Kiosk notices (already built)
+
+- `KioskService.scan` calls `NoticeService.takeForSignIn` **only** after it has recorded a
+  sign-in, inside the same transaction - so a "show once" notice is used up only if the sign-in
+  is really saved. The message travels in `ScanResult.notice` → `ScanResponse.notice` →
+  `kiosk.js`, which shows it with `textContent` (never `innerHTML`) and keeps the result on screen
+  for 12 s instead of 5.
+- **A scan must never fail because of a notice.** Deleting a show-once notice uses
+  `StudentNoticeRepository.deleteIfUnchanged` (delete *where version = the one read*): if an admin
+  saved a new notice at that instant, nothing is deleted and no error is raised. The admin side is
+  the one that gets an "optimistic lock" error in that race, and `NoticeAdminController` turns it
+  into "the notice changed at the same moment - please check and save again".
+- Anything else you add to the kiosk screen must follow the same rules: minimal, opt-in, and
+  remembering that the screen is visible to everyone in the shop.
 
 ### Profile pictures (already built, admin only)
 

@@ -38,6 +38,9 @@
     <th:block th:if="${existing}">
         <section th:replace="~{admin/fragments :: photoSection(${existing.id}, ${photo})}"></section>
     </th:block>
+    <th:block th:if="${existing}">
+        <section th:replace="~{admin/fragments :: noticeSection(${existing.id}, ${notice})}"></section>
+    </th:block>
 
     <section th:if="${existing}" class="danger-zone">
         <h2>Kiosk access</h2>

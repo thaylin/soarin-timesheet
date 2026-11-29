@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 import org.soarin.timesheet.forms.FormService;
+import org.soarin.timesheet.notices.NoticeService;
 import org.soarin.timesheet.photos.PhotoService;
 import org.soarin.timesheet.groups.GroupService;
 import org.soarin.timesheet.groups.StudentGroup;
@@ -72,14 +73,17 @@ public class StudentAdminController {
     private final GroupService groups;
     private final FormService forms;
     private final PhotoService photos;
+    private final NoticeService notices;
 
     public StudentAdminController(StudentService students, StudentImportService importer, GroupService groups,
-                                  FormService forms, PhotoService photos) {
+                                  FormService forms, PhotoService photos,
+                                  NoticeService notices) {
         this.students = students;
         this.importer = importer;
         this.groups = groups;
         this.forms = forms;
         this.photos = photos;
+        this.notices = notices;
     }
 
     /**
@@ -100,6 +104,7 @@ public class StudentAdminController {
         java.util.List<Student> found = students.search(query, show);
         model.addAttribute("students", found);
         model.addAttribute("withPhoto", photos.idsWithPhoto(found.stream().map(Student::getId).toList()));
+        model.addAttribute("withNotice", notices.idsWithNotice(found.stream().map(Student::getId).toList()));
         model.addAttribute("q", query == null ? "" : query);
         model.addAttribute("show", show);
         return "admin/students/list";
@@ -142,6 +147,7 @@ public class StudentAdminController {
         model.addAttribute("existing", student);
         model.addAttribute("formStatus", forms.statusFor(id));
         model.addAttribute("photo", photos.info(id).orElse(null));
+        model.addAttribute("notice", notices.info(id).orElse(null));
         return "admin/students/form";
     }
 
@@ -153,6 +159,7 @@ public class StudentAdminController {
         model.addAttribute("existing", existing);
         model.addAttribute("formStatus", forms.statusFor(id));
         model.addAttribute("photo", photos.info(id).orElse(null));
+        model.addAttribute("notice", notices.info(id).orElse(null));
         if (errors.hasErrors()) {
             return "admin/students/form";
         }

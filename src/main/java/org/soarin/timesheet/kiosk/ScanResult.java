@@ -8,8 +8,9 @@ import org.soarin.timesheet.season.SeasonService.SeasonProgress;
  * after a scan, and nothing more.
  *
  * <p><b>FERPA:</b> this record is intentionally tiny. It carries the first name + last initial,
- * today's hours and - only if an admin has turned it on - the student's season progress. Never the
- * full name, the student ID, or any other record. If you are tempted to add a field here,
+ * today's hours, - only if an admin has turned it on - the student's season progress, and - only
+ * on a sign-in, only if an admin wrote one - that person's kiosk notice. Never the full name, the
+ * student ID, or any other record. If you are tempted to add a field here,
  * remember the kiosk screen is visible to everyone in the shop.
  *
  * <p>(A Java {@code record} is a compact, immutable class: the compiler generates the
@@ -22,11 +23,14 @@ import org.soarin.timesheet.season.SeasonService.SeasonProgress;
  *                    {@code null} when the outcome is {@link ScanOutcome#UNKNOWN_ID}
  * @param season      season hours vs. requirement, or {@code null} when the kiosk shouldn't show it
  *                    (setting off, no season, or no requirement - see {@code SeasonService.kioskProgressFor})
+ * @param notice      the admin's message for this person, only when the outcome is
+ *                    {@link ScanOutcome#SIGNED_IN} and they have one (see {@code NoticeService}); else {@code null}
  */
-public record ScanResult(ScanOutcome outcome, String displayName, Duration todayTotal, SeasonProgress season) {
+public record ScanResult(ScanOutcome outcome, String displayName, Duration todayTotal, SeasonProgress season,
+                         String notice) {
 
     /** The result for an unrecognised ID. Contains no student information at all. */
     public static ScanResult unknown() {
-        return new ScanResult(ScanOutcome.UNKNOWN_ID, null, null, null);
+        return new ScanResult(ScanOutcome.UNKNOWN_ID, null, null, null, null);
     }
 }

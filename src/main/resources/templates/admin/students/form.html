@@ -59,6 +59,9 @@
     <th:block th:if="${existing}">
         <section th:replace="~{admin/fragments :: photoSection(${existing.id}, ${photo})}"></section>
     </th:block>
+    <th:block th:if="${existing}">
+        <section th:replace="~{admin/fragments :: noticeSection(${existing.id}, ${notice})}"></section>
+    </th:block>
 
     <!-- Which forms (Safety Quiz, Consent and Release, ...) this student has turned in. Edited on the Forms grid. -->
     <section th:if="${existing != null and formStatus != null and !#lists.isEmpty(formStatus)}">
