@@ -40,7 +40,11 @@ partial="$file.partial"
 echo "Backing up database to $file ..."
 # Single quotes: $POSTGRES_USER / $POSTGRES_DB are expanded inside the container, where
 # docker-compose.yml has already set them.
-docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner' > "$partial"
+# "< /dev/null": `docker compose exec` forwards its standard input to the container. Without
+# this, running backup.sh from another script (or over ssh) would swallow the rest of that
+# script's input.
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --format=custom --no-owner' \
+    < /dev/null > "$partial"
 # Only give the file its final name once pg_dump finished successfully.
 mv "$partial" "$file"
 

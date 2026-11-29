@@ -6,3 +6,5 @@ backups/
 .idea/
 .vscode/
 *.iml
+# Machine-specific compose settings (see docker-compose.override.example.yml)
+docker-compose.override.yml
