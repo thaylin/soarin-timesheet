@@ -32,5 +32,15 @@ public enum ScanOutcome {
      * No active student has that ID, or the input didn't look like an ID at all. Nothing was
      * recorded. We intentionally don't say <em>which</em> of those it was.
      */
-    UNKNOWN_ID
+    UNKNOWN_ID,
+
+    /**
+     * Someone typed a name (it had a space in it), but there isn't exactly ONE active person with
+     * that first + last name. Nothing was recorded. Deliberately the same answer whether there
+     * were none or several, so the kiosk can't be used to find out who is on the team.
+     */
+    UNKNOWN_NAME,
+
+    /** Someone typed a name, but an admin has turned name entry off (Settings). Nothing was recorded. */
+    NAME_ENTRY_OFF
 }

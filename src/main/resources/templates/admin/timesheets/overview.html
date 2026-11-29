@@ -66,7 +66,9 @@
                    th:text="${e.student.firstName} + ' ' + ${e.student.lastName}">Ada Lovelace</a>
                 <span th:if="${e.student.mentor}" class="badge">mentor</span>
             </td>
-            <td th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 28, 2026 3:00 PM</td>
+            <td><span th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 28, 2026 3:00 PM</span>
+                <span th:if="${e.signedInByName}" class="badge warn"
+                      title="Signed in by typing their name at the kiosk, not with their badge">by name</span></td>
         </tr>
         </tbody>
     </table>

@@ -25,6 +25,9 @@ import org.soarin.timesheet.season.SeasonService.SeasonProgress;
  *                    (setting off, no season, or no requirement - see {@code SeasonService.kioskProgressFor})
  * @param notice      the admin's message for this person, only when the outcome is
  *                    {@link ScanOutcome#SIGNED_IN} and they have one (see {@code NoticeService}); else {@code null}
+ * <p><b>Name entry:</b> when someone signs in or out by typing a name, the person typing may not
+ * be that person, so the result carries only the outcome and display name - {@code todayTotal},
+ * {@code season} and {@code notice} are always {@code null}.
  */
 public record ScanResult(ScanOutcome outcome, String displayName, Duration todayTotal, SeasonProgress season,
                          String notice) {
@@ -32,5 +35,15 @@ public record ScanResult(ScanOutcome outcome, String displayName, Duration today
     /** The result for an unrecognised ID. Contains no student information at all. */
     public static ScanResult unknown() {
         return new ScanResult(ScanOutcome.UNKNOWN_ID, null, null, null, null);
+    }
+
+    /** A typed name that didn't match exactly one active person. No student information at all. */
+    public static ScanResult unknownName() {
+        return new ScanResult(ScanOutcome.UNKNOWN_NAME, null, null, null, null);
+    }
+
+    /** A typed name while name entry is turned off. */
+    public static ScanResult nameEntryOff() {
+        return new ScanResult(ScanOutcome.NAME_ENTRY_OFF, null, null, null, null);
     }
 }

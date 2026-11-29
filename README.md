@@ -18,14 +18,15 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [HTTPS for the admin area](#https-for-the-admin-area) - encrypting passwords and student data on the network
-4. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-5. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, accounts
-6. [Backups and restore](#backups-and-restore)
-7. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
-8. [Privacy and FERPA](#privacy-and-ferpa)
-9. [Configuration reference](#configuration-reference)
-10. [Development](#development)
-11. [Troubleshooting](#troubleshooting)
+4. [Signing in by name](#signing-in-by-name) - for anyone without their badge
+5. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
+6. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, accounts
+7. [Backups and restore](#backups-and-restore)
+8. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
+9. [Privacy and FERPA](#privacy-and-ferpa)
+10. [Configuration reference](#configuration-reference)
+11. [Development](#development)
+12. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -45,6 +46,7 @@ no internet exposure and no external sign-in**.
 | **Kiosk notices** | Leave a short message for one student or mentor ("Please see Mr. Lee before starting"); the kiosk shows it when they sign in. Optional *show once* and *show until* date. See [Kiosk notices](#kiosk-notices). |
 | **Profile pictures** | Admins can add a photo to a student or mentor (edit page → Profile picture). Shown only to admins - in the lists, on the edit page and on the timesheet - to help put faces to names. Shrunk to 400 px with phone location data removed. Never on the kiosk or to mentor logins. See [Profile pictures](#profile-pictures). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
+| **No badge? Type your name** | Type your first and last name ("Ada Lovelace") and press Enter. Works only for an exact, unique match, with no suggestions; shows just "Signed IN/OUT" and "Ada L."; marked **by name** on the timesheet. Admins can switch it off. See [Signing in by name](#signing-in-by-name). |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress, and on sign-in any notice an admin left for them). It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
 | **Unknown IDs** | Clear "ID not recognized" message. Nothing is recorded. |
@@ -216,6 +218,30 @@ later, delete *Caddy Local Authority* from the same place you installed it.
 
 ---
 
+## Signing in by name
+
+Forgot your badge? At the kiosk, type your **first and last name** exactly as the team has it
+(e.g. `Ada Lovelace`) and press Enter. Capitals and extra spaces don't matter.
+
+It's built so the kiosk never shows who else is on the team (see
+[Privacy and FERPA](#privacy-and-ferpa)):
+
+- **No suggestions, no lists, no partial matches.** It works only if exactly one active person
+  has that full name. If there's nobody - or two people with the same name - it just says
+  "Name not recognized - please scan your badge or type your ID", the same either way. (Two
+  people with the same name need to use their badge or ID.)
+- **It shows only "Signed IN / OUT" and "Ada L."** - not today's hours, season progress or their
+  kiosk notice, because whoever is typing might not be Ada. (A "show once" notice waits for her
+  next badge scan.)
+- **Admins can see it:** the timesheet marks these sign-ins and sign-outs **by name**, and so does
+  **Timesheets → Signed in right now**. If friends start signing each other in, that's where it
+  shows up.
+- **On by default.** Turn it off (or back on) in **Admin → Settings → Sign in by typing a full
+  name**. When it's off, typing a name says "Signing in by name is turned off".
+- A single word (just "Ada") is treated as an ID, so it won't match a name.
+
+---
+
 ## Setting up the kiosk computer
 
 The kiosk is usually a separate computer (e.g. a second Raspberry Pi with a monitor and a
@@ -311,7 +337,8 @@ A-778,Grace,Hopper,
 - **Needs review** - students who were still signed in at midnight and were signed out
   automatically, so the real time they left is unknown. **Fix** opens the entry so you can
   set the real sign-out time; **Confirm** accepts it as recorded (with an optional note).
-- **Signed in right now** - who's in the shop.
+- **Signed in right now** - who's in the shop. **by name** means they typed their name at the
+  kiosk instead of scanning (see [Signing in by name](#signing-in-by-name)).
 
 Each student also has a **Timesheet** page (from the Students list or their edit page):
 
@@ -322,6 +349,8 @@ Each student also has a **Timesheet** page (from the Students list or their edit
 - **Edit** - change sign-in / sign-out times. Today's open entry can be left without a
   sign-out (they're still here).
 - **Delete** - only for entries recorded by mistake (e.g. someone scanned the wrong badge).
+- **by name** next to a time = that sign-in or sign-out was done by typing their name at the
+  kiosk, not with the badge. Worth a look if you suspect someone is signing in a friend.
 - **Change history** - every admin change to this student's time.
 
 Rules, so the hours stay trustworthy:
@@ -580,6 +609,7 @@ protect it. **Please keep them when adding features.**
 | **Local network only.** No cloud services, analytics, CDNs, fonts or external scripts. The database port isn't published at all; only the app container can reach it. | Data never leaves the Pi. |
 | **The kiosk shows the minimum:** first name + last initial, signed in/out, and today's hours. Never the full name, the student ID or anyone else's data. | The kiosk screen is visible to everyone in the shop. |
 | **The kiosk can't list or look up students.** Its only API is `POST /api/kiosk/scan`. There's no endpoint to browse the roster or query a student. You only learn the first name + initial of a badge you physically hold. | An unauthenticated kiosk must not become a roster lookup tool. |
+| **Name entry reveals as little as possible.** Exact full name only - no autocomplete, suggestions or partial matches. "Nobody by that name" and "several people by that name" get the identical answer. A name sign-in shows only the outcome and first name + last initial (no hours, season progress or notice). Every name sign-in/out creates a time entry marked **by name** that admins can see, so "testing" names at the kiosk isn't silent. Admins can switch it off. Typed names are never logged or put in URLs. | Anyone who knows a classmate's name could otherwise learn whether they're on the team and how long they've been in the shop, or sign them in. FERPA covers disclosure to other students too. |
 | **No personal information in URLs.** The ID is sent in the POST body. | URLs end up in browser history and logs. |
 | **No names or IDs in application logs.** Logs only mention internal entry numbers and counts. `Student.toString()` deliberately prints only the internal id. SQL logging is off, and bad requests aren't echoed or logged. | Logs get copied around when debugging. |
 | **The ID is cleared from the screen immediately** after Enter, and the page tells the browser not to autocomplete it. API responses are marked `Cache-Control: no-store`. Run the kiosk browser in incognito mode. | Next person in line shouldn't see the previous ID. |

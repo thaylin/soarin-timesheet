@@ -14,8 +14,9 @@
  * Safety notes for maintainers:
  *   - Always use textContent (never innerHTML) to put server data on the page. That way a
  *     name containing "<script>" is shown as text instead of being run as code.
- *   - Don't put the student ID in the URL, local storage, or console.log - it's a FERPA
- *     education record identifier.
+ *   - Don't put the student ID (or a typed name) in the URL, local storage, or console.log -
+ *     it's a FERPA education record identifier.
+ *   - Never add autocomplete/suggestions for names: the kiosk must not reveal who is on the team.
  */
 (function () {
     'use strict';
@@ -33,6 +34,8 @@
         ALREADY_SIGNED_IN: 'Already signed in',
         ALREADY_SIGNED_OUT: 'Already signed out',
         UNKNOWN_ID: 'Not recognized',
+        UNKNOWN_NAME: 'Not recognized',
+        NAME_ENTRY_OFF: 'Use your badge',
         ERROR: 'Try again'
     };
 

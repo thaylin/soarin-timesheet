@@ -36,11 +36,13 @@ public class TimesheetService {
     /**
      * One entry as shown in a timesheet.
      *
-     * @param signedOutAt null while the student is still signed in
-     * @param length      sign-in to sign-out (or to "now" if still signed in)
+     * @param signedOutAt     null while the student is still signed in
+     * @param length          sign-in to sign-out (or to "now" if still signed in)
+     * @param signedInByName  they typed their name at the kiosk to sign in (not badge/ID)
+     * @param signedOutByName ...and/or to sign out
      */
     public record EntryRow(Long id, Instant signedInAt, Instant signedOutAt, CloseReason closeReason,
-                           boolean needsReview, Duration length) {
+                           boolean needsReview, Duration length, boolean signedInByName, boolean signedOutByName) {
 
         public boolean open() {
             return signedOutAt == null;
@@ -117,7 +119,8 @@ public class TimesheetService {
             LocalDate groupDay = startDay.isBefore(first) ? first : startDay;
             rowsByDay.computeIfAbsent(groupDay, d -> new ArrayList<>()).add(new EntryRow(
                     entry.getId(), entry.getSignedInAt(), entry.getSignedOutAt(), entry.getCloseReason(),
-                    entry.isNeedsReview(), Duration.between(entry.getSignedInAt(), end)));
+                    entry.isNeedsReview(), Duration.between(entry.getSignedInAt(), end),
+                    entry.isSignedInByName(), entry.isSignedOutByName()));
             for (LocalDate day = first; !day.isAfter(last); day = day.plusDays(1)) {
                 Duration part = calendar.overlapWithDay(entry.getSignedInAt(), end, day);
                 if (!part.isZero()) {

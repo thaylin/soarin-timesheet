@@ -124,6 +124,8 @@ public class KioskController {
             case ALREADY_SIGNED_IN -> "You're already signed in - no need to scan again.";
             case ALREADY_SIGNED_OUT -> "You're already signed out - no need to scan again.";
             case UNKNOWN_ID -> "ID not recognized. Nothing was recorded - please see a mentor.";
+            case UNKNOWN_NAME -> "Name not recognized - please scan your badge or type your ID.";
+            case NAME_ENTRY_OFF -> "Signing in by name is turned off - please scan your badge or type your ID.";
         };
     }
 

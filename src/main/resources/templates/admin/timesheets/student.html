@@ -59,8 +59,13 @@
             <th colspan="3" th:text="'Day total: ' + ${@adminFormat.duration(d.total())}">Day total: 3h 00m</th>
         </tr>
         <tr th:each="e : ${d.entries()}" th:classappend="${e.needsReview()} ? 'needs-review' : ''">
-            <td th:text="${@adminFormat.time(e.signedInAt())}">3:00 PM</td>
-            <td th:text="${e.open()} ? 'still signed in' : ${@adminFormat.dateTime(e.signedOutAt())}">6:00 PM</td>
+            <!-- "by name" = done by typing their name at the kiosk instead of the badge (Settings). -->
+            <td><span th:text="${@adminFormat.time(e.signedInAt())}">3:00 PM</span>
+                <span th:if="${e.signedInByName()}" class="badge warn"
+                      title="Signed in by typing their name at the kiosk, not with their badge">by name</span></td>
+            <td><span th:text="${e.open()} ? 'still signed in' : ${@adminFormat.dateTime(e.signedOutAt())}">6:00 PM</span>
+                <span th:if="${e.signedOutByName()}" class="badge warn"
+                      title="Signed out by typing their name at the kiosk, not with their badge">by name</span></td>
             <td th:text="${@adminFormat.duration(e.length())}">3h 00m</td>
             <td th:text="${@adminFormat.status(e.closeReason(), e.needsReview())}">Scanned out</td>
             <td class="row-actions" sec:authorize="hasRole('ADMIN')">

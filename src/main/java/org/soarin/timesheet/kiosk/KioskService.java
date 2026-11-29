@@ -4,6 +4,8 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import org.slf4j.Logger;
@@ -25,6 +27,13 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <h2>The rules, in the order they are applied</h2>
  * <ol>
+ *   <li><b>A typed name?</b> If the input has a space in it, it's a full name, not an ID (IDs never
+ *       contain spaces). If an admin has turned name entry off (Settings), answer
+ *       {@link ScanOutcome#NAME_ENTRY_OFF}. Otherwise find the ACTIVE person whose
+ *       "first last" is exactly that, ignoring capitals and extra spaces. Anything but exactly one
+ *       match → {@link ScanOutcome#UNKNOWN_NAME} (the same answer for none and several - FERPA).
+ *       One match → carry on from step 3 as if they'd scanned, but mark the entry "by name" and
+ *       show only the outcome and "Ada L." (no hours, season progress or notice).</li>
  *   <li><b>Clean up the input.</b> Trim spaces and upper-case it (see
  *       {@link Student#normalizeStudentNumber(String)}). If it doesn't look like an ID
  *       (letters, digits and dashes, at most 32 characters) treat it as unknown.</li>
@@ -108,6 +117,11 @@ public class KioskService {
      */
     @Transactional
     public ScanResult scan(String rawStudentId) {
+        // 0. Something with a space in it is a typed name, not an ID (IDs never contain spaces).
+        if (looksLikeName(rawStudentId)) {
+            return scanByName(rawStudentId);
+        }
+
         // 1. Normalise and sanity-check the input.
         String studentNumber = Student.normalizeStudentNumber(rawStudentId);
         if (!PLAUSIBLE_ID.matcher(studentNumber).matches()) {
@@ -122,8 +136,45 @@ public class KioskService {
             log.debug("Kiosk scan: no active student matched");
             return ScanResult.unknown();
         }
-        Student student = found.get();
+        return signInOrOut(found.get(), false);
+    }
 
+    /**
+     * Name entry: someone without their badge typed their full name. Acts only if exactly ONE
+     * active person has that first + last name (ignoring capitals and extra spaces). There are no
+     * suggestions or partial matches, and "no match" and "several matches" get the same answer, so
+     * the kiosk can't be used to look up who is on the team (FERPA).
+     */
+    private ScanResult scanByName(String rawName) {
+        if (!season.kioskNameEntryAllowed()) {
+            return ScanResult.nameEntryOff();
+        }
+        String fullName = normalizeFullName(rawName);
+        if (fullName.length() > MAX_FULL_NAME_LENGTH) {
+            return ScanResult.unknownName();
+        }
+        List<Long> matches = students.findActiveIdsByFullName(fullName);
+        if (matches.size() != 1) {
+            // Never log the name, or how many matched.
+            log.debug("Kiosk name entry: no single match");
+            return ScanResult.unknownName();
+        }
+        // Lock the row like the ID path does (and re-check it's still active).
+        Optional<Student> found = students.findByIdForUpdate(matches.get(0)).filter(Student::isActive);
+        if (found.isEmpty()) {
+            return ScanResult.unknownName();
+        }
+        return signInOrOut(found.get(), true);
+    }
+
+    /**
+     * Steps 3-5: the actual sign-in / sign-out for a person we've identified (and row-locked).
+     *
+     * @param byName true when they typed their name instead of using their badge/ID: the entry is
+     *               marked "by name" for admins, and the result leaves out today's hours, season
+     *               progress and their notice (the person typing might not be them)
+     */
+    private ScanResult signInOrOut(Student student, boolean byName) {
         // Read the clock exactly once so every decision below uses the same "now".
         Instant now = clock.instant();
         Optional<TimeEntry> latest = entries.findFirstByStudentIdOrderBySignedInAtDesc(student.getId());
@@ -142,22 +193,30 @@ public class KioskService {
             TimeEntry last = latest.get();
             ScanOutcome outcome = last.isOpen() ? ScanOutcome.ALREADY_SIGNED_IN : ScanOutcome.ALREADY_SIGNED_OUT;
             log.debug("Kiosk scan ignored as duplicate (entry {})", last.getId());
-            return result(outcome, student, now, null);
+            return result(outcome, student, now, null, byName);
         }
 
         // 5. Toggle.
         if (latest.isPresent() && latest.get().isOpen()) {
             TimeEntry open = latest.get();
             open.closeByScan(now); // saved automatically at the end of the transaction
-            log.debug("Kiosk sign-out recorded (entry {})", open.getId());
-            return result(ScanOutcome.SIGNED_OUT, student, now, null);
+            if (byName) {
+                open.markSignedOutByName();
+            }
+            log.debug("Kiosk sign-out recorded (entry {}{})", open.getId(), byName ? ", by name" : "");
+            return result(ScanOutcome.SIGNED_OUT, student, now, null, byName);
         }
-        TimeEntry created = entries.save(new TimeEntry(student, now));
-        log.debug("Kiosk sign-in recorded (entry {})", created.getId());
+        TimeEntry entry = new TimeEntry(student, now);
+        if (byName) {
+            entry.markSignedInByName();
+        }
+        TimeEntry created = entries.save(entry);
+        log.debug("Kiosk sign-in recorded (entry {}{})", created.getId(), byName ? ", by name" : "");
         // An admin's notice for this person, shown only on a real sign-in. Same transaction, so a
-        // "show once" notice is only used up if the sign-in is actually saved.
-        String notice = notices.takeForSignIn(student.getId(), now).orElse(null);
-        return result(ScanOutcome.SIGNED_IN, student, now, notice);
+        // "show once" notice is only used up if the sign-in is actually saved. Never by name: the
+        // person typing might not be them (and a show-once notice would be used up).
+        String notice = byName ? null : notices.takeForSignIn(student.getId(), now).orElse(null);
+        return result(ScanOutcome.SIGNED_IN, student, now, notice, byName);
     }
 
     /**
@@ -170,11 +229,28 @@ public class KioskService {
         return Duration.between(lastScan, now).compareTo(properties.duplicateWindow()) < 0;
     }
 
-    /** Builds the kiosk result, including the student's total time for today. */
-    private ScanResult result(ScanOutcome outcome, Student student, Instant now, String notice) {
+    /** Builds the kiosk result, including the student's total time for today (badge/ID only). */
+    private ScanResult result(ScanOutcome outcome, Student student, Instant now, String notice, boolean byName) {
+        if (byName) {
+            // Name entry: just the outcome and "Ada L." - see ScanResult.
+            return new ScanResult(outcome, student.kioskDisplayName(), null, null, null);
+        }
         // Season progress is only included if an admin turned it on (Settings) - see SeasonService.
         return new ScanResult(outcome, student.kioskDisplayName(), todayTotal(student, now),
                 season.kioskProgressFor(student).orElse(null), notice);
+    }
+
+    /** Longest full name we'll look up: first (100) + space + last (100). */
+    static final int MAX_FULL_NAME_LENGTH = 201;
+
+    /** A typed name has a space (or other whitespace) between words; IDs never do. */
+    static boolean looksLikeName(String raw) {
+        return raw != null && raw.strip().codePoints().anyMatch(Character::isWhitespace);
+    }
+
+    /** "  Ada   LOVELACE " -> "ada lovelace": trimmed, single spaces, lower-case. */
+    static String normalizeFullName(String raw) {
+        return raw.strip().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
     /**

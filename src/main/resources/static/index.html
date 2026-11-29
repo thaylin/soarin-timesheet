@@ -25,10 +25,13 @@
     <!-- The barcode scanner acts like a keyboard: it "types" the ID and presses Enter,
          which submits this form. autocomplete="off" stops the browser remembering IDs. -->
     <form id="scan-form" autocomplete="off">
-        <label for="student-id">Scan your badge or type your student ID, then press Enter</label>
+        <!-- No badge? People can type their ID, or their full name ("Ada Lovelace") if an admin
+             allows it (Admin > Settings). There are deliberately no suggestions or autocomplete:
+             the kiosk must never show who else is on the team (FERPA). -->
+        <label for="student-id">Scan your badge - or type your student ID or full name - then press Enter</label>
         <input id="student-id" name="studentId" type="text" inputmode="text"
-               autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false"
-               maxlength="64" autofocus>
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+               maxlength="210" autofocus>
     </form>
 
     <!-- Result panel. kiosk.js fills it in and sets data-status, which kiosk.css uses for colour.
