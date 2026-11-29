@@ -4,7 +4,7 @@
 # The build stage runs on the builder's native platform (the jar is
 # platform-independent); only the slim runtime stage is per-architecture.
 
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS build
+FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-26 AS build
 WORKDIR /src
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
