@@ -9,6 +9,9 @@ import org.soarin.timesheet.reports.ReportCsv;
 import org.soarin.timesheet.reports.ReportException;
 import org.soarin.timesheet.reports.ReportRange;
 import org.soarin.timesheet.reports.ReportService;
+import org.soarin.timesheet.season.RequirementCsv;
+import org.soarin.timesheet.season.SeasonException;
+import org.soarin.timesheet.season.SeasonService;
 import org.soarin.timesheet.student.StudentService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -32,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
  *   <tr><td>GET /admin/reports/team (.csv)</td><td>Every student's hours, days, visits in a date range</td></tr>
  *   <tr><td>GET /admin/reports/daily (.csv)</td><td>Students present and hours per day</td></tr>
  *   <tr><td>GET /admin/reports/roster (.csv)</td><td>The roster (active / inactive / all)</td></tr>
+ *   <tr><td>GET /admin/reports/requirements (.csv)</td><td>Required shop time: season hours vs. requirement</td></tr>
  *   <tr><td>GET /admin/students/{id}/timesheet.csv</td><td>One student's entries (individual time)</td></tr>
  * </table>
  *
@@ -51,10 +55,40 @@ public class ReportAdminController {
 
     private final ReportService reports;
     private final ReportCsv csv;
+    private final SeasonService season;
+    private final RequirementCsv requirementCsv;
 
-    public ReportAdminController(ReportService reports, ReportCsv csv) {
+    public ReportAdminController(ReportService reports, ReportCsv csv, SeasonService season,
+                                 RequirementCsv requirementCsv) {
         this.reports = reports;
         this.csv = csv;
+        this.season = season;
+        this.requirementCsv = requirementCsv;
+    }
+
+    // ---- required shop time (season) ------------------------------------------------------
+
+    /** Each active student's season hours vs. their requirement. Needs the season set in Settings. */
+    @GetMapping("/admin/reports/requirements")
+    public String requirements(Model model) {
+        try {
+            model.addAttribute("report", season.requirementReport());
+        } catch (SeasonException noSeason) {
+            model.addAttribute("noSeason", noSeason.getMessage());
+        }
+        return "admin/reports/requirements";
+    }
+
+    @GetMapping("/admin/reports/requirements.csv")
+    public ResponseEntity<byte[]> requirementsCsv(Principal admin) {
+        SeasonService.RequirementReport report;
+        try {
+            report = season.requirementReport();
+        } catch (SeasonException noSeason) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, noSeason.getMessage());
+        }
+        log.info("Admin '{}' exported the required shop time report (as of {})", admin.getName(), report.asOf());
+        return download("soarin-required-time-" + report.asOf() + ".csv", requirementCsv.write(report));
     }
 
     @GetMapping("/admin/reports")

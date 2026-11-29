@@ -40,6 +40,7 @@
     const nameLine = document.getElementById('result-name');
     const hoursLine = document.getElementById('result-hours');
     const messageLine = document.getElementById('result-message');
+    const seasonLine = document.getElementById('result-season');
 
     let resetTimer = null;
 
@@ -67,10 +68,26 @@
         headline.textContent = HEADLINES[status];
         nameLine.textContent = data.displayName || '';
         hoursLine.textContent = data.todayHours ? 'Today: ' + data.todayHours : '';
+        seasonLine.textContent = seasonText(data.season);
         messageLine.textContent = data.message || '';
 
         clearTimeout(resetTimer);
         resetTimer = setTimeout(showIdle, RESET_AFTER_MS);
+    }
+
+    /**
+     * The season-progress line, e.g. "2026–27 Season: 34h 00m of 60h 00m – 26h 00m to go".
+     * `season` is null unless an admin turned this on (Admin > Settings) and the student has a
+     * requirement - then nothing is shown.
+     */
+    function seasonText(season) {
+        if (!season) {
+            return '';
+        }
+        if (season.met) {
+            return season.name + ': requirement met! 🎉 (' + season.done + ')';
+        }
+        return season.name + ': ' + season.done + ' of ' + season.required + ' – ' + season.remaining + ' to go';
     }
 
     /** Returns the screen to its waiting state. */
@@ -79,6 +96,7 @@
         headline.textContent = 'Ready';
         nameLine.textContent = '';
         hoursLine.textContent = '';
+        seasonLine.textContent = '';
         messageLine.textContent = 'Scan your badge to sign in or out.';
     }
 

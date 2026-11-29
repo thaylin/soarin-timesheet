@@ -18,7 +18,7 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [The admin area](#the-admin-area) - first-time setup, students, timesheets, reports, admin accounts
+4. [The admin area](#the-admin-area) - first-time setup, students, groups & season, timesheets, reports, accounts
 5. [Backups and restore](#backups-and-restore)
 6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 7. [Privacy and FERPA](#privacy-and-ferpa)
@@ -37,17 +37,16 @@ no internet exposure and no external sign-in**.
 | **Admin area** | Each adult has their own login - **admin** (full access) or **mentor** (read-only). Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage accounts and passwords. See [The admin area](#the-admin-area). |
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
+| **Groups & required hours** | Groups (e.g. Build, Programming) with required shop hours for the season; students can be in several groups. **Required shop time** report shows met / on track / behind. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
-| **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours. It resets for the next person after 5 seconds. |
+| **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress). It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
 | **Unknown IDs** | Clear "ID not recognized" message. Nothing is recorded. |
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
-**Not built yet** (planned, see [`key-features.md`](key-features.md)): groups, hour requirements
-(and the "required shop time" report that depends on them), mentor time tracking, and forms.
-Items marked `+` there
-(remaining-hours display, profile pictures) are future ideas; the design leaves room for them.
+**Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor time tracking and
+forms. Profile pictures (marked `+` there) are a future idea; the design leaves room for them.
 
 ---
 
@@ -231,6 +230,7 @@ Rules, so the hours stay trustworthy:
 | **Team time** | Every active student (including those with no time) plus any inactive student with time in the range: hours, days attended, visits, last sign-in; team total, how many came, average per student who came. Warns if any entries in the range still need review. |
 | **Daily attendance** | Each day in the range: how many students came and total hours. |
 | **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
+| **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers the season set in **Settings** rather than a chosen range. |
 | **Individual time** | On a student's **Timesheet** page: **Download CSV** exports their entries for the range shown. |
 
 - Hours are counted exactly like the kiosk and timesheets: a late session crossing midnight is
@@ -239,6 +239,34 @@ Rules, so the hours stay trustworthy:
 - CSV hours are decimal (`3.50` = 3 h 30 min) so spreadsheets can add them up; dates and times are
   New York time.
 - **The files contain student records.** Store them securely and delete copies you don't need.
+
+### Groups and the season
+
+1. **Settings** (admins): set the **season** - a name (optional, e.g. "2026–27 Season") and start
+   and end dates (at most a year). There's one season for the whole team.
+2. **Groups**: add groups such as *Build*, *Programming*, *Business*, each with the **hours its
+   members must do during the season** (decimals like 7.5 are fine; 0 = no requirement).
+3. On each student's **edit page**, tick the groups they're in. A student can be in several;
+   **their requirement is the highest of their groups' hours** (being in two groups never adds up).
+   The CSV import leaves groups alone.
+
+The **Required shop time** report (under Reports) then shows each active student's status:
+
+| Status | Meaning |
+|---|---|
+| **Met** | Done at least their required hours. |
+| **On track** | Done at least their share so far - e.g. half way through the season, at least half their hours. |
+| **Behind** | Less than their share so far. |
+| **Season not started** | Today is before the season start. |
+| **No requirement** | Not in any group with required hours. |
+
+**Season progress on the kiosk (optional, off by default).** In **Settings → Kiosk** you can turn
+on a line under the confirmation, e.g. *"2026–27 Season: 34h 00m of 60h 00m – 26h 00m to go"*
+(or *"requirement met! 🎉"*). It only appears during the season and only for students with a
+requirement. Anyone standing near the kiosk can see it, so decide with your team before turning it on.
+
+Mentors can view Groups, group members and the Required shop time report, but not change
+anything or download the CSV.
 
 ### Accounts: admins and mentors
 
@@ -368,6 +396,7 @@ protect it. **Please keep them when adding features.**
 | **Backups are created owner-readable only** (`umask 077`) and are git-ignored, as are CSV imports. | Backups are full copies of the records. |
 | **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
 | **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
+| **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only during the season, only if they have a requirement. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
 | **Timesheet changes are audited in the database** (`time_entry_audit`): before/after times, required reason, admin, timestamp. Audit rows are never edited or deleted by the app, and survive deletion of the entry. | Education records must be accurate, and every change accountable. |
@@ -451,6 +480,8 @@ the image still builds for the Pi.
     │   ├── student/    Student entity, repository, roster service, CSV import
     │   ├── timelog/    TimeEntry entity + repository, midnight auto sign-out
     │   ├── kiosk/      kiosk API + sign-in/out rules
+    │   ├── groups/     student groups and their required hours
+    │   ├── season/     season settings, required shop time, kiosk season progress
     │   ├── account/    admin accounts, passwords, sign-in lock-out
     │   ├── admin/      admin web pages (controllers)
     │   └── demo/       fake data for the "demo" profile

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!-- Members of one group (GroupAdminController.members). Mentors can view. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{admin/fragments :: head('Group members')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <p><a th:href="@{/admin/groups}">&larr; All groups</a></p>
+    <h1><span th:text="${group.name}">Build</span>
+        <span class="hint" th:text="${group.requiredMinutes == 0} ? '(no requirement)' : '(' + ${group.requiredHours()} + ' h required)'">(60 h)</span>
+    </h1>
+    <p class="hint" sec:authorize="hasRole('ADMIN')">To add or remove a student, open their edit page and tick or untick this group.</p>
+
+    <p th:if="${#lists.isEmpty(members)}" class="empty">Nobody is in this group yet.</p>
+    <table th:unless="${#lists.isEmpty(members)}">
+        <thead>
+        <tr>
+            <th>Student</th>
+            <th>Student ID</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${members}" th:classappend="${s.active} ? '' : 'inactive'">
+            <td th:text="${s.lastName} + ', ' + ${s.firstName}">Lovelace, Ada</td>
+            <td class="mono" th:text="${s.studentNumber}">123456</td>
+            <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>
+            <td class="row-actions">
+                <a th:href="@{/admin/students/{id}/timesheet(id=${s.id})}">Timesheet</a>
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/students/{id}/edit(id=${s.id})}">Edit</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

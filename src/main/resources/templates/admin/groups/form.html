@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<!-- Add / edit a group (GroupAdminController). "group" in the model = editing it. Admins only. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head(${group} ? 'Edit group' : 'Add group')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <p><a th:href="@{/admin/groups}">&larr; All groups</a></p>
+    <h1 th:text="${group} ? 'Edit group' : 'Add group'">Add group</h1>
+
+    <form th:action="${group} ? @{/admin/groups/{id}(id=${group.id})} : @{/admin/groups}"
+          th:object="${form}" method="post" class="stack">
+        <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
+        <label>Name
+            <input type="text" th:field="*{name}" required maxlength="60" placeholder="e.g. Build">
+        </label>
+        <label>Required hours for the season
+            <input type="number" th:field="*{requiredHours}" th:errorclass="invalid" min="0" max="1000" step="0.25" placeholder="e.g. 60">
+            <!-- A fixed, friendly message (Spring's own "typeMismatch" text is too technical). -->
+            <span class="field-error" th:if="${#fields.hasErrors('requiredHours')}">Required hours must be a number, like 60 or 7.5.</span>
+            <span class="hint">Leave empty or 0 for no requirement. Members must do this many hours
+                between the season start and end dates.</span>
+        </label>
+        <button type="submit" class="primary" th:text="${group} ? 'Save group' : 'Add group'">Save</button>
+    </form>
+
+    <section th:if="${group}" class="danger-zone">
+        <h2>Delete this group</h2>
+        <p>Its students stay on the roster (with their time history); they're just no longer in this group.</p>
+        <form th:action="@{/admin/groups/{id}/delete(id=${group.id})}" method="post">
+            <button type="submit" class="danger">Delete group</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.soarin.timesheet.config.ShopProperties;
+import org.soarin.timesheet.season.SeasonService;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentRepository;
 import org.soarin.timesheet.time.ShopCalendar;
@@ -75,6 +76,7 @@ public class KioskService {
     private final AutoCloseService autoClose;
     private final ShopCalendar calendar;
     private final ShopProperties properties;
+    private final SeasonService season;
     private final Clock clock;
 
     /** Spring calls this constructor and supplies each argument automatically (dependency injection). */
@@ -83,12 +85,14 @@ public class KioskService {
                         AutoCloseService autoClose,
                         ShopCalendar calendar,
                         ShopProperties properties,
+                        SeasonService season,
                         Clock clock) {
         this.students = students;
         this.entries = entries;
         this.autoClose = autoClose;
         this.calendar = calendar;
         this.properties = properties;
+        this.season = season;
         this.clock = clock;
     }
 
@@ -161,7 +165,9 @@ public class KioskService {
 
     /** Builds the kiosk result, including the student's total time for today. */
     private ScanResult result(ScanOutcome outcome, Student student, Instant now) {
-        return new ScanResult(outcome, student.kioskDisplayName(), todayTotal(student, now));
+        // Season progress is only included if an admin turned it on (Settings) - see SeasonService.
+        return new ScanResult(outcome, student.kioskDisplayName(), todayTotal(student, now),
+                season.kioskProgressFor(student).orElse(null));
     }
 
     /**

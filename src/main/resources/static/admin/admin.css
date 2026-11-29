@@ -404,6 +404,20 @@ form.stack-inline input[type="text"] {
     min-width: 14rem;
 }
 
+/* ---- Required shop time status pills ---------------------------------------------- */
+
+.status {
+    display: inline-block;
+    padding: 0.05rem 0.55rem;
+    border-radius: 1rem;
+    font-size: 0.85rem;
+    background: #e3e8ef;
+}
+
+.status.met { background: var(--ok-bg); color: var(--ok-text); }
+.status.on-track { background: #e3edf9; color: #174a88; }
+.status.behind { background: var(--err-bg); color: var(--err-text); }
+
 /* ---- Role choice on "Add account" ------------------------------------------------- */
 
 fieldset.roles {

@@ -31,11 +31,13 @@
     <a class="brand" th:href="@{/admin}">Soarin Admin</a>
     <nav sec:authorize="isAuthenticated()">
         <a th:href="@{/admin/students}">Students</a>
+        <a th:href="@{/admin/groups}">Groups</a>
         <a th:href="@{/admin/timesheets}">Timesheets</a>
         <a th:href="@{/admin/reports}">Reports</a>
         <!-- sec:authorize hides an element unless the signed-in user matches. This only tidies the
              page - the real protection is in SecurityConfig, which refuses mentors server-side. -->
         <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/accounts}">Accounts</a>
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}">Settings</a>
     </nav>
     <div class="who" sec:authorize="isAuthenticated()">
         <span>Signed in as <strong sec:authentication="name">user</strong>

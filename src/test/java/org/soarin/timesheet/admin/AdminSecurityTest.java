@@ -18,6 +18,7 @@ import org.soarin.timesheet.account.AccountRole;
 import org.soarin.timesheet.account.AdminAccount;
 import org.soarin.timesheet.account.AdminAccountRepository;
 import org.soarin.timesheet.account.LoginAttemptService;
+import org.soarin.timesheet.groups.StudentGroup;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.support.IntegrationTest;
 import org.soarin.timesheet.timelog.TimeEntry;
@@ -275,6 +276,8 @@ class AdminSecurityTest extends IntegrationTest {
             AdminAccount pat = createAdmin("pat");
             Student ada = createStudent("123456", "Ada", "Lovelace");
             TimeEntry entry = entries.save(new TimeEntry(ada, clock.instant()));
+            StudentGroup group = createGroup("Build", 60);
+            putInGroups(ada, group);
 
             String[] pages = {
                     "/admin",
@@ -297,6 +300,12 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/reports/team?preset=LAST_30_DAYS",
                     "/admin/reports/daily",
                     "/admin/reports/roster",
+                    "/admin/reports/requirements",
+                    "/admin/groups",
+                    "/admin/groups/new",
+                    "/admin/groups/" + group.getId() + "/edit",
+                    "/admin/groups/" + group.getId() + "/members",
+                    "/admin/settings",
             };
             for (String page : pages) {
                 mvc.perform(get(page).with(admin("chris"))).andExpect(status().isOk());

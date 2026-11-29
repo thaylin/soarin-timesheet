@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- Groups list (GroupAdminController.list). Mentors can view; only admins see edit buttons. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{admin/fragments :: head('Groups')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <div class="title-row">
+        <h1>Groups</h1>
+        <div class="actions" sec:authorize="hasRole('ADMIN')">
+            <a class="button primary" th:href="@{/admin/groups/new}">Add group</a>
+        </div>
+    </div>
+    <p class="hint">Each group has the shop hours its members must do during the season
+        (<a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}">set the season dates</a><span
+                sec:authorize="!hasRole('ADMIN')">set by an admin</span>).
+        A student can be in several groups; their requirement is the <strong>highest</strong> of
+        their groups' hours. Put students into groups on each student's edit page.</p>
+
+    <p th:if="${#lists.isEmpty(groups)}" class="empty">No groups yet.</p>
+    <table th:unless="${#lists.isEmpty(groups)}">
+        <thead>
+        <tr>
+            <th>Group</th>
+            <th class="num">Required hours</th>
+            <th class="num">Active members</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${groups}" th:with="g=${row.group()}">
+            <td th:text="${g.name}">Build</td>
+            <td class="num" th:text="${g.requiredMinutes == 0} ? 'none' : ${g.requiredHours()}">60.00</td>
+            <td class="num" th:text="${row.activeMembers()}">12</td>
+            <td class="row-actions">
+                <a th:href="@{/admin/groups/{id}/members(id=${g.id})}">Members</a>
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/groups/{id}/edit(id=${g.id})}">Edit</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

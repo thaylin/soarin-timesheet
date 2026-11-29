@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<!-- Required shop time report (ReportAdminController.requirements / SeasonService.requirementReport). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{admin/fragments :: head('Required shop time')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/reports}">&larr; Reports</a></p>
+
+    <div th:if="${noSeason}">
+        <h1>Required shop time</h1>
+        <p class="flash error" th:text="${noSeason}">Set the season dates first.</p>
+        <p sec:authorize="hasRole('ADMIN')"><a class="button primary" th:href="@{/admin/settings}">Go to Settings</a></p>
+    </div>
+
+    <th:block th:if="${report}" th:with="season=${report.season()}">
+        <div class="title-row">
+            <h1>Required shop time: <span th:text="${season.seasonLabel()}">2026–27 Season</span></h1>
+            <div class="actions" sec:authorize="hasRole('ADMIN')">
+                <a class="button primary" th:href="@{/admin/reports/requirements.csv}">Download CSV</a>
+            </div>
+        </div>
+        <p class="total">
+            <span th:text="${@adminFormat.day(season.seasonStart)}">Jan 5</span> –
+            <span th:text="${@adminFormat.day(season.seasonEnd)}">Apr 15</span>, counted up to
+            <strong th:text="${@adminFormat.day(report.asOf())}">today</strong> ·
+            <span class="status met" th:text="${report.metCount()} + ' met'">3 met</span>
+            <span class="status on-track" th:text="${report.onTrackCount()} + ' on track'">5 on track</span>
+            <span class="status behind" th:text="${report.behindCount()} + ' behind'">2 behind</span>
+        </p>
+        <p class="hint">Requirement = the highest required hours of the student's groups. "On track" means
+            they've done at least their share for how far through the season we are.</p>
+
+        <table th:unless="${#lists.isEmpty(report.rows())}">
+            <thead>
+            <tr>
+                <th>Student</th>
+                <th>Groups</th>
+                <th class="num">Required</th>
+                <th class="num">Done</th>
+                <th class="num">Remaining</th>
+                <th class="num">Expected by now</th>
+                <th>Status</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${report.rows()}" th:classappend="${r.required().isZero()} ? 'zero' : ''">
+                <td><a th:href="@{/admin/students/{id}/timesheet(id=${r.student().id})}"
+                       th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a></td>
+                <td th:text="${#lists.isEmpty(r.groupNames())} ? '-' : ${#strings.listJoin(r.groupNames(), ', ')}">Build</td>
+                <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.required())}">60h 00m</td>
+                <td class="num" th:text="${@adminFormat.duration(r.done())}">34h 00m</td>
+                <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.remaining())}">26h 00m</td>
+                <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.expectedByNow())}">30h 00m</td>
+                <td><span class="status" th:classappend="${#strings.toLowerCase(#strings.replace(r.status().name(), '_', '-'))}"
+                          th:text="${r.status().label()}">On track</span></td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${#lists.isEmpty(report.rows())}" class="empty">No active students.</p>
+    </th:block>
+</main>
+</body>
+</html>

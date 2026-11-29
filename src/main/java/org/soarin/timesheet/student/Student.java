@@ -5,13 +5,21 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import org.soarin.timesheet.groups.StudentGroup;
 
 /**
  * A student on the team roster. This is an education record under FERPA: keep the set of
@@ -22,7 +30,7 @@ import java.util.Objects;
  * <p>Maps to the {@code student} table created in {@code db/migration/V1__init.sql}. If you add
  * a field here you must also add the column in a <em>new</em> migration file (the app refuses to
  * start if the entity and the table don't match). Ideas already planned for later: a profile
- * picture reference (admin-only), group/subteam membership. Before adding any field, ask
+ * picture reference (admin-only). Before adding any field, ask
  * whether the app truly needs it - every extra field is more education-record data to protect.
  */
 @Entity
@@ -68,6 +76,20 @@ public class Student {
     @Version
     @Column(nullable = false)
     private int version;
+
+    /**
+     * The groups this student is in (added in {@code V5__groups_and_season.sql}). Several are
+     * allowed; the student's season requirement is the highest of their groups' hours.
+     *
+     * <p>{@code @ManyToMany} + {@code @JoinTable}: the link lives in the separate
+     * {@code student_group_member} table (one row per student-group pair). It's loaded lazily -
+     * only when something reads it, inside a transaction.
+     */
+    @ManyToMany
+    @JoinTable(name = "student_group_member",
+            joinColumns = @JoinColumn(name = "student_id"),
+            inverseJoinColumns = @JoinColumn(name = "group_id"))
+    private Set<StudentGroup> groups = new HashSet<>();
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -166,6 +188,26 @@ public class Student {
 
     public boolean isActive() {
         return active;
+    }
+
+    /** The groups this student is in (read-only view; use {@link #setGroups} to change). */
+    public Set<StudentGroup> getGroups() {
+        return Collections.unmodifiableSet(groups);
+    }
+
+    /**
+     * Replaces this student's groups. Use {@code StudentService}, which checks the group ids exist.
+     *
+     * @return true if the membership actually changed
+     */
+    public boolean setGroups(Collection<StudentGroup> newGroups) {
+        Set<StudentGroup> replacement = new HashSet<>(newGroups);
+        if (replacement.equals(groups)) {
+            return false;
+        }
+        groups.clear();
+        groups.addAll(replacement);
+        return true;
     }
 
     public void setActive(boolean active) {

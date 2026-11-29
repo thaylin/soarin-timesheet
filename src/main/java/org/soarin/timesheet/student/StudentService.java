@@ -2,9 +2,12 @@ package org.soarin.timesheet.student;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import org.soarin.timesheet.groups.StudentGroup;
+import org.soarin.timesheet.groups.StudentGroupRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -43,10 +46,12 @@ public class StudentService {
     }
 
     private final StudentRepository students;
+    private final StudentGroupRepository groups;
     private final Validator validator;
 
-    public StudentService(StudentRepository students, Validator validator) {
+    public StudentService(StudentRepository students, StudentGroupRepository groups, Validator validator) {
         this.students = students;
+        this.groups = groups;
         this.validator = validator;
     }
 
@@ -63,12 +68,13 @@ public class StudentService {
                 "%" + escaped.toUpperCase(Locale.ROOT) + "%");
     }
 
+    /** One student, with their groups loaded (so pages can show them). */
     @Transactional(readOnly = true)
     public Student get(long id) {
-        return students.findById(id).orElseThrow(() -> new StudentException(null, "Student not found."));
+        return students.findWithGroupsById(id).orElseThrow(() -> new StudentException(null, "Student not found."));
     }
 
-    /** Adds a new, active student. */
+    /** Adds a new, active student (in the chosen groups, if any). */
     @Transactional
     public Student create(StudentDetails details, String actorUsername) {
         validate(details);
@@ -78,6 +84,7 @@ public class StudentService {
         }
         Student student = new Student(number, details.getFirstName(), details.getLastName());
         student.setGraduationYear(details.getGraduationYear());
+        applyGroups(student, details.getGroupIds());
         Student saved = students.save(student);
         log.info("Admin '{}' added student id {}", actorUsername, saved.getId());
         return saved;
@@ -94,10 +101,31 @@ public class StudentService {
                 .ifPresent(other -> {
                     throw duplicateId();
                 });
-        if (student.updateDetails(number, details.getFirstName(), details.getLastName(), details.getGraduationYear())) {
+        boolean detailsChanged = student.updateDetails(
+                number, details.getFirstName(), details.getLastName(), details.getGraduationYear());
+        boolean groupsChanged = applyGroups(student, details.getGroupIds());
+        if (detailsChanged || groupsChanged) {
             log.info("Admin '{}' edited student id {}", actorUsername, student.getId());
         }
         return student;
+    }
+
+    /**
+     * Puts the student in exactly the given groups. {@code null} = leave their groups alone (the CSV
+     * import does that); an empty list = no groups.
+     *
+     * @return true if their groups changed
+     */
+    private boolean applyGroups(Student student, List<Long> groupIds) {
+        if (groupIds == null) {
+            return false;
+        }
+        Set<Long> wanted = new HashSet<>(groupIds);
+        List<StudentGroup> found = groups.findAllById(wanted);
+        if (found.size() != wanted.size()) {
+            throw new StudentException("groupIds", "One of the chosen groups no longer exists. Please reload the page.");
+        }
+        return student.setGroups(found);
     }
 
     /**

@@ -62,8 +62,10 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `TimesheetAdminController`, `ReportAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in `student` / `account` / `timelog` / `reports`). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `GroupAdminController`, `TimesheetAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
 | `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport` | Team time, daily attendance, roster and individual reports; safe CSV export. |
+| `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups and their required hours. |
+| `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
 | `timelog` | `TimeEntry`, `CloseReason`, `TimeEntryRepository`, `AutoCloseService`, `AutoCloseScheduler`, `TimesheetService`, `TimesheetCorrectionService`, `TimeEntryAudit` | The time log, the midnight auto sign-out, timesheet views, and audited admin corrections. |
 | `kiosk` | `KioskController`, `KioskService`, `ScanResult`, `ScanOutcome` | The public kiosk: HTTP endpoint and sign-in/out rules. |
 | `demo` | `DemoDataSeeder` | Fake students for the `demo` profile. |
@@ -145,8 +147,22 @@ created_at         timestamptz
 The full, commented schema is in
 [`V1__init.sql`](../src/main/resources/db/migration/V1__init.sql),
 [`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql),
-[`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql) and
-[`V4__time_entry_audit.sql`](../src/main/resources/db/migration/V4__time_entry_audit.sql).
+[`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql),
+[`V4__time_entry_audit.sql`](../src/main/resources/db/migration/V4__time_entry_audit.sql) and
+[`V5__groups_and_season.sql`](../src/main/resources/db/migration/V5__groups_and_season.sql).
+
+```
+student_group (V5)                 student_group_member (V5)       shop_settings (V5 - exactly one row, id 1)
+──────────────────────────         ─────────────────────────       ─────────────────────────────────────────
+id                bigint PK        student_id  FK → student        season_name                  varchar(60)
+name              varchar(60)      group_id    FK → student_group  season_start, season_end     date
+  (unique, ignoring case)            (ON DELETE CASCADE)           kiosk_shows_season_progress  boolean (default false)
+required_minutes  integer          PK (student_id, group_id)       version                      integer
+version, created_at, updated_at
+```
+
+A student can be in several groups (`Student.groups`, `@ManyToMany`); their requirement is the
+**highest** `required_minutes` of their groups (`SeasonService.requirementFor`).
 
 ---
 
@@ -295,6 +311,10 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too. |
 | `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
 | `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
+| `groups/GroupServiceTest` | Integration | Create/edit/list, unique names ignoring case, hours and name validation, active member counts, delete keeps students. |
+| `season/SeasonServiceTest` | Integration | Season validation, highest-group requirement, MET / ON_TRACK / BEHIND / NO_REQUIREMENT at an even pace, season clipping, before/after the season, inactive left out, kiosk progress on/off/hidden cases. |
+| `kiosk/KioskSeasonProgressTest` | Integration (HTTP) | No `season` in the scan JSON by default; exact season line when turned on; never for unknown IDs. |
+| `admin/GroupsAndSettingsAdminTest` | Integration (HTTP) | Group CRUD, group checkboxes (incl. untick-all), CSV import keeps groups, season + kiosk settings, Required shop time page and exact CSV, mentor view-only. |
 | `admin/MentorAccessTest` | Integration (HTTP) | Mentors: every read-only page 200; edit pages, accounts and all CSVs 403; every change (POST) 403 and nothing changes; own password change works; admin-only buttons hidden. |
 | `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
 | `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
@@ -386,15 +406,25 @@ If you add a new way to change entries (e.g. a bulk "sign everyone out" button),
 service so it gets the same checks and audit trail - never change entries directly from a
 controller.
 
-### Mentors, administrators, groups, hour requirements, forms
+### Groups, the season and required hours (already built)
 
-- New entities + tables, each in its own package. Mentors are not students: their *login* is an
-  `admin_account` with role MENTOR (above); if mentors also scan in for "Mentor time", give them
-  their own `mentor` table (badge number, name, link to their account) rather than mixing them
-  into `student`.
-- Group membership: a `student_group` table and a `student_group_member` join table.
-- Required hours per group: a column on the group table, plus a report service that sums
-  time with `TimeEntryRepository.findOverlapping` and `ShopCalendar`.
+- `groups/GroupService` - groups and their required hours (stored as minutes). Membership is set
+  on the student form (`StudentDetails.groupIds` → `StudentService.applyGroups`); `null` means
+  "leave groups alone", which is how the CSV import keeps them.
+- `season/SeasonService` - the one-row `shop_settings` (season dates, kiosk switch), each
+  student's requirement (highest group), the **Required shop time** report (statuses MET /
+  ON_TRACK / BEHIND / NOT_STARTED / NO_REQUIREMENT, with "on track" meaning at least an even share
+  of the requirement for how far through the season we are), and `kioskProgressFor`.
+- Time is always counted with `ReportService` (team time for the report, `studentEntries` for the
+  kiosk), so the hours match every other page.
+- **Want "sum of groups" instead of "highest group"?** Change `SeasonService.requirementFor`
+  (one line) and update the README and `SeasonServiceTest.requirementIsTheHighestOfTheStudentsGroups`.
+
+### Mentor time, forms (not built yet)
+
+- Mentors are not students: their *login* is an `admin_account` with role MENTOR (above); if
+  mentors also scan in for "Mentor time", give them their own `mentor` table (badge number, name,
+  link to their account) rather than mixing them into `student`.
 - Forms (Safety Quiz, Consent and Release, Photo Release...): a `form_type` table and a
   `student_form` table with a completed flag/date.
 
@@ -412,15 +442,16 @@ controller.
 4. Add a template under `templates/admin/reports/` using the `rangePicker` fragment, a card on
    `reports/index.html`, and tests (service numbers + exact CSV content).
 
-**Required shop time** (planned): once groups have an hour requirement, add a report that joins
-`teamTime(range)` totals with each student's requirement and shows hours remaining. **Mentor time**
-needs mentor records first (see above).
+The **Required shop time** report is the exception to step 1: it covers the season rather than a
+chosen range, so it lives in `SeasonService.requirementReport` (with `season/RequirementCsv`).
+**Mentor time** needs mentor records first (see above).
 
-### Remaining-hours display on sign-in (`+` in the feature list)
+### Season progress on the kiosk (already built, off by default)
 
-Add a field such as `remainingRequired` to `ScanResult` / `ScanResponse`, computed by a new
-service, and show it in `kiosk.js`. It's an hours number, not personal detail, but double-check
-it fits the kiosk minimisation rule before shipping.
+`KioskService` adds `SeasonService.kioskProgressFor(student)` to `ScanResult.season`;
+`KioskController` sends it as the optional `season` object and `kiosk.js` shows one line. It is
+empty unless the Settings switch is on, the season is under way, and the student has a
+requirement. Anything else added to the kiosk must follow the same opt-in, minimal approach.
 
 ### Profile pictures (`+`, admin only)
 

@@ -198,6 +198,37 @@ class TimesheetAdminTest extends IntegrationTest {
                 .isEqualTo(newYork("2026-11-14T20:30"));
     }
 
+    /**
+     * A garbled sign-out time on today's open entry must not be saved as "still signed in"
+     * (same class of problem as the Codex review on PR #9 about unreadable group hours).
+     */
+    @Test
+    void anUnreadableTimeIsRejectedInsteadOfBeingTreatedAsEmpty() throws Exception {
+        setNow("2026-11-15T15:00");
+        kiosk.scan("1001");
+        TimeEntry open = allEntries().get(0);
+        setNow("2026-11-15T18:00");
+
+        mvc.perform(post("/admin/timesheets/entries/" + open.getId()).with(CHRIS).with(csrf())
+                        .param("version", String.valueOf(open.getVersion()))
+                        .param("signedIn", "2026-11-15T14:00")
+                        .param("signedOut", "not a time")
+                        .param("reason", "fix arrival"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("couldn&#39;t be read")));
+
+        TimeEntry unchanged = entries.findById(open.getId()).orElseThrow();
+        assertThat(unchanged.getSignedInAt()).isEqualTo(newYork("2026-11-15T15:00"));
+        assertThat(audits.count()).isZero();
+
+        mvc.perform(post("/admin/students/" + ada.getId() + "/timesheet").with(CHRIS).with(csrf())
+                        .param("signedIn", "yesterday-ish").param("signedOut", "2026-11-15T17:00")
+                        .param("reason", "Badge at home"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("couldn&#39;t be read")));
+        assertThat(allEntries()).hasSize(1);
+    }
+
     @Test
     void aFormWithoutAVersionIsTreatedAsOutOfDate() throws Exception {
         TimeEntry entry = autoClosedEntry();

@@ -24,13 +24,17 @@
             <span class="label-strong">Team roster</span>
             <span class="hint">Active, inactive or all students. The CSV can be edited and imported again.</span>
         </a>
+        <a class="card" th:href="@{/admin/reports/requirements}">
+            <span class="label-strong">Required shop time</span>
+            <span class="hint">Each student's season hours against their group requirement: met, on track or behind.</span>
+        </a>
         <a class="card" th:href="@{/admin/students}">
             <span class="label-strong">Individual time</span>
             <span class="hint">Open a student, click <em>Timesheet</em>, then <em>Download CSV</em>.</span>
         </a>
     </section>
 
-    <p class="hint">Coming later: required shop time (needs hour requirements per group) and mentor time.</p>
+    <p class="hint">Coming later: mentor time.</p>
     <p class="hint"><strong>Privacy:</strong> downloaded files contain student records. Store them
         securely, don't email them around, and delete copies you no longer need.</p>
 </main>
