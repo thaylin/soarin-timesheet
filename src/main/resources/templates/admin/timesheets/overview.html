@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!-- Timesheets overview (TimesheetAdminController.overview): entries needing review, and who is
+     signed in right now. Full names are fine here - only signed-in admins can see this page. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Timesheets')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <h1>Timesheets</h1>
+    <p class="hint">To see or change one student's hours, open <a th:href="@{/admin/students}">Students</a>
+        and click <em>Timesheet</em>.</p>
+
+    <h2>Needs review <span class="badge" th:text="${#lists.size(needsReview)}">0</span></h2>
+    <p class="hint">These students were still signed in at midnight, so they were signed out
+        automatically and the real time they left is unknown. <strong>Fix</strong> sets the real
+        sign-out time; <strong>Confirm</strong> accepts the entry as it is.</p>
+
+    <p th:if="${#lists.isEmpty(needsReview)}" class="empty">Nothing to review. 🎉</p>
+
+    <table th:unless="${#lists.isEmpty(needsReview)}">
+        <thead>
+        <tr>
+            <th>Student</th>
+            <th>Signed in</th>
+            <th>Auto signed out</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="e : ${needsReview}">
+            <td>
+                <a th:href="@{/admin/students/{id}/timesheet(id=${e.student.id})}"
+                   th:text="${e.student.firstName} + ' ' + ${e.student.lastName}">Ada Lovelace</a>
+            </td>
+            <td th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 27, 2026 3:00 PM</td>
+            <td th:text="${@adminFormat.dateTime(e.signedOutAt)}">Nov 28, 2026 12:00 AM</td>
+            <td class="row-actions">
+                <a class="button primary" th:href="@{/admin/timesheets/entries/{id}(id=${e.id})}">Fix</a>
+                <form th:action="@{/admin/timesheets/entries/{id}/confirm(id=${e.id})}" method="post" class="inline confirm">
+                    <input type="text" name="note" maxlength="500" placeholder="Note (optional)" aria-label="Note">
+                    <button type="submit">Confirm</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2>Signed in right now <span class="badge" th:text="${#lists.size(signedIn)}">0</span></h2>
+    <p th:if="${#lists.isEmpty(signedIn)}" class="empty">Nobody is signed in.</p>
+    <table th:unless="${#lists.isEmpty(signedIn)}">
+        <thead>
+        <tr>
+            <th>Student</th>
+            <th>Since</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="e : ${signedIn}">
+            <td>
+                <a th:href="@{/admin/students/{id}/timesheet(id=${e.student.id})}"
+                   th:text="${e.student.firstName} + ' ' + ${e.student.lastName}">Ada Lovelace</a>
+            </td>
+            <td th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 28, 2026 3:00 PM</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

@@ -11,6 +11,7 @@
     <div th:replace="~{admin/fragments :: flash}"></div>
     <p><a th:href="@{/admin/students}">&larr; All students</a></p>
     <h1 th:text="${existing} ? 'Edit student' : 'Add student'">Add student</h1>
+    <p th:if="${existing}"><a class="button" th:href="@{/admin/students/{id}/timesheet(id=${existing.id})}">View timesheet</a></p>
 
     <p th:if="${existing != null and !existing.active}" class="flash error">
         This student is inactive: their badge is not recognized at the kiosk.

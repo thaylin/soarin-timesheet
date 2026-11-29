@@ -353,3 +353,62 @@ a.card:hover {
 ul.links li {
     margin: 0.35rem 0;
 }
+
+/* ---- Timesheets ------------------------------------------------------------------ */
+
+.badge {
+    display: inline-block;
+    min-width: 1.6rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 1rem;
+    background: #e3e8ef;
+    color: var(--text);
+    font-size: 0.9rem;
+    text-align: center;
+    vertical-align: middle;
+}
+
+.total {
+    font-size: 1.1rem;
+}
+
+/* The heading row at the start of each day in a timesheet. */
+table.timesheet tr.day-row th {
+    background: #f1f4f8;
+    color: var(--text);
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.95rem;
+}
+
+tr.needs-review td {
+    background: #fff7e0;
+}
+
+table.history td {
+    font-size: 0.9rem;
+    vertical-align: top;
+}
+
+/* A short form laid out on one line (e.g. reason + Delete button). */
+form.stack-inline,
+form.confirm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+}
+
+form.stack-inline input[type="text"] {
+    flex: 1;
+    min-width: 14rem;
+}
+
+input[type="date"],
+input[type="datetime-local"] {
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+    background: #fff;
+}

@@ -18,7 +18,7 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [The admin area](#the-admin-area) - first-time setup, adding students, admin accounts
+4. [The admin area](#the-admin-area) - first-time setup, students, timesheets, admin accounts
 5. [Backups and restore](#backups-and-restore)
 6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 7. [Privacy and FERPA](#privacy-and-ferpa)
@@ -35,6 +35,7 @@ no internet exposure and no external sign-in**.
 | Feature | How it behaves |
 |---|---|
 | **Admin area** | Each adult has their own login. Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage admin accounts and passwords. See [The admin area](#the-admin-area). |
+| **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours. It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
@@ -43,7 +44,7 @@ no internet exposure and no external sign-in**.
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
 **Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor accounts, groups,
-hour requirements, forms, manual timesheet corrections, and reports. Items marked `+` there
+hour requirements, forms, and reports. Items marked `+` there
 (remaining-hours display, profile pictures) are future ideas; the design leaves room for them.
 
 ---
@@ -189,6 +190,34 @@ A-778,Grace,Hopper,
 
 `scripts/import-students.sh roster.csv` does the same from the Pi's command line (same rules).
 
+### Timesheets
+
+**Timesheets** in the top bar shows:
+
+- **Needs review** - students who were still signed in at midnight and were signed out
+  automatically, so the real time they left is unknown. **Fix** opens the entry so you can
+  set the real sign-out time; **Confirm** accepts it as recorded (with an optional note).
+- **Signed in right now** - who's in the shop.
+
+Each student also has a **Timesheet** page (from the Students list or their edit page):
+
+- Entries grouped by day, newest first, with day totals and a total for the chosen date range
+  (default: the last 14 days; up to 92 days). An entry that crosses midnight is split between
+  the two days, the same way the kiosk counts "today's hours".
+- **Add missed entry** - for a visit they didn't scan for (forgot their badge).
+- **Edit** - change sign-in / sign-out times. Today's open entry can be left without a
+  sign-out (they're still here).
+- **Delete** - only for entries recorded by mistake (e.g. someone scanned the wrong badge).
+- **Change history** - every admin change to this student's time.
+
+Rules, so the hours stay trustworthy:
+
+- Times are entered in New York time. Sign-out must be after sign-in, nothing can be in the
+  future, one entry can't be longer than 24 hours, and a student's entries can't overlap.
+- **Every change needs a short reason** (e.g. "Forgot to scan out - left at 8 pm per Coach S.").
+  The reason, your username, the time, and the before/after times are kept permanently -
+  even if the entry is later deleted.
+
 ### Admin accounts
 
 **Accounts** lists everyone who can sign in.
@@ -301,11 +330,11 @@ protect it. **Please keep them when adding features.**
 | **Roster access only after sign-in.** Every page under `/admin` requires an admin login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation takes effect immediately. | Only authorised adults see full names and student IDs. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
+| **Timesheet changes are audited in the database** (`time_entry_audit`): before/after times, required reason, admin, timestamp. Audit rows are never edited or deleted by the app, and survive deletion of the entry. | Education records must be accurate, and every change accountable. |
 | **CSRF protection** on every admin form; session cookie is HttpOnly and SameSite=Strict. | Stops other web pages from acting on a signed-in admin's behalf. |
 
 Still to do (tracked as follow-up work):
 
-- An audit trail table of who changed which time entry (once timesheet corrections exist).
 - A retention policy: how long to keep records of students who have left, and a way to export
   a student's records if a parent/eligible student asks to inspect them.
 - **HTTPS on the LAN.** Admin passwords currently cross the shop network unencrypted (plain
@@ -405,7 +434,9 @@ the image still builds for the Pi.
 | Every scan says "ID not recognized" | Is the student added and active (**Admin → Students**, try the "All" filter)? Does the scanner send extra characters? Try typing the ID by hand. |
 | A second scan right after signing in says "already signed in" | That's the 60-second repeat-scan protection. Wait a minute, then scan to sign out. |
 | Times are off by hours or days | The Pi's clock is wrong - see [Keeping the Pi's clock right](#keeping-the-pis-clock-right). |
-| Someone forgot to sign out | Midnight auto sign-out closes the entry and flags it `needs_review` (counted on the admin dashboard). Find them with `SELECT * FROM time_entry WHERE needs_review;` until the admin corrections screen exists. |
+| Someone forgot to sign out | Midnight auto sign-out closes the entry at midnight and flags it for review. Go to **Admin → Timesheets** and **Fix** (set the real time) or **Confirm** it. |
+| Someone forgot their badge | **Admin → Students → Timesheet → Add missed entry** (with a reason). |
+| A correction says the times "overlap another entry" | The student already has an entry covering part of that time - edit or delete that one first (it's on the same Timesheet page). |
 | Admin sign-in says "Too many failed attempts" | Wait 5 minutes. (Restarting the app also clears it: `docker compose restart app`.) |
 | Forgot your admin password | Ask another admin to use **Accounts → Set password**. |
 | Locked out completely (the only admin forgot their password) | On the Pi: `docker compose exec db psql -U soarin -d soarin -c "DELETE FROM admin_account;"` - this removes **all** admin accounts (students and time data are untouched), and the next visit to `/admin` shows the first-time setup screen again. Do setup immediately. |

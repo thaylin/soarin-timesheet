@@ -40,6 +40,15 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("select s from Student s where s.studentNumber = :studentNumber and s.active = true")
     Optional<Student> findActiveByStudentNumberForUpdate(@Param("studentNumber") String studentNumber);
 
+    /**
+     * Loads a student by internal id and row-locks it ({@code SELECT ... FOR UPDATE}) until the
+     * transaction ends. Admin timesheet corrections take this lock, the same one the kiosk takes
+     * when scanning, so a correction and a scan for the same student can never interleave.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Student s where s.id = :id")
+    Optional<Student> findByIdForUpdate(@Param("id") Long id);
+
     /** Any student (active or not) with this normalized ID. Admin use only. */
     Optional<Student> findByStudentNumber(String studentNumber);
 

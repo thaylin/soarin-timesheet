@@ -44,6 +44,41 @@ public interface TimeEntryRepository extends JpaRepository<TimeEntry, Long> {
                                     @Param("from") Instant from,
                                     @Param("to") Instant to);
 
+    /**
+     * True if the student has any <em>other</em> entry overlapping {@code [from, to)}. Used to stop
+     * an admin correction from creating two entries that cover the same time.
+     *
+     * @param excludeEntryId the entry being edited (it may of course overlap its old self);
+     *                       pass {@code -1} when adding a new entry
+     */
+    @Query("""
+            select count(e) > 0 from TimeEntry e
+            where e.student.id = :studentId
+              and e.id <> :excludeEntryId
+              and e.signedInAt < :to
+              and (e.signedOutAt is null or e.signedOutAt > :from)
+            """)
+    boolean existsOtherOverlapping(@Param("studentId") Long studentId,
+                                   @Param("excludeEntryId") Long excludeEntryId,
+                                   @Param("from") Instant from,
+                                   @Param("to") Instant to);
+
+    /**
+     * Entries waiting for an admin (e.g. midnight auto sign-outs), oldest first, with their
+     * students loaded in the same query ({@code join fetch}) so the page can show names without
+     * one extra query per row.
+     */
+    @Query("select e from TimeEntry e join fetch e.student where e.needsReview = true order by e.signedInAt")
+    List<TimeEntry> findNeedingReview();
+
+    /** Everyone currently signed in, earliest first, with students loaded (admin "in the shop now"). */
+    @Query("select e from TimeEntry e join fetch e.student where e.signedOutAt is null order by e.signedInAt")
+    List<TimeEntry> findOpenWithStudents();
+
+    /** The internal id of an entry's student, without loading the entry itself. */
+    @Query("select e.student.id from TimeEntry e where e.id = :entryId")
+    Optional<Long> findStudentIdOf(@Param("entryId") Long entryId);
+
     /** How many students are signed in right now (admin dashboard). */
     long countBySignedOutAtIsNull();
 
