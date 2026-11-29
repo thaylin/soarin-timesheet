@@ -80,10 +80,11 @@ if command -v openssl >/dev/null; then
 fi
 
 # Check HTTPS really works, trusting only our own certificate. --connect-to sends the request to
-# this Pi even if the name doesn't resolve here.
+# this Pi even if the name doesn't resolve here. Quiet (-s, no -S) because the first tries
+# normally fail while Caddy is still starting; a real failure is reported below.
 ok=no
 for _ in $(seq 1 40); do
-    if curl -fsS -o /dev/null --max-time 5 --cacert soarin-https.crt \
+    if curl -fs -o /dev/null --max-time 5 --cacert soarin-https.crt \
             --connect-to "${address}:443:127.0.0.1:443" "https://${address}/admin/login"; then
         ok=yes; break
     fi
