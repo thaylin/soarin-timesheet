@@ -116,6 +116,16 @@ public class StudentImportService {
             errors.sort(Comparator.comparingLong(RowError::line));
             return Result.failed(errors);
         }
+        // The roster import is for students only: never let it rename or convert a mentor's badge.
+        for (Row row : rows) {
+            students.findByStudentNumber(row.details().normalizedStudentNumber())
+                    .filter(Student::isMentor)
+                    .ifPresent(mentor -> errors.add(new RowError(row.line(),
+                            "This ID belongs to a mentor. Mentors are managed on the Mentors page, not the roster import.")));
+        }
+        if (!errors.isEmpty()) {
+            return Result.failed(errors);
+        }
         if (rows.isEmpty()) {
             return Result.failed(List.of(new RowError(1, "The file has a header row but no students.")));
         }

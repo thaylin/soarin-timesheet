@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<!-- Add / edit a mentor badge (MentorAdminController). "existing" in the model = editing. Admins only. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head(${existing} ? 'Edit mentor' : 'Add mentor')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/mentors}">&larr; All mentors</a></p>
+    <h1 th:text="${existing} ? 'Edit mentor' : 'Add mentor'">Add mentor</h1>
+    <p th:if="${existing}"><a class="button" th:href="@{/admin/students/{id}/timesheet(id=${existing.id})}">View timesheet</a></p>
+
+    <p th:if="${existing != null and !existing.active}" class="flash error">
+        This mentor is inactive: their badge is not recognized at the kiosk.
+    </p>
+
+    <form th:action="${existing} ? @{/admin/mentors/{id}(id=${existing.id})} : @{/admin/mentors}"
+          th:object="${mentor}" method="post" class="stack">
+        <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
+        <label>Badge ID (as printed on their badge)
+            <input type="text" th:field="*{studentNumber}" th:errorclass="invalid" required maxlength="32"
+                   autocomplete="off" autocapitalize="characters">
+            <span class="field-error" th:if="${#fields.hasErrors('studentNumber')}" th:errors="*{studentNumber}">Error</span>
+            <span class="hint">Must not be the same as any student's ID.</span>
+        </label>
+        <label>First name
+            <input type="text" th:field="*{firstName}" th:errorclass="invalid" required maxlength="100">
+            <span class="field-error" th:if="${#fields.hasErrors('firstName')}" th:errors="*{firstName}">Error</span>
+        </label>
+        <label>Last name
+            <input type="text" th:field="*{lastName}" th:errorclass="invalid" required maxlength="100">
+            <span class="field-error" th:if="${#fields.hasErrors('lastName')}" th:errors="*{lastName}">Error</span>
+        </label>
+        <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add mentor'">Save</button>
+    </form>
+
+    <section th:if="${existing}" class="danger-zone">
+        <h2>Kiosk access</h2>
+        <form th:if="${existing.active}" th:action="@{/admin/mentors/{id}/deactivate(id=${existing.id})}" method="post">
+            <p>Deactivating stops this badge working at the kiosk. Their time history is kept.</p>
+            <button type="submit" class="danger">Deactivate mentor</button>
+        </form>
+        <form th:unless="${existing.active}" th:action="@{/admin/mentors/{id}/reactivate(id=${existing.id})}" method="post">
+            <button type="submit">Reactivate mentor</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

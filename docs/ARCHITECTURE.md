@@ -62,11 +62,14 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
 | `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport` | Team time, daily attendance, roster and individual reports; safe CSV export. |
 | `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups and their required hours. |
 | `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
+
+> `student` also holds **mentors who scan in** (`PersonKind.MENTOR`, migration V7) - see
+> "Mentor time" in section 7 before writing anything that lists or counts students.
 | `timelog` | `TimeEntry`, `CloseReason`, `TimeEntryRepository`, `AutoCloseService`, `AutoCloseScheduler`, `TimesheetService`, `TimesheetCorrectionService`, `TimeEntryAudit` | The time log, the midnight auto sign-out, timesheet views, and audited admin corrections. |
 | `kiosk` | `KioskController`, `KioskService`, `ScanResult`, `ScanOutcome` | The public kiosk: HTTP endpoint and sign-in/out rules. |
 | `demo` | `DemoDataSeeder` | Fake students for the `demo` profile. |
@@ -105,6 +108,7 @@ first_name       varchar(100)           └ signed_in_at   timestamptz  NOT NULL
 last_name        varchar(100)             signed_out_at  timestamptz  NULL = still signed in
 graduation_year  integer NULL             close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
 active           boolean                  needs_review   boolean
+kind             STUDENT | MENTOR (V7)
 version          integer (V3, optimistic lock)
 created_at/updated_at timestamptz         version        integer (optimistic lock)
                                           created_at/updated_at timestamptz
@@ -150,8 +154,9 @@ The full, commented schema is in
 [`V2__admin_accounts.sql`](../src/main/resources/db/migration/V2__admin_accounts.sql),
 [`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql),
 [`V4__time_entry_audit.sql`](../src/main/resources/db/migration/V4__time_entry_audit.sql) and
-[`V5__groups_and_season.sql`](../src/main/resources/db/migration/V5__groups_and_season.sql) and
-[`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql).
+[`V5__groups_and_season.sql`](../src/main/resources/db/migration/V5__groups_and_season.sql),
+[`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql) and
+[`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql).
 
 ```
 form_type (V6)                          student_form (V6) - a row = "turned in"
@@ -328,6 +333,7 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `season/SeasonServiceTest` | Integration | Season validation, highest-group requirement, MET / ON_TRACK / BEHIND / NO_REQUIREMENT at an even pace, season clipping, before/after the season, inactive left out, kiosk progress on/off/hidden cases. |
 | `kiosk/KioskSeasonProgressTest` | Integration (HTTP) | No `season` in the scan JSON by default; exact season line when turned on; never for unknown IDs. |
 | `forms/FormServiceTest` | Integration | Column order and unique names, archive keeps records, delete only when unused, grid rows/missing/filters, tick/untick, two open pages don't undo each other, archived/missing rejected, strict cell parsing, per-student status. |
+| `admin/MentorTimeTest` | Integration (HTTP) | Mentors: add/list separately, unique badge IDs across kinds, student/mentor pages 404 across kinds, no groups, kiosk scan without season line, Mentor time report/CSV vs. team time/daily/roster/forms/requirements kept apart, import refuses mentor IDs, timesheet + dashboard, mentor logins read-only. |
 | `admin/FormsAdminTest` | Integration (HTTP) | Grid render + save (filter kept), garbled cells, CSV (formula-looking form name in header neutralized), manage form types (incl. unreadable order), delete in use refused, student page summary, mentors read-only. |
 | `admin/GroupsAndSettingsAdminTest` | Integration (HTTP) | Group CRUD, group checkboxes (incl. untick-all), CSV import keeps groups, season + kiosk settings, Required shop time page and exact CSV, mentor view-only. |
 | `admin/MentorAccessTest` | Integration (HTTP) | Mentors: every read-only page 200; edit pages, accounts and all CSVs 403; every change (POST) 403 and nothing changes; own password change works; admin-only buttons hidden. |
@@ -448,11 +454,25 @@ controller.
 - Want a "forms missing" notice somewhere else? Use `FormService.statusFor(studentId)`. Don't show
   form status on the kiosk.
 
-### Mentor time (not built yet)
+### Mentor time (already built) - mentors live in the `student` table
 
-- Mentors are not students: their *login* is an `admin_account` with role MENTOR (above); if
-  mentors also scan in for "Mentor time", give them their own `mentor` table (badge number, name,
-  link to their account) rather than mixing them into `student`.
+**Design decision (V7):** mentors who scan in are rows in `student` with `kind = 'MENTOR'`
+(`PersonKind`). An earlier version of this guide suggested a separate `mentor` table; we chose
+the `kind` column instead because mentors then reuse the kiosk toggle, midnight auto sign-out,
+review queue, timesheets, audited corrections and individual CSV with **zero duplicated code**.
+Think of the `student` table as "people who scan in".
+
+The rule that keeps it safe: **anything about students must ask for students.**
+- `StudentService.search(text, filter)` returns students only; pass a `PersonKind` to get mentors.
+- `ReportService.teamTime(range)` = students; `teamTime(range, MENTOR)` = Mentor time.
+  `daily` and `roster` are students only. Inside, `forEachEntryDay` skips the other kind.
+- `StudentRepository.findActiveWithGroups` (requirements) and the forms grid are students only;
+  mentors can't be put in groups (`StudentService.applyGroups`).
+- The roster CSV import refuses a mentor's badge ID.
+- `StudentAdminController` 404s for mentor ids and `MentorAdminController` 404s for student ids.
+
+When you add a student feature, filter by kind and add a line to `MentorTimeTest` proving mentors
+stay out. A mentor's badge row is unrelated to a mentor *login* (`admin_account` role MENTOR).
 
 ### Adding a report (the `reports` package - already has team time, daily, roster, individual)
 

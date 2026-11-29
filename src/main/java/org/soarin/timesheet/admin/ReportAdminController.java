@@ -12,6 +12,7 @@ import org.soarin.timesheet.reports.ReportService;
 import org.soarin.timesheet.season.RequirementCsv;
 import org.soarin.timesheet.season.SeasonException;
 import org.soarin.timesheet.season.SeasonService;
+import org.soarin.timesheet.student.PersonKind;
 import org.soarin.timesheet.student.StudentService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -33,6 +34,7 @@ import org.springframework.web.server.ResponseStatusException;
  *   <tr><th>Request</th><th>What it shows</th></tr>
  *   <tr><td>GET /admin/reports</td><td>List of reports</td></tr>
  *   <tr><td>GET /admin/reports/team (.csv)</td><td>Every student's hours, days, visits in a date range</td></tr>
+ *   <tr><td>GET /admin/reports/mentors (.csv)</td><td>Mentor time: the same for mentors who scan in</td></tr>
  *   <tr><td>GET /admin/reports/daily (.csv)</td><td>Students present and hours per day</td></tr>
  *   <tr><td>GET /admin/reports/roster (.csv)</td><td>The roster (active / inactive / all)</td></tr>
  *   <tr><td>GET /admin/reports/requirements (.csv)</td><td>Required shop time: season hours vs. requirement</td></tr>
@@ -116,6 +118,30 @@ public class ReportAdminController {
         ReportRange range = rangeForDownload(preset, from, to);
         logExport(admin, "team time", range);
         return download("soarin-team-time-" + range.fileLabel() + ".csv", csv.teamTime(reports.teamTime(range)));
+    }
+
+    // ---- mentor time ----------------------------------------------------------------------
+
+    /** Like team time, but for mentors who scan in (students are never included). */
+    @GetMapping("/admin/reports/mentors")
+    public String mentors(@RequestParam(required = false) ReportRange.Preset preset,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                          Model model) {
+        ReportRange range = rangeForPage(preset, from, to, model);
+        model.addAttribute("report", reports.teamTime(range, PersonKind.MENTOR));
+        return "admin/reports/mentors";
+    }
+
+    @GetMapping("/admin/reports/mentors.csv")
+    public ResponseEntity<byte[]> mentorsCsv(@RequestParam(required = false) ReportRange.Preset preset,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                             Principal admin) {
+        ReportRange range = rangeForDownload(preset, from, to);
+        logExport(admin, "mentor time", range);
+        return download("soarin-mentor-time-" + range.fileLabel() + ".csv",
+                csv.teamTime(reports.teamTime(range, PersonKind.MENTOR)));
     }
 
     // ---- daily attendance -----------------------------------------------------------------

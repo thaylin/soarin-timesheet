@@ -24,6 +24,10 @@
             <span class="label-strong">Team roster</span>
             <span class="hint">Active, inactive or all students. The CSV can be edited and imported again.</span>
         </a>
+        <a class="card" th:href="@{/admin/reports/mentors}">
+            <span class="label-strong">Mentor time</span>
+            <span class="hint">Hours, days and visits for mentors who scan in at the kiosk.</span>
+        </a>
         <a class="card" th:href="@{/admin/reports/requirements}">
             <span class="label-strong">Required shop time</span>
             <span class="hint">Each student's season hours against their group requirement: met, on track or behind.</span>
@@ -34,7 +38,7 @@
         </a>
     </section>
 
-    <p class="hint">Coming later: mentor time.</p>
+
     <p class="hint"><strong>Privacy:</strong> downloaded files contain student records. Store them
         securely, don't email them around, and delete copies you no longer need.</p>
 </main>

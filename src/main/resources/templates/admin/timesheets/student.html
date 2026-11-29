@@ -8,8 +8,14 @@
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main th:with="s=${timesheet.student()}">
     <div th:replace="~{admin/fragments :: flash}"></div>
-    <p sec:authorize="hasRole('ADMIN')"><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">&larr; Student details</a></p>
-    <p sec:authorize="!hasRole('ADMIN')"><a th:href="@{/admin/students}">&larr; Students</a></p>
+    <th:block th:unless="${s.mentor}">
+        <p sec:authorize="hasRole('ADMIN')"><a th:href="@{/admin/students/{id}/edit(id=${s.id})}">&larr; Student details</a></p>
+        <p sec:authorize="!hasRole('ADMIN')"><a th:href="@{/admin/students}">&larr; Students</a></p>
+    </th:block>
+    <th:block th:if="${s.mentor}">
+        <p sec:authorize="hasRole('ADMIN')"><a th:href="@{/admin/mentors/{id}/edit(id=${s.id})}">&larr; Mentor details</a></p>
+        <p sec:authorize="!hasRole('ADMIN')"><a th:href="@{/admin/mentors}">&larr; Mentors</a></p>
+    </th:block>
 
     <div class="title-row">
         <h1>Timesheet: <span th:text="${s.firstName} + ' ' + ${s.lastName}">Ada Lovelace</span></h1>

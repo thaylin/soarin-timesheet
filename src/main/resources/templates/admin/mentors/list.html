@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- Mentors who scan in at the kiosk (MentorAdminController.list). Mentor logins can view; admins edit. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{admin/fragments :: head('Mentors')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <div class="title-row">
+        <h1>Mentors</h1>
+        <div class="actions" sec:authorize="hasRole('ADMIN')">
+            <a class="button primary" th:href="@{/admin/mentors/new}">Add mentor</a>
+        </div>
+    </div>
+    <p class="hint">Mentors scan their badge at the kiosk just like students, and their hours appear in
+        <a th:href="@{/admin/reports/mentors}">Reports → Mentor time</a>. They're kept out of student lists,
+        groups, forms and student reports. (A mentor's badge here is separate from a mentor's admin-area
+        login on the Accounts page.)</p>
+
+    <form th:action="@{/admin/mentors}" method="get" class="search">
+        <input type="search" name="q" th:value="${q}" placeholder="Search by name or badge ID" aria-label="Search">
+        <select name="show" aria-label="Which mentors">
+            <option value="ACTIVE" th:selected="${show.name() == 'ACTIVE'}">Active</option>
+            <option value="INACTIVE" th:selected="${show.name() == 'INACTIVE'}">Inactive</option>
+            <option value="ALL" th:selected="${show.name() == 'ALL'}">All</option>
+        </select>
+        <button type="submit">Search</button>
+    </form>
+
+    <p th:if="${#lists.isEmpty(mentors)}" class="empty">No mentors found.</p>
+    <table th:unless="${#lists.isEmpty(mentors)}">
+        <thead>
+        <tr>
+            <th>Last name</th>
+            <th>First name</th>
+            <th>Badge ID</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${mentors}" th:classappend="${m.active} ? '' : 'inactive'">
+            <td th:text="${m.lastName}">Smith</td>
+            <td th:text="${m.firstName}">Sam</td>
+            <td class="mono" th:text="${m.studentNumber}">M-100</td>
+            <td th:text="${m.active} ? 'Active' : 'Inactive'">Active</td>
+            <td class="row-actions">
+                <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/mentors/{id}/edit(id=${m.id})}">Edit</a>
+                <a th:href="@{/admin/students/{id}/timesheet(id=${m.id})}">Timesheet</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

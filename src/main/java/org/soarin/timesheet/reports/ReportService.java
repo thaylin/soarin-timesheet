@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import org.soarin.timesheet.student.Student;
+import org.soarin.timesheet.student.PersonKind;
 import org.soarin.timesheet.student.StudentRepository;
 import org.soarin.timesheet.student.StudentService;
 import org.soarin.timesheet.time.ShopCalendar;
@@ -105,14 +106,23 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public TeamTimeReport teamTime(ReportRange range) {
+        return teamTime(range, PersonKind.STUDENT);
+    }
+
+    /**
+     * Team time for students or for mentors ("Mentor time"). Rows: every active person of that kind
+     * (even with no time) plus inactive ones who have time in the range.
+     */
+    @Transactional(readOnly = true)
+    public TeamTimeReport teamTime(ReportRange range, PersonKind kind) {
         Map<Long, Accumulator> byStudent = new HashMap<>();
         Map<Long, Student> studentsById = new HashMap<>();
-        for (Student s : studentService.search("", StudentService.Filter.ACTIVE)) {
+        for (Student s : studentService.search("", StudentService.Filter.ACTIVE, kind)) {
             studentsById.put(s.getId(), s);
             byStudent.put(s.getId(), new Accumulator());
         }
 
-        forEachEntryDay(range, (entry, day, part) -> {
+        forEachEntryDay(range, kind, (entry, day, part) -> {
             Student s = entry.getStudent();
             studentsById.putIfAbsent(s.getId(), s);
             byStudent.computeIfAbsent(s.getId(), id -> new Accumulator()).addTime(day, part);
@@ -147,7 +157,7 @@ public class ReportService {
     public DailyReport daily(ReportRange range) {
         Map<LocalDate, Set<Long>> present = new TreeMap<>();
         Map<LocalDate, Duration> totals = new TreeMap<>();
-        forEachEntryDay(range, (entry, day, part) -> {
+        forEachEntryDay(range, PersonKind.STUDENT, (entry, day, part) -> {
             present.computeIfAbsent(day, d -> new HashSet<>()).add(entry.getStudent().getId());
             totals.merge(day, part, Duration::plus);
         }, entry -> { });
@@ -215,11 +225,14 @@ public class ReportService {
      * the visit and each day's share of its time inside the range. Only the days an entry actually
      * spans are looked at, so long ranges stay fast.
      */
-    private void forEachEntryDay(ReportRange range, DayPart onDayPart, EntryVisit onVisit) {
+    private void forEachEntryDay(ReportRange range, PersonKind kind, DayPart onDayPart, EntryVisit onVisit) {
         Instant now = clock.instant();
         Instant rangeStart = calendar.startOfDay(range.from());
         Instant rangeEnd = calendar.endOfDay(range.to());
         for (TimeEntry entry : entries.findAllOverlappingWithStudents(rangeStart, rangeEnd)) {
+            if (entry.getStudent().getKind() != kind) {
+                continue; // students and mentors are always counted separately
+            }
             onVisit.accept(entry);
             Instant end = entry.isOpen() ? now : entry.getSignedOutAt();
             LocalDate firstDay = max(calendar.shopDate(entry.getSignedInAt()), range.from());

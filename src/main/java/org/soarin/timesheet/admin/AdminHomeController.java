@@ -1,5 +1,6 @@
 package org.soarin.timesheet.admin;
 
+import org.soarin.timesheet.student.PersonKind;
 import org.soarin.timesheet.student.StudentRepository;
 import org.soarin.timesheet.timelog.TimeEntryRepository;
 import org.springframework.stereotype.Controller;
@@ -23,7 +24,8 @@ public class AdminHomeController {
 
     @GetMapping("/admin")
     public String dashboard(Model model) {
-        model.addAttribute("activeStudents", students.countByActiveTrue());
+        model.addAttribute("activeStudents", students.countByActiveTrueAndKind(PersonKind.STUDENT));
+        model.addAttribute("activeMentors", students.countByActiveTrueAndKind(PersonKind.MENTOR));
         model.addAttribute("signedInNow", entries.countBySignedOutAtIsNull());
         model.addAttribute("needsReview", entries.countByNeedsReviewTrue());
         return "admin/home";
