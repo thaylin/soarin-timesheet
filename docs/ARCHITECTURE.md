@@ -164,9 +164,10 @@ The full, commented schema is in
 [`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql),
 [`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql),
 [`V8__profile_photos.sql`](../src/main/resources/db/migration/V8__profile_photos.sql),
-[`V9__kiosk_notices.sql`](../src/main/resources/db/migration/V9__kiosk_notices.sql) and
+[`V9__kiosk_notices.sql`](../src/main/resources/db/migration/V9__kiosk_notices.sql),
 [`V10__kiosk_name_entry.sql`](../src/main/resources/db/migration/V10__kiosk_name_entry.sql)
-(name-entry switch ~shop_settings.kiosk_name_entry~ and the "by name" marks on ~time_entry~).
+(name-entry switch `shop_settings.kiosk_name_entry` and the "by name" marks on `time_entry`) and
+[`V11__remove_photos_of_inactive_people.sql`](../src/main/resources/db/migration/V11__remove_photos_of_inactive_people.sql).
 
 ```
 form_type (V6)                          student_form (V6) - a row = "turned in"
@@ -581,6 +582,11 @@ requirement. Anything else added to the kiosk must follow the same opt-in, minim
 
 ### Profile pictures (already built, admin only)
 
+- **Deactivating a person deletes their photo.** `StudentService.setActive(id, false, ...)`
+  publishes a `PersonDeactivatedEvent`; `PhotoService.onPersonDeactivated` (an `@EventListener`)
+  deletes the photo inside the same transaction. The event keeps the `student` package free of
+  dependencies on features built on it - use the same event if another feature needs to tidy up
+  when someone leaves. `V11` applied the rule once to people who were already inactive.
 - `PhotoAdminController` has three URLs under `/admin/people/{id}/photo` (view, upload, delete).
   They are **not** in `SecurityConfig.MENTOR_READABLE_PAGES`, so only admins reach them; the
   list/timesheet templates hide the `<img>` from mentors with `sec:authorize` as well, so mentor

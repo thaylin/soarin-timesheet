@@ -1,5 +1,6 @@
 package org.soarin.timesheet.student;
 
+import org.springframework.context.ApplicationEventPublisher;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import java.util.HashSet;
@@ -48,11 +49,14 @@ public class StudentService {
     private final StudentRepository students;
     private final StudentGroupRepository groups;
     private final Validator validator;
+    private final ApplicationEventPublisher events;
 
-    public StudentService(StudentRepository students, StudentGroupRepository groups, Validator validator) {
+    public StudentService(StudentRepository students, StudentGroupRepository groups, Validator validator,
+                          ApplicationEventPublisher events) {
         this.students = students;
         this.groups = groups;
         this.validator = validator;
+        this.events = events;
     }
 
     /**
@@ -151,6 +155,9 @@ public class StudentService {
      * Deactivates or reactivates a student. An inactive student's scans are treated as
      * "not recognized" at the kiosk. If they were signed in at the time, that entry stays open
      * and is closed (and flagged for review) by the midnight auto sign-out as usual.
+     * <p>
+     * Deactivating also announces a {@link PersonDeactivatedEvent}, so other features can tidy up
+     * - e.g. their profile picture is deleted. Reactivating does not bring that back.
      */
     @Transactional
     public void setActive(long id, boolean active, String actorUsername) {
@@ -158,6 +165,9 @@ public class StudentService {
         if (student.isActive() != active) {
             student.setActive(active);
             log.info("Admin '{}' {} {} id {}", actorUsername, active ? "reactivated" : "deactivated", student.getKind().word(), student.getId());
+            if (!active) {
+                events.publishEvent(new PersonDeactivatedEvent(student.getId(), actorUsername));
+            }
         }
     }
 

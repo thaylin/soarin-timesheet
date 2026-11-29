@@ -24,7 +24,9 @@ import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.soarin.timesheet.student.PersonDeactivatedEvent;
 import org.soarin.timesheet.student.StudentRepository;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -91,6 +93,16 @@ public class PhotoService {
         photos.save(photo);
         log.info("Admin '{}' set the photo for person id {} ({}x{}, {} bytes)", actorUsername, personId,
                 processed.width(), processed.height(), processed.jpeg().length);
+    }
+
+    /**
+     * A student or mentor was deactivated (left the team): delete their photo. Runs inside the
+     * deactivation's transaction (see {@link PersonDeactivatedEvent}). Keeping photos of people who
+     * have left would be personal data with no purpose (FERPA data minimisation).
+     */
+    @EventListener
+    public void onPersonDeactivated(PersonDeactivatedEvent event) {
+        remove(event.personId(), event.actorUsername());
     }
 
     /** Removes a person's photo, if they have one. */

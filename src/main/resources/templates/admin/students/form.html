@@ -101,7 +101,7 @@
         <h2>Kiosk access</h2>
         <form th:if="${existing.active}" th:action="@{/admin/students/{id}/deactivate(id=${existing.id})}" method="post">
             <p>Deactivating stops this badge working at the kiosk. Their time history is kept, and you
-                can reactivate them at any time.</p>
+                can reactivate them at any time. Their profile picture (if any) is deleted.</p>
             <button type="submit" class="danger">Deactivate student</button>
         </form>
         <form th:unless="${existing.active}" th:action="@{/admin/students/{id}/reactivate(id=${existing.id})}" method="post">

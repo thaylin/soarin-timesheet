@@ -181,6 +181,40 @@ class PhotoAdminTest extends IntegrationTest {
                 .andExpect(content().string(not(containsString("Profile picture"))));
     }
 
+    // ---- deactivating someone deletes their photo -------------------------------------------
+
+    @Test
+    void deactivatingAStudentDeletesTheirPhotoButNobodyElses() throws Exception {
+        Student bob = createStudent("1002", "Bob", "Builder");
+        upload(ada, png(100, 100));
+        upload(bob, png(100, 100));
+
+        mvc.perform(post("/admin/students/" + ada.getId() + "/deactivate").with(CHRIS).with(csrf()))
+                .andExpect(flash().attribute("message", containsString("Their profile picture was deleted.")));
+
+        assertThat(photos.info(ada.getId())).isEmpty();
+        assertThat(photos.info(bob.getId())).isPresent();
+        mvc.perform(get("/admin/people/" + ada.getId() + "/photo").with(CHRIS)).andExpect(status().isNotFound());
+
+        // Reactivating doesn't bring it back (it was deleted, not hidden).
+        mvc.perform(post("/admin/students/" + ada.getId() + "/reactivate").with(CHRIS).with(csrf()));
+        assertThat(photos.info(ada.getId())).isEmpty();
+    }
+
+    @Test
+    void deactivatingAMentorDeletesTheirPhotoToo() throws Exception {
+        upload(sam, png(100, 100));
+        mvc.perform(post("/admin/mentors/" + sam.getId() + "/deactivate").with(CHRIS).with(csrf()))
+                .andExpect(flash().attribute("message", containsString("Their profile picture was deleted.")));
+        assertThat(photoRows.count()).isZero();
+    }
+
+    @Test
+    void theMessageOnlyMentionsAPhotoIfThereWasOne() throws Exception {
+        mvc.perform(post("/admin/students/" + ada.getId() + "/deactivate").with(CHRIS).with(csrf()))
+                .andExpect(flash().attribute("message", not(containsString("profile picture"))));
+    }
+
     // ---- who can see photos ----------------------------------------------------------------
 
     @Test

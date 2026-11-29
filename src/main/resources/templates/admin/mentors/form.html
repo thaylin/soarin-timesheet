@@ -45,7 +45,8 @@
     <section th:if="${existing}" class="danger-zone">
         <h2>Kiosk access</h2>
         <form th:if="${existing.active}" th:action="@{/admin/mentors/{id}/deactivate(id=${existing.id})}" method="post">
-            <p>Deactivating stops this badge working at the kiosk. Their time history is kept.</p>
+            <p>Deactivating stops this badge working at the kiosk. Their time history is kept;
+                their profile picture (if any) is deleted.</p>
             <button type="submit" class="danger">Deactivate mentor</button>
         </form>
         <form th:unless="${existing.active}" th:action="@{/admin/mentors/{id}/reactivate(id=${existing.id})}" method="post">

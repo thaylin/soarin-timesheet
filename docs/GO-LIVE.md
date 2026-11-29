@@ -155,8 +155,8 @@ Details: [Backups and restore](../README.md#backups-and-restore).
 - [ ] **No port forwarding** to the Pi on the router - the app is for the shop network only.
 - [ ] Admins sign in only at `https://...` (plain `http://...:8080/admin` redirects there anyway).
 - [ ] Nobody shares accounts; when an adult leaves, **Accounts → Deactivate** their account.
-- [ ] When a student leaves: **Deactivate** them (their history is kept) and **Remove photo** if
-      they had one.
+- [ ] When a student leaves: **Deactivate** them. Their history is kept and their profile picture
+      is deleted automatically.
 - [ ] Ask the school's **privacy / FERPA contact** to read
       [Privacy and FERPA](../README.md#privacy-and-ferpa) and agree to it - especially the two kiosk
       switches, kiosk notices, profile pictures, and how long to keep records of students who leave.
