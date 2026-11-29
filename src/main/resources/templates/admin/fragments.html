@@ -32,6 +32,7 @@
     <nav sec:authorize="isAuthenticated()">
         <a th:href="@{/admin/students}">Students</a>
         <a th:href="@{/admin/timesheets}">Timesheets</a>
+        <a th:href="@{/admin/reports}">Reports</a>
         <a th:href="@{/admin/accounts}">Accounts</a>
     </nav>
     <div class="who" sec:authorize="isAuthenticated()">
@@ -68,6 +69,20 @@
     </tr>
     </tbody>
 </table>
+
+<!-- Date-range picker for reports (ReportAdminController puts "range" and "presets" in the model).
+     Usage: <div th:replace="~{admin/fragments :: rangePicker('/admin/reports/team')}"></div>
+     It's a GET form, so the chosen range ends up in the URL and the page can be bookmarked. -->
+<div th:fragment="rangePicker(action)" class="range-picker">
+    <form th:action="@{${action}}" method="get" class="search">
+        <label>From <input type="date" name="from" th:value="${range.from()}" required></label>
+        <label>To <input type="date" name="to" th:value="${range.to()}" required></label>
+        <button type="submit">Show</button>
+    </form>
+    <p class="presets">Quick ranges:
+        <a th:each="p : ${presets}" th:href="@{${action}(preset=${p.name()})}" th:text="${p.label()}">This month</a>
+    </p>
+</div>
 
 <!-- One-off success/error messages (set by controllers as "message" / "error"). -->
 <div th:fragment="flash">

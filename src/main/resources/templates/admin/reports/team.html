@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<!-- Team time report (ReportAdminController.team / ReportService.teamTime). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Team time')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/reports}">&larr; Reports</a></p>
+    <div class="title-row">
+        <h1>Team time</h1>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/reports/team.csv(from=${range.from()},to=${range.to()})}">Download CSV</a>
+        </div>
+    </div>
+
+    <div th:replace="~{admin/fragments :: rangePicker('/admin/reports/team')}"></div>
+
+    <p class="total">
+        <span th:text="${@adminFormat.day(range.from())}">Nov 1</span> –
+        <span th:text="${@adminFormat.day(range.to())}">Nov 28</span>:
+        <strong th:text="${@adminFormat.duration(report.total())}">120h 00m</strong> total ·
+        <strong th:text="${report.studentsWithTime()}">12</strong> students came ·
+        <span th:text="${report.visits()}">40</span> visits ·
+        average <span th:text="${@adminFormat.duration(report.averagePerAttendingStudent())}">10h 00m</span>
+        per student who came
+    </p>
+
+    <p th:if="${report.needsReview() > 0}" class="flash error">
+        <span th:text="${report.needsReview()}">2</span> entr<span th:text="${report.needsReview() == 1} ? 'y' : 'ies'">ies</span>
+        in this range still need review (auto signed out at midnight), so some totals may be too high or too low.
+        <a th:href="@{/admin/timesheets}">Review them</a>.
+    </p>
+
+    <p th:if="${#lists.isEmpty(report.rows())}" class="empty">No students yet.</p>
+    <table th:unless="${#lists.isEmpty(report.rows())}">
+        <thead>
+        <tr>
+            <th>Student</th>
+            <th>Student ID</th>
+            <th>Grad year</th>
+            <th class="num">Hours</th>
+            <th class="num">Days</th>
+            <th class="num">Visits</th>
+            <th>Last sign-in</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${report.rows()}"
+            th:classappend="${(r.student().active ? '' : 'inactive ') + (r.total().isZero() ? 'zero' : '')}">
+            <td>
+                <!-- Timesheet pages show at most 92 days, so only pass the range when it fits. -->
+                <a th:href="${range.days() <= 92}
+                        ? @{/admin/students/{id}/timesheet(id=${r.student().id},from=${range.from()},to=${range.to()})}
+                        : @{/admin/students/{id}/timesheet(id=${r.student().id})}"
+                   th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a>
+                <span th:unless="${r.student().active}" class="hint">(inactive)</span>
+                <span th:if="${r.needsReview() > 0}" class="badge warn" title="Entries needing review"
+                      th:text="${r.needsReview()} + ' to review'">1 to review</span>
+            </td>
+            <td class="mono" th:text="${r.student().studentNumber}">123456</td>
+            <td th:text="${r.student().graduationYear} ?: '-'">2027</td>
+            <td class="num" th:text="${@adminFormat.duration(r.total())}">10h 30m</td>
+            <td class="num" th:text="${r.daysPresent()}">5</td>
+            <td class="num" th:text="${r.visits()}">6</td>
+            <td th:text="${@adminFormat.dateTime(r.lastSignIn())}">Nov 27, 2026 3:00 PM</td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint">Lists every active student (including those with no time, shown greyed out) and any
+        inactive student who has time in this range.</p>
+</main>
+</body>
+</html>

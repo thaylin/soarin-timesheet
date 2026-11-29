@@ -252,6 +252,11 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/students/" + ada.getId() + "/timesheet?from=2026-01-01&to=2026-01-15",
                     "/admin/students/" + ada.getId() + "/timesheet/new",
                     "/admin/timesheets/entries/" + entry.getId(),
+                    "/admin/reports",
+                    "/admin/reports/team",
+                    "/admin/reports/team?preset=LAST_30_DAYS",
+                    "/admin/reports/daily",
+                    "/admin/reports/roster",
             };
             for (String page : pages) {
                 mvc.perform(get(page).with(admin("chris"))).andExpect(status().isOk());

@@ -404,6 +404,40 @@ form.stack-inline input[type="text"] {
     min-width: 14rem;
 }
 
+/* ---- Reports --------------------------------------------------------------------- */
+
+/* Number columns line up on the right so they're easy to compare. */
+th.num,
+td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Students / days with no time are greyed out. */
+tr.zero td {
+    color: var(--muted);
+}
+
+.badge.warn {
+    background: #fff1c2;
+    color: #6b5200;
+    font-size: 0.8rem;
+}
+
+.presets {
+    margin-top: -0.25rem;
+    font-size: 0.9rem;
+}
+
+.presets a {
+    margin-right: 0.75rem;
+}
+
+.label-strong {
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+
 input[type="date"],
 input[type="datetime-local"] {
     font: inherit;
