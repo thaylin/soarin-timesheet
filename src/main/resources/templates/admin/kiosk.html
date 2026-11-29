@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!--
+  "Open the kiosk" confirmation (AdminHomeController.kioskConfirm), reached from the Kiosk link in
+  the top bar. Confirming signs you out of the admin area and opens the kiosk page, so a shared
+  shop computer is never left signed in. The form posts to Spring Security's sign-out URL with
+  to=kiosk; SecurityConfig's logout handler then sends the browser to the kiosk ("/").
+  The checkbox is "required", so the browser won't submit until it's ticked (no JavaScript needed).
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Open the kiosk')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <h1>Open the kiosk</h1>
+    <p>This signs you out of the admin area and shows the kiosk sign-in screen on this computer.
+        Use it when you're done here and want to leave the computer ready for students to scan in.</p>
+
+    <form th:action="@{/admin/logout}" method="post" class="stack">
+        <input type="hidden" name="to" value="kiosk">
+        <label class="choice">
+            <input type="checkbox" name="confirm" value="yes" required>
+            <span>Sign me out of the admin area and open the kiosk</span>
+        </label>
+        <div class="button-row">
+            <button type="submit" class="primary">Sign out and open kiosk</button>
+            <a class="button" th:href="@{/admin}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>

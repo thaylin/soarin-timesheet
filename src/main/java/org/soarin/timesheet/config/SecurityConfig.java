@@ -4,6 +4,7 @@ import jakarta.servlet.DispatcherType;
 import org.soarin.timesheet.account.AccountRole;
 import org.soarin.timesheet.account.ActiveAccountFilter;
 import org.soarin.timesheet.account.AdminAccountRepository;
+import org.soarin.timesheet.account.KioskVisitSignOutFilter;
 import org.soarin.timesheet.account.LoginAttemptService;
 import org.soarin.timesheet.account.LoginThrottleFilter;
 import org.soarin.timesheet.account.PasswordFingerprintLoginSuccessHandler;
@@ -27,7 +28,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  *   <tr><th>URLs</th><th>Who</th></tr>
  *   <tr><td>{@code /}, kiosk page files, {@code /api/kiosk/**}</td><td>Everyone (it's the kiosk)</td></tr>
  *   <tr><td>{@code /admin/login}, {@code /admin/setup}, admin stylesheet</td><td>Everyone (you must be able to reach the login page!)</td></tr>
- *   <tr><td>{@code /admin/account/password}</td><td>Any signed-in account (change your own password)</td></tr>
+ *   <tr><td>{@code /admin/account/password}, {@code /admin/kiosk}</td><td>Any signed-in account (change your own password; "open the kiosk")</td></tr>
  *   <tr><td>GET of the pages in {@link #MENTOR_READABLE_PAGES}</td><td>ADMIN or MENTOR (mentors are read-only)</td></tr>
  *   <tr><td>everything else under {@code /admin/**}</td><td>ADMIN only - every change, every CSV download, accounts</td></tr>
  *   <tr><td>anything else</td><td>Nobody ("deny by default" - new URLs are locked until you add a rule)</td></tr>
@@ -105,6 +106,8 @@ public class SecurityConfig {
                         .requestMatchers("/admin/login", "/admin/setup", "/admin/admin.css", "/error").permitAll()
                         // Anyone signed in (admin or mentor) may change their own password.
                         .requestMatchers("/admin/account/password").hasAnyRole(ADMIN, MENTOR)
+                        // "Open the kiosk" confirmation (top-bar Kiosk link) - it only signs you out.
+                        .requestMatchers(HttpMethod.GET, "/admin/kiosk").hasAnyRole(ADMIN, MENTOR)
                         // Mentors may LOOK at these pages (GET only - never change anything).
                         // CSV downloads (".csv") are deliberately not listed: exports stay admin-only.
                         .requestMatchers(HttpMethod.GET, MENTOR_READABLE_PAGES).hasAnyRole(ADMIN, MENTOR)
@@ -122,7 +125,12 @@ public class SecurityConfig {
                         .failureUrl("/admin/login?error"))
                 .logout(logout -> logout
                         .logoutUrl("/admin/logout")           // must be a POST (with the CSRF token)
-                        .logoutSuccessUrl("/admin/login?logout"))
+                        // Where to go afterwards: the kiosk if the "Open the kiosk" page asked for it
+                        // (to=kiosk), otherwise the login page. Only these two fixed places, so the
+                        // parameter can't be used to send people to another website.
+                        .logoutSuccessHandler((request, response, authentication) -> response.sendRedirect(
+                                request.getContextPath()
+                                        + ("kiosk".equals(request.getParameter("to")) ? "/" : "/admin/login?logout"))))
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
                         .frameOptions(frame -> frame.deny())
@@ -135,7 +143,9 @@ public class SecurityConfig {
                 // Spring Security also adds "Cache-Control: no-store" (pages and API responses
                 // contain student data) and "X-Content-Type-Options: nosniff" by default.
                 .addFilterBefore(new LoginThrottleFilter(loginAttempts), UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(new ActiveAccountFilter(accounts), AuthorizationFilter.class);
+                .addFilterBefore(new ActiveAccountFilter(accounts), AuthorizationFilter.class)
+                // Opening the kiosk page while signed in signs you out (shared shop computers).
+                .addFilterBefore(new KioskVisitSignOutFilter(), AuthorizationFilter.class);
         return http.build();
     }
 

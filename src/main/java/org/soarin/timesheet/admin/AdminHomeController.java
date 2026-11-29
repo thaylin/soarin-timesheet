@@ -30,4 +30,13 @@ public class AdminHomeController {
         model.addAttribute("needsReview", entries.countByNeedsReviewTrue());
         return "admin/home";
     }
+
+    /**
+     * "Open the kiosk" confirmation, from the Kiosk link in the top bar. Confirming posts to the
+     * sign-out URL with {@code to=kiosk} (see the logout handler in {@code SecurityConfig}).
+     */
+    @GetMapping("/admin/kiosk")
+    public String kioskConfirm() {
+        return "admin/kiosk";
+    }
 }

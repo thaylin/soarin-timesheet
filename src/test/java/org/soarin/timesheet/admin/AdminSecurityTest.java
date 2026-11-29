@@ -313,6 +313,7 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/mentors",
                     "/admin/mentors/new",
                     "/admin/reports/mentors",
+                    "/admin/kiosk",
             };
             for (String page : pages) {
                 mvc.perform(get(page).with(admin("chris"))).andExpect(status().isOk());

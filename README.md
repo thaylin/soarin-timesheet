@@ -280,6 +280,13 @@ Open **https://&lt;pi-address&gt;/admin** (or, before [HTTPS](#https-for-the-adm
 http://&lt;pi-address&gt;:8080/admin) from any computer on the shop network. There's
 deliberately no link to it from the kiosk screen.
 
+**Kiosk** in the top bar is the way back: it asks you to tick "Sign me out of the admin area and
+open the kiosk", then signs you out and shows the kiosk - so a shop computer is never left signed
+in. Opening the kiosk page any other way while signed in (typing its address, a bookmark, the Back
+button) signs you out too. (One exception: once HTTPS is on, a visit to the plain
+`http://<pi-address>:8080/` kiosk address can't see your admin sign-in, so it can't end it - use
+the Kiosk link, or sign out first.)
+
 ### First-time setup
 
 The very first time anyone opens `/admin`, a **one-time setup screen** asks them to create the
@@ -747,6 +754,7 @@ dump and restore). See the comments in that file.
 | Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). On Windows, check it went into **Trusted Root** (not *Intermediate*) Certification Authorities, and restart the browser. If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
 | `docker compose up` says "port is already allocated" for 80 or 443 | Something else on the Pi uses that port (another web server). Stop it, or ask for help changing the ports in `docker-compose.yml`. |
 | Kiosk says "Too many unrecognized scans. Please wait two minutes" | 15 unrecognized IDs or names were tried from that computer within 2 minutes, so it's paused for 2 minutes (this stops anyone using the kiosk to guess IDs). Wait, then carry on. If it keeps happening with real badges, check the scanner is reading correctly and the students are on the roster. `docker compose logs app` shows when it happened. |
+| I got signed out of the admin area | Opening the kiosk page (or the top bar's **Kiosk** link) signs you out on purpose, so shop computers aren't left signed in. So do 30 minutes without clicking anything, a password change, or an admin deactivating your account or changing its role. |
 | Login page says "Your password was changed" | An admin set a new password for the account (or you changed it on another computer). Sign in with the new password. |
 | Kiosk page shows "Cannot reach the server" | `docker compose ps` - is `app` running? `docker compose logs app` for errors. |
 | App keeps restarting, log mentions Flyway "checksum mismatch" | Someone edited an already-applied migration file. Undo that edit and put the change in a new `V<n>__...sql` file instead. |
