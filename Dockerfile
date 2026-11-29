@@ -12,7 +12,7 @@ COPY src ./src
 # Tests run in CI (they need Docker for Testcontainers); skip them in the image build.
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q -DskipTests package
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 RUN groupadd --system app && useradd --system --gid app --no-create-home app
 WORKDIR /app
 COPY --from=build /src/target/soarin-timesheet.jar /app/app.jar
