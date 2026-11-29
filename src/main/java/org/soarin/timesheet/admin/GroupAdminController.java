@@ -65,6 +65,9 @@ public class GroupAdminController {
     @PostMapping("/admin/groups")
     public String create(@ModelAttribute("form") GroupForm form, BindingResult errors, Principal admin,
                          RedirectAttributes redirect) {
+        if (hasUnreadableHours(errors)) {
+            return "admin/groups/form";
+        }
         try {
             StudentGroup group = groups.create(form.getName(), form.getRequiredHours(), admin.getName());
             redirect.addFlashAttribute("message", "Group \"" + group.getName() + "\" added. Put students in it from "
@@ -91,6 +94,10 @@ public class GroupAdminController {
     public String update(@PathVariable long id, @ModelAttribute("form") GroupForm form, BindingResult errors,
                          Principal admin, Model model, RedirectAttributes redirect) {
         StudentGroup group = load(id);
+        if (hasUnreadableHours(errors)) {
+            model.addAttribute("group", group);
+            return "admin/groups/form";
+        }
         try {
             groups.update(id, form.getName(), form.getRequiredHours(), admin.getName());
             redirect.addFlashAttribute("message", "Group saved.");
@@ -117,6 +124,22 @@ public class GroupAdminController {
         redirect.addFlashAttribute("error", "Someone else changed this group at the same moment, so your change "
                 + "was not saved. Please check and try again.");
         return "redirect:/admin/groups";
+    }
+
+    /**
+     * True if the "required hours" box held something that isn't a number (e.g. "sixty").
+     *
+     * <p>Why this matters: when Spring can't convert a form value it records a "binding error" and
+     * leaves the field empty ({@code null}). The service treats empty hours as 0, so without this
+     * check a typo would silently wipe the group's requirement and still say "saved". We replace
+     * Spring's technical message with a friendly one shown next to the field.
+     */
+    private static boolean hasUnreadableHours(BindingResult errors) {
+        if (!errors.hasFieldErrors("requiredHours")) {
+            return false;
+        }
+        errors.rejectValue("requiredHours", "number", "Required hours must be a number, like 60 or 7.5.");
+        return true;
     }
 
     private StudentGroup load(long id) {

@@ -15,7 +15,9 @@
             <input type="text" th:field="*{name}" required maxlength="60" placeholder="e.g. Build">
         </label>
         <label>Required hours for the season
-            <input type="number" th:field="*{requiredHours}" min="0" max="1000" step="0.25" placeholder="e.g. 60">
+            <input type="number" th:field="*{requiredHours}" th:errorclass="invalid" min="0" max="1000" step="0.25" placeholder="e.g. 60">
+            <!-- A fixed, friendly message (Spring's own "typeMismatch" text is too technical). -->
+            <span class="field-error" th:if="${#fields.hasErrors('requiredHours')}">Required hours must be a number, like 60 or 7.5.</span>
             <span class="hint">Leave empty or 0 for no requirement. Members must do this many hours
                 between the season start and end dates.</span>
         </label>

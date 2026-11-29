@@ -71,6 +71,24 @@ class GroupsAndSettingsAdminTest extends IntegrationTest {
         assertThat(groups.count()).isZero();
     }
 
+    /** A non-number in "required hours" must not silently become 0 (Codex review on PR #9). */
+    @Test
+    void unreadableHoursAreRejectedInsteadOfClearingTheRequirement() throws Exception {
+        StudentGroup build = createGroup("Build", 60);
+
+        mvc.perform(post("/admin/groups/" + build.getId()).with(CHRIS).with(csrf())
+                        .param("name", "Build").param("requiredHours", "sixty"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Required hours must be a number")));
+        assertThat(groups.findById(build.getId()).orElseThrow().getRequiredMinutes()).isEqualTo(3600);
+
+        mvc.perform(post("/admin/groups").with(CHRIS).with(csrf())
+                        .param("name", "Programming").param("requiredHours", "lots"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Required hours must be a number")));
+        assertThat(groups.findByNameIgnoreCase("Programming")).isEmpty();
+    }
+
     @Test
     void duplicateGroupNameShowsAnError() throws Exception {
         createGroup("Build", 60);

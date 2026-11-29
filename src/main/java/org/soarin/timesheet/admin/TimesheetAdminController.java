@@ -17,6 +17,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -45,6 +46,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  */
 @Controller
 public class TimesheetAdminController {
+
+    /**
+     * Shown when a submitted time couldn't be read at all. Without this check Spring would leave the
+     * field empty, and an empty sign-out on today's open entry means "still signed in" - so a garbled
+     * value would silently be saved as something else.
+     */
+    static final String UNREADABLE_TIMES =
+            "A date or time couldn't be read - please pick it with the date/time selector and try again.";
 
     private final TimesheetService timesheets;
     private final TimesheetCorrectionService corrections;
@@ -121,8 +130,13 @@ public class TimesheetAdminController {
 
     @PostMapping("/admin/students/{studentId}/timesheet")
     public String addEntry(@PathVariable long studentId, @ModelAttribute("form") TimeEntryForm form,
-                           Principal admin, Model model, RedirectAttributes redirect) {
+                           BindingResult errors, Principal admin, Model model, RedirectAttributes redirect) {
         Student student = loadStudent(studentId);
+        if (errors.hasErrors()) {
+            model.addAttribute("student", student);
+            model.addAttribute("error", UNREADABLE_TIMES);
+            return "admin/timesheets/entry-form";
+        }
         try {
             TimeEntry added = corrections.addEntry(studentId, form.getSignedIn(), form.getSignedOut(),
                     form.getReason(), admin.getName());
@@ -150,8 +164,12 @@ public class TimesheetAdminController {
      */
     @PostMapping("/admin/timesheets/entries/{id}")
     public String editEntry(@PathVariable long id, @ModelAttribute("form") TimeEntryForm form,
-                            Principal admin, Model model, RedirectAttributes redirect) {
+                            BindingResult errors, Principal admin, Model model, RedirectAttributes redirect) {
         TimeEntry entry = loadEntry(id);
+        if (errors.hasErrors()) {
+            model.addAttribute("error", UNREADABLE_TIMES);
+            return showEditForm(entry, form, model);
+        }
         try {
             TimeEntry saved = corrections.editEntry(id, versionOrStale(form.getVersion()), form.getSignedIn(),
                     form.getSignedOut(), form.getReason(), admin.getName());
