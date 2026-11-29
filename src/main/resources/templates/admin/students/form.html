@@ -55,6 +55,22 @@
         <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add student'">Save</button>
     </form>
 
+    <!-- Which forms (Safety Quiz, Consent and Release, ...) this student has turned in. Edited on the Forms grid. -->
+    <section th:if="${existing != null and formStatus != null and !#lists.isEmpty(formStatus)}">
+        <h2>Forms</h2>
+        <ul class="form-status">
+            <li th:each="fs : ${formStatus}" th:classappend="${fs.done()} ? 'done' : 'missing'">
+                <span th:text="${fs.done()} ? '✔' : '✘'" aria-hidden="true">✔</span>
+                <span th:text="${fs.form().name}">Shop Safety Quiz</span>
+                <span class="hint" th:if="${fs.done()}"
+                      th:text="'(recorded by ' + ${fs.record().recordedBy()} + ', ' + ${@adminFormat.date(fs.record().recordedAt())} + ')'">(recorded)</span>
+                <span class="hint" th:unless="${fs.done()}">not turned in</span>
+            </li>
+        </ul>
+        <!-- Plain link (no student ID in the URL - see README "Privacy and FERPA"). -->
+        <p><a th:href="@{/admin/forms}">Update on the Forms grid</a></p>
+    </section>
+
     <!-- Separate forms for (de)activating, because they're different actions from "save". -->
     <section th:if="${existing}" class="danger-zone">
         <h2>Kiosk access</h2>

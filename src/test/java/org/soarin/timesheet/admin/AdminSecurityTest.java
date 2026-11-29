@@ -306,6 +306,10 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/groups/" + group.getId() + "/edit",
                     "/admin/groups/" + group.getId() + "/members",
                     "/admin/settings",
+                    "/admin/forms",
+                    "/admin/forms?group=" + group.getId() + "&missing=true",
+                    "/admin/forms/types",
+                    "/admin/forms/types/new",
             };
             for (String page : pages) {
                 mvc.perform(get(page).with(admin("chris"))).andExpect(status().isOk());

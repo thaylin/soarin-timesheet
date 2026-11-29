@@ -6,6 +6,7 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
+import org.soarin.timesheet.forms.FormService;
 import org.soarin.timesheet.groups.GroupService;
 import org.soarin.timesheet.groups.StudentGroup;
 import org.soarin.timesheet.student.Student;
@@ -68,11 +69,14 @@ public class StudentAdminController {
     private final StudentService students;
     private final StudentImportService importer;
     private final GroupService groups;
+    private final FormService forms;
 
-    public StudentAdminController(StudentService students, StudentImportService importer, GroupService groups) {
+    public StudentAdminController(StudentService students, StudentImportService importer, GroupService groups,
+                                  FormService forms) {
         this.students = students;
         this.importer = importer;
         this.groups = groups;
+        this.forms = forms;
     }
 
     /**
@@ -131,6 +135,7 @@ public class StudentAdminController {
         Student student = load(id);
         model.addAttribute("student", StudentDetails.of(student));
         model.addAttribute("existing", student);
+        model.addAttribute("formStatus", forms.statusFor(id));
         return "admin/students/form";
     }
 
@@ -140,6 +145,7 @@ public class StudentAdminController {
                          Principal admin, Model model, RedirectAttributes redirect) {
         Student existing = load(id);
         model.addAttribute("existing", existing);
+        model.addAttribute("formStatus", forms.statusFor(id));
         if (errors.hasErrors()) {
             return "admin/students/form";
         }

@@ -32,6 +32,7 @@
     <nav sec:authorize="isAuthenticated()">
         <a th:href="@{/admin/students}">Students</a>
         <a th:href="@{/admin/groups}">Groups</a>
+        <a th:href="@{/admin/forms}">Forms</a>
         <a th:href="@{/admin/timesheets}">Timesheets</a>
         <a th:href="@{/admin/reports}">Reports</a>
         <!-- sec:authorize hides an element unless the signed-in user matches. This only tidies the

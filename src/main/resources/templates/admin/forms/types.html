@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Manage the kinds of form (FormAdminController.types). Admins only. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Manage forms')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/forms}">&larr; Forms grid</a></p>
+    <div class="title-row">
+        <h1>Manage forms</h1>
+        <div class="actions"><a class="button primary" th:href="@{/admin/forms/types/new}">Add form</a></div>
+    </div>
+    <p class="hint">Each active form is a column in the forms grid. <strong>Archive</strong> a form you no
+        longer collect: it disappears from the grid but its records are kept. A form can only be
+        <strong>deleted</strong> if nobody has it recorded.</p>
+
+    <p th:if="${#lists.isEmpty(types)}" class="empty">No forms yet.</p>
+    <table th:unless="${#lists.isEmpty(types)}">
+        <thead>
+        <tr>
+            <th class="num">Order</th>
+            <th>Form</th>
+            <th>Description</th>
+            <th class="num">Students recorded</th>
+            <th>Status</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${types}" th:with="t=${row.type()}" th:classappend="${t.active} ? '' : 'inactive'">
+            <td class="num" th:text="${t.sortOrder}">0</td>
+            <td th:text="${t.name}">Shop Safety Quiz</td>
+            <td th:text="${t.description} ?: '-'">-</td>
+            <td class="num" th:text="${row.records()}">12</td>
+            <td th:text="${t.active} ? 'Active' : 'Archived'">Active</td>
+            <td class="row-actions">
+                <a th:href="@{/admin/forms/types/{id}/edit(id=${t.id})}">Edit</a>
+                <form th:if="${t.active}" th:action="@{/admin/forms/types/{id}/archive(id=${t.id})}" method="post" class="inline">
+                    <button type="submit" class="link">Archive</button>
+                </form>
+                <form th:unless="${t.active}" th:action="@{/admin/forms/types/{id}/restore(id=${t.id})}" method="post" class="inline">
+                    <button type="submit" class="link">Restore</button>
+                </form>
+                <form th:if="${row.records() == 0}" th:action="@{/admin/forms/types/{id}/delete(id=${t.id})}" method="post" class="inline">
+                    <button type="submit" class="link danger">Delete</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

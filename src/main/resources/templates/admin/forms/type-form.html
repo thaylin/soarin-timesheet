@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- Add / edit a kind of form (FormAdminController). "type" in the model = editing it. Admins only. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head(${type} ? 'Edit form' : 'Add form')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <p><a th:href="@{/admin/forms/types}">&larr; Manage forms</a></p>
+    <h1 th:text="${type} ? 'Edit form' : 'Add form'">Add form</h1>
+
+    <form th:action="${type} ? @{/admin/forms/types/{id}(id=${type.id})} : @{/admin/forms/types}"
+          th:object="${form}" method="post" class="stack">
+        <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
+        <label>Name
+            <input type="text" th:field="*{name}" required maxlength="80" placeholder="e.g. Shop Safety Quiz">
+        </label>
+        <label>Description (optional)
+            <input type="text" th:field="*{description}" maxlength="300"
+                   placeholder="e.g. Signed by a parent; paper copy goes in the binder">
+            <span class="hint">Shown when you hover the column heading in the grid.</span>
+        </label>
+        <label>Order
+            <input type="number" th:field="*{sortOrder}" th:errorclass="invalid" min="0" max="999" step="1" placeholder="0">
+            <span class="field-error" th:if="${#fields.hasErrors('sortOrder')}">The order must be a whole number from 0 to 999.</span>
+            <span class="hint">Columns are shown lowest first (then alphabetically).</span>
+        </label>
+        <button type="submit" class="primary" th:text="${type} ? 'Save form' : 'Add form'">Save</button>
+    </form>
+</main>
+</body>
+</html>

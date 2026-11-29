@@ -49,7 +49,8 @@ public final class CsvExport {
         try (Writer writer = new OutputStreamWriter(bytes, StandardCharsets.UTF_8);
              CSVPrinter printer = new CSVPrinter(writer, CSVFormat.DEFAULT)) {
             writer.write('﻿'); // byte-order mark for Excel
-            printer.printRecord(header);
+            // Headers get the same protection: some (e.g. form names in the forms export) are typed by admins.
+            printer.printRecord(header.stream().map(CsvExport::neutralize).toList());
             for (List<Object> row : rows) {
                 List<Object> safe = new ArrayList<>(row.size());
                 for (Object cell : row) {
