@@ -18,7 +18,7 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [The admin area](#the-admin-area) - first-time setup, students, groups & season, timesheets, reports, accounts
+4. [The admin area](#the-admin-area) - first-time setup, students, groups & season, forms, timesheets, reports, accounts
 5. [Backups and restore](#backups-and-restore)
 6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 7. [Privacy and FERPA](#privacy-and-ferpa)
@@ -38,6 +38,7 @@ no internet exposure and no external sign-in**.
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
 | **Groups & required hours** | Groups (e.g. Build, Programming) with required shop hours for the season; students can be in several groups. **Required shop time** report shows met / on track / behind. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
+| **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress). It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
@@ -45,8 +46,8 @@ no internet exposure and no external sign-in**.
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
-**Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor time tracking and
-forms. Profile pictures (marked `+` there) are a future idea; the design leaves room for them.
+**Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor time tracking.
+Profile pictures (marked `+` there) are a future idea; the design leaves room for them.
 
 ---
 
@@ -268,6 +269,27 @@ requirement. Anyone standing near the kiosk can see it, so decide with your team
 Mentors can view Groups, group members and the Required shop time report, but not change
 anything or download the CSV.
 
+### Forms
+
+Track the forms each student has turned in.
+
+1. **Forms → Manage forms** (admins): add each kind of form, e.g. *Shop Safety Quiz*,
+   *Consent and Release*, *Photo Release*. Optional description (shown when you hover the column)
+   and order (lowest first).
+2. **Forms** shows a grid - every active student down the side, every form across the top - with a
+   checkbox in each cell. Tick what's been turned in and press **Save**.
+   - Filter by group, search by name or student ID, or tick **Missing a form** to see only who
+     still owes something. The bottom row counts how many have turned in each form.
+   - Hover a ticked box to see who recorded it and when.
+   - **Only the boxes you changed are saved**, so two admins updating different students at the
+     same time don't undo each other.
+   - **Download CSV** exports the current view ("yes" per form, plus how many are missing).
+3. Each student's edit page lists their forms (✔ turned in / ✘ not yet).
+
+Retiring a form: **Archive** hides it from the grid but keeps every record (you can **Restore** it).
+A form can only be **deleted** if nobody has it recorded. Mentors can view the grid but not change
+it or download the CSV. Form status is never shown on the kiosk.
+
 ### Accounts: admins and mentors
 
 **Accounts** (admins only) lists everyone who can sign in. Each account has a role:
@@ -396,6 +418,7 @@ protect it. **Please keep them when adding features.**
 | **Backups are created owner-readable only** (`umask 077`) and are git-ignored, as are CSV imports. | Backups are full copies of the records. |
 | **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
 | **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
+| **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
 | **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only during the season, only if they have a requirement. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
@@ -481,6 +504,7 @@ the image still builds for the Pi.
     │   ├── timelog/    TimeEntry entity + repository, midnight auto sign-out
     │   ├── kiosk/      kiosk API + sign-in/out rules
     │   ├── groups/     student groups and their required hours
+    │   ├── forms/      kinds of form and which students have turned them in
     │   ├── season/     season settings, required shop time, kiosk season progress
     │   ├── account/    admin accounts, passwords, sign-in lock-out
     │   ├── admin/      admin web pages (controllers)

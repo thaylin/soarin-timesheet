@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<!--
+  The forms grid (FormAdminController.grid): every active student x every active form, with
+  checkboxes. Admins tick/untick and press Save; mentors see the same grid read-only.
+
+  How Save works: each box that was ticked when the page was drawn also has a hidden "was" field,
+  and every ticked box sends "done". The server applies only the difference, so two admins working
+  on different students at the same time don't undo each other (see FormService.saveGrid).
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{admin/fragments :: head('Forms')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main th:with="isAdmin=${#authorization.expression('hasRole(''ADMIN'')')}">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <div class="title-row">
+        <h1>Forms</h1>
+        <div class="actions" sec:authorize="hasRole('ADMIN')">
+            <a class="button" th:href="@{/admin/forms/types}">Manage forms</a>
+            <a class="button" th:href="@{/admin/forms.csv(group=${group},q=${q},missing=${missing ? true : null})}">Download CSV</a>
+        </div>
+    </div>
+
+    <!-- Filters (GET, so the view is in the URL). -->
+    <form th:action="@{/admin/forms}" method="get" class="search">
+        <input type="search" name="q" th:value="${q}" placeholder="Search by name or student ID" aria-label="Search">
+        <select name="group" aria-label="Group">
+            <option value="">All groups</option>
+            <option th:each="g : ${allGroups}" th:value="${g.id}" th:text="${g.name}"
+                    th:selected="${group != null and group == g.id}">Build</option>
+        </select>
+        <label class="inline-check"><input type="checkbox" name="missing" value="true" th:checked="${missing}"> Missing a form</label>
+        <button type="submit">Show</button>
+    </form>
+
+    <p th:if="${#lists.isEmpty(grid.forms())}" class="empty">
+        No forms yet. <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/forms/types/new}">Add the first form</a>
+        <span sec:authorize="!hasRole('ADMIN')">An admin can add them.</span>
+    </p>
+
+    <th:block th:unless="${#lists.isEmpty(grid.forms())}">
+        <p th:if="${#lists.isEmpty(grid.rows())}" class="empty">No students match.</p>
+
+        <form th:unless="${#lists.isEmpty(grid.rows())}" th:action="@{/admin/forms}" method="post">
+            <!-- Keep the current filter so Save returns to the same view. -->
+            <input type="hidden" name="group" th:if="${group}" th:value="${group}">
+            <input type="hidden" name="q" th:value="${q}">
+            <input type="hidden" name="missing" th:if="${missing}" value="true">
+
+            <div class="table-scroll">
+                <table class="forms-grid">
+                    <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th th:each="f : ${grid.forms()}" class="form-col" th:title="${f.description}" th:text="${f.name}">Safety Quiz</th>
+                        <th class="num">Missing</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${grid.rows()}" th:classappend="${r.missing() == 0} ? 'complete' : ''">
+                        <td th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</td>
+                        <td th:each="f : ${grid.forms()}" class="cell"
+                            th:with="key=${r.student().id + ':' + f.id}, rec=${r.record(f.id)}">
+                            <input th:if="${rec != null}" type="hidden" name="was" th:value="${key}">
+                            <input type="checkbox" name="done" th:value="${key}" th:checked="${rec != null}"
+                                   th:disabled="${!isAdmin}"
+                                   th:attr="aria-label=${r.student().firstName + ' ' + r.student().lastName + ': ' + f.name}"
+                                   th:title="${rec != null} ? 'Recorded by ' + ${rec.recordedBy()} + ', ' + ${@adminFormat.date(rec.recordedAt())} : 'Not turned in'">
+                        </td>
+                        <td class="num" th:text="${r.missing()}">1</td>
+                    </tr>
+                    </tbody>
+                    <tfoot>
+                    <tr>
+                        <th>Turned in</th>
+                        <th th:each="f : ${grid.forms()}" class="cell"
+                            th:text="${grid.doneCount(f.id)} + ' / ' + ${#lists.size(grid.rows())}">3 / 5</th>
+                        <th></th>
+                    </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <p sec:authorize="hasRole('ADMIN')" class="save-row">
+                <button type="submit" class="primary">Save</button>
+                <span class="hint">Only the boxes you changed are saved. Hover a ticked box to see who recorded it and when.</span>
+            </p>
+            <p sec:authorize="!hasRole('ADMIN')" class="hint">Read-only - ask an admin to record forms.</p>
+        </form>
+    </th:block>
+</main>
+</body>
+</html>

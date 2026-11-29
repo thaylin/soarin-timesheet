@@ -77,6 +77,7 @@ public class SecurityConfig {
             "/admin/students/*/timesheet",
             "/admin/groups",
             "/admin/groups/*/members",
+            "/admin/forms",
             "/admin/timesheets",
             "/admin/reports",
             "/admin/reports/team",
