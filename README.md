@@ -696,6 +696,9 @@ the image still builds for the Pi.
 **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a pull request each
 week when a library, Docker image or GitHub Action we use has a newer version - that's how
 security fixes arrive. Let CI run, merge it like any other PR, then update the Pi as usual.
+It never proposes **major** version jumps for PostgreSQL, Spring Boot, Caddy or Java: those need
+a planned upgrade (a new PostgreSQL major version can't even open the old database files without a
+dump and restore). See the comments in that file.
 
 ### Project layout
 

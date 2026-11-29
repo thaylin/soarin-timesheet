@@ -1,6 +1,16 @@
 # Dependabot opens a pull request when a newer version of something we depend on is out -
 # especially security fixes. CI runs on each one; merge it like any other PR, then update the Pi.
 # Docs: https://docs.github.com/code-security/dependabot/dependabot-version-updates
+#
+# MAJOR version jumps are deliberately switched off for the important pieces (the "ignore"
+# sections below). Patch and minor updates - where security fixes arrive - still come through.
+# Why each one:
+#   - PostgreSQL: a new major version (e.g. 16 -> 19) can't open the existing database files.
+#     The database would not start until the data is dumped and restored by hand. That upgrade
+#     must be planned (scripts/backup.sh, change the image, scripts/restore.sh), never auto-merged.
+#   - Spring Boot: a major version (3 -> 4) has breaking changes that need code changes.
+#   - Java / Maven images: stay on Java 21, the long-term-support version the app is built for
+#     (pom.xml <java.version>). Moving to the next LTS is a deliberate change, not a weekly bump.
 version: 2
 updates:
   # Java libraries in pom.xml (Spring Boot, PostgreSQL driver, Commons CSV, ...)
@@ -14,17 +24,39 @@ updates:
       spring:
         patterns:
           - "org.springframework*"
-  # Base images in the Dockerfile (Maven/JDK build image, Java runtime image)
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  # Base images in the Dockerfile (Maven/JDK build image, Java runtime image).
+  #   - eclipse-temurin (runtime, tag "21-jre"): a Java change shows up as a major update
+  #     (21 -> 25) - ignored, so we stay on Java 21. The tag itself always points at the newest
+  #     Java 21 build, so security patches arrive whenever the image is rebuilt anyway.
+  #   - maven (build only, tag "3.9-eclipse-temurin-21"): Dependabot can't tell a Java change
+  #     from a normal update in this tag, and it's only used to compile - not shipped - so its
+  #     updates are ignored entirely. Same rebuild rule as above for patches.
   - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: "eclipse-temurin"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "maven"
+
   # Images in docker-compose.yml (PostgreSQL, Caddy)
   - package-ecosystem: docker-compose
     directory: /
     schedule:
       interval: weekly
-  # The actions used by .github/workflows/ci.yml
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "caddy"
+        update-types: ["version-update:semver-major"]
+
+  # The actions used by .github/workflows/ci.yml. Major versions are fine here: CI itself runs on
+  # the PR, so a broken action shows up as a failed check before anything is merged.
   - package-ecosystem: github-actions
     directory: /
     schedule:
