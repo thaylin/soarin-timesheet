@@ -272,7 +272,13 @@ Forgot the only admin password and nobody else can reset it? See
 - **Search** by first name, last name, full name or student ID; switch between Active,
   Inactive and All.
 - **Add student** - student ID (as printed on the badge), first and last name, optional
-  graduation year. IDs are stored upper-case and must be unique.
+  graduation year. IDs are stored upper-case and must be unique. The cursor starts in the ID box,
+  so you can just **scan the badge** with a barcode scanner (it jumps to First name by itself).
+- **Adding a lot at once** (e.g. the start of a season): click **Save and add another**. You come
+  straight back to an empty form - cursor in the ID box - with a "✔ Added ..." message, and the
+  graduation year and groups are kept. Then it's just: scan, type the name, press Enter, repeat.
+  **Save and finish** when you're done. (For a whole roster from a spreadsheet, the CSV import
+  below is quicker.)
 - **Edit** - fix names, or change the student ID when a badge is replaced. Their time history
   stays attached.
 - **Deactivate / Reactivate** (on the edit page) - a deactivated badge shows "ID not recognized"

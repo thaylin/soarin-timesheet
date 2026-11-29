@@ -112,26 +112,53 @@ public class StudentAdminController {
 
     // ---- add -------------------------------------------------------------------------------
 
+    /**
+     * The empty Add student form. After "Save and add another", the previous request left a
+     * {@code nextStudent} (with the same graduation year and groups) and {@code addingSeveral} in the
+     * "flash" attributes - Spring puts those into the model automatically - so we reuse it.
+     */
     @GetMapping("/new")
     public String newForm(Model model) {
-        model.addAttribute("student", new StudentDetails());
+        if (!model.containsAttribute("nextStudent")) {
+            model.addAttribute("student", new StudentDetails());
+        } else {
+            model.addAttribute("student", model.getAttribute("nextStudent"));
+        }
         return "admin/students/form";
     }
 
     /**
      * {@code @Valid} runs the rules declared on {@link StudentDetails}; any problems land in
      * {@code errors} and are shown next to the fields when we re-display the form.
+     * <p>
+     * <b>"Save and add another"</b> (the form sends {@code addAnother}) is for adding a pile of
+     * badges quickly, e.g. at the start of a season: after saving, the admin comes straight back
+     * to an empty form with the cursor in the badge box, ready for the next scan. Graduation year
+     * and groups are kept, because a batch of students often shares them.
      */
     @PostMapping
     public String create(@Valid @ModelAttribute("student") StudentDetails details, BindingResult errors,
-                         Principal admin, RedirectAttributes redirect) {
+                         @RequestParam(name = "addAnother", required = false) String addAnother,
+                         Principal admin, Model model, RedirectAttributes redirect) {
+        boolean addingSeveral = addAnother != null;
+        model.addAttribute("addingSeveral", addingSeveral); // keeps the button order if we re-show the form
         if (errors.hasErrors()) {
             return "admin/students/form";
         }
         try {
             Student created = students.create(details, admin.getName());
-            redirect.addFlashAttribute("message", "Added " + created.getFirstName() + " " + created.getLastName() + ".");
-            return "redirect:/admin/students";
+            String added = "Added " + created.getFirstName() + " " + created.getLastName() + ".";
+            if (!addingSeveral) {
+                redirect.addFlashAttribute("message", added);
+                return "redirect:/admin/students";
+            }
+            StudentDetails next = new StudentDetails();
+            next.setGraduationYear(details.getGraduationYear());
+            next.setGroupIds(details.getGroupIds());
+            redirect.addFlashAttribute("nextStudent", next);
+            redirect.addFlashAttribute("addingSeveral", true);
+            redirect.addFlashAttribute("message", added + " Scan the next badge.");
+            return "redirect:/admin/students/new";
         } catch (StudentException e) {
             rejectOn(errors, e);
             return "admin/students/form";

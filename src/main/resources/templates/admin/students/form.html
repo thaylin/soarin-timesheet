@@ -22,8 +22,11 @@
         <p class="flash error" th:each="err : ${#fields.globalErrors()}" th:text="${err}">Error</p>
 
         <label>Student ID (as printed on the badge)
+            <!-- autofocus (Add page only): the cursor starts here, so a barcode scanner can fill it in
+                 straight away. The scanner "presses Enter" after the ID; because First/Last name are
+                 required, the browser then just moves the cursor to the first empty one. -->
             <input type="text" th:field="*{studentNumber}" th:errorclass="invalid" required maxlength="32"
-                   autocomplete="off" autocapitalize="characters">
+                   autocomplete="off" autocapitalize="characters" th:autofocus="${existing == null}">
             <span class="field-error" th:if="${#fields.hasErrors('studentNumber')}" th:errors="*{studentNumber}">Error</span>
             <span class="hint" th:if="${existing}">Changing this (e.g. for a replacement badge) keeps all of the student's time history.</span>
         </label>
@@ -52,7 +55,21 @@
         </fieldset>
         <p th:if="${#lists.isEmpty(allGroups)}" class="hint">No groups yet -
             <a th:href="@{/admin/groups/new}">add groups</a> to set required hours.</p>
-        <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add student'">Save</button>
+        <button th:if="${existing}" type="submit" class="primary">Save changes</button>
+        <!-- Adding: two buttons. Pressing Enter uses the FIRST one, so once you've chosen "Save and
+             add another" it stays first (the default) until you finish. -->
+        <div th:unless="${existing}" class="button-row">
+            <th:block th:if="${addingSeveral}">
+                <button type="submit" class="primary" name="addAnother" value="true">Save and add another</button>
+                <button type="submit">Save and finish</button>
+            </th:block>
+            <th:block th:unless="${addingSeveral}">
+                <button type="submit" class="primary">Add student</button>
+                <button type="submit" name="addAnother" value="true">Save and add another</button>
+            </th:block>
+        </div>
+        <p th:unless="${existing}" class="hint">Adding a lot of students? Use <strong>Save and add another</strong>:
+            scan a badge, type the name, press Enter, repeat. Graduation year and groups are kept for the next one.</p>
     </form>
 
     <!-- th:block wrapper: th:replace runs before th:if on the same element, so the condition must be outside. -->
