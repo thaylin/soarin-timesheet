@@ -57,4 +57,49 @@ class LoginAttemptServiceTest {
         fail("no-such-user", 5);
         assertThat(attempts.isLocked("no-such-user")).isTrue();
     }
+
+    @Test
+    void oldFailuresAreForgotten() {
+        fail("chris", 4);
+        clock.advance(LoginAttemptService.FORGET_AFTER);
+        fail("chris", 4);
+        assertThat(attempts.isLocked("chris")).isFalse();
+    }
+
+    // ---- floods of made-up usernames (the memory limit must not become a loophole) ------------
+
+    /** Fails once with each of {@code count} made-up usernames. */
+    private void flood(int count) {
+        for (int i = 0; i < count; i++) {
+            attempts.recordFailure("junk-" + i);
+        }
+    }
+
+    @Test
+    void aFloodCanNotWipeAnActiveLockOut() {
+        fail("chris", 5);
+        flood(LoginAttemptService.MAX_TRACKED_USERNAMES + 50);
+        assertThat(attempts.isLocked("chris")).isTrue();
+    }
+
+    @Test
+    void aFloodCanNotResetARecentCount() {
+        fail("chris", 4);
+        flood(LoginAttemptService.MAX_TRACKED_USERNAMES + 50);
+        fail("chris", 1);
+        assertThat(attempts.isLocked("chris")).isTrue(); // 4 + 1 = locked, the flood didn't help
+    }
+
+    @Test
+    void duringAFloodUntrackedNamesAreTreatedAsLocked() {
+        flood(LoginAttemptService.MAX_TRACKED_USERNAMES);
+        // Full of recent entries: fail closed for names it can't track.
+        assertThat(attempts.isLocked("pat")).isTrue();
+
+        // Once the flood's entries are stale, they're dropped and things return to normal.
+        clock.advance(LoginAttemptService.FORGET_AFTER);
+        assertThat(attempts.isLocked("pat")).isFalse();
+        fail("pat", 1);
+        assertThat(attempts.isLocked("pat")).isFalse();
+    }
 }

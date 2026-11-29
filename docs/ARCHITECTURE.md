@@ -275,6 +275,17 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
     is `Secure`. Keep URLs relative (`@{/admin/...}`) - never hard-code `http://`. Admin pages
     must stay under `/admin`: that's the path the proxy refuses to serve over plain HTTP.
     There's deliberately no HSTS header (it would break the plain-HTTP kiosk port).
+17. **The public kiosk API is defended against abuse.** `KioskThrottle` pauses a computer after
+    15 unrecognized scans in 2 minutes (only UNKNOWN_ID/UNKNOWN_NAME count; during the pause all
+    its scans are refused so the answer can't reveal valid IDs). `KioskRequestSizeFilter` refuses
+    bodies over 2 KB. If you add another public endpoint, give it the same treatment.
+18. **Sign-in protections can't be switched off by flooding.** `LoginAttemptService` never drops
+    an active lock-out or a recent count to save memory; when full of recent entries it fails
+    closed. `ActiveAccountFilter` re-checks every admin request: deactivated, role changed, or
+    password changed since this session signed in (a SHA-256 fingerprint of the stored hash in
+    the session) → signed out.
+19. **Containers run with least privilege** (`docker-compose.yml`): `no-new-privileges` on all
+    three, and the app drops every Linux capability. The proxy also caps request bodies at 8 MB.
 
 ---
 
@@ -369,7 +380,9 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `timelog/AutoCloseServiceTest` | Integration | Midnight auto-close, idempotency, Pi-off-for-days catch-up, all four DST midnights. |
 | `kiosk/KioskControllerTest` | Integration (HTTP) | JSON shape, privacy (no full name/ID in responses, no read endpoints), JSON-only, security headers. |
 | `account/PasswordPolicyTest` | Unit | Minimum/maximum length, password ≠ username. |
-| `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too. |
+| `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too, old failures forgotten, a flood of made-up usernames can't wipe a lock-out or a recent count, fails closed while flooded. |
+| `kiosk/KioskAbuseTest` | Integration (HTTP) | 15 unrecognized scans pause that computer (even valid badges refused, nothing recorded), other computers unaffected, resumes after the pause; typed names count; real scans never count; window resets; oversized requests → 413. |
+| `admin/PasswordChangeSessionTest` | Integration (HTTP, real login sessions) | An admin's reset signs out the person's sessions; changing your own password keeps this session but ends your others; unchanged sessions carry on. |
 | `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
 | `config/ProxyHeadersTest` | Integration (real Tomcat) | Behind the proxy (`X-Forwarded-Proto: https`): redirects stay on https://, session cookie Secure, no HSTS; without the header nothing changes. |
 | CI job `https` | End-to-end (docker compose) | Caddyfile valid with HTTPS on/off; starts the whole stack, runs `scripts/setup-https.sh`, checks kiosk still on HTTP, admin redirects to HTTPS, HTTPS works with the saved certificate, Secure cookie, certificate download, and `--off`. |

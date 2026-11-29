@@ -53,9 +53,18 @@
 	}
 }
 
+# Refuses request bodies over 8 MB before they reach the app. The app has its own, tighter limits
+# (5 MB photo uploads, 2 KB kiosk scans); this is a second layer so nothing huge gets through.
+(body_limit) {
+	request_body {
+		max_size 8MB
+	}
+}
+
 # ---- HTTPS ----------------------------------------------------------------------------------
 https://{$HTTPS_SITE_ADDRESS} {
 	tls internal
+	import body_limit
 	# Passes the request to the app. Caddy adds X-Forwarded-Proto: https, which the app trusts
 	# (server.forward-headers-strategy in application.yml) so it knows the browser used HTTPS.
 	reverse_proxy app:8080
@@ -63,6 +72,7 @@ https://{$HTTPS_SITE_ADDRESS} {
 
 # ---- Port 80: send people to HTTPS ------------------------------------------------------------
 http://:80 {
+	import body_limit
 	import certificate_download
 
 	# "{$HTTPS_ADDRESS}" is filled in when Caddy starts, so this is simply "is HTTPS set up?".
@@ -77,6 +87,7 @@ http://:80 {
 
 # ---- Port 8080: the kiosk (plain HTTP, as before) ---------------------------------------------
 http://:8080 {
+	import body_limit
 	import certificate_download
 
 	# Admin pages over plain HTTP -> the same page over HTTPS (once HTTPS is set up).

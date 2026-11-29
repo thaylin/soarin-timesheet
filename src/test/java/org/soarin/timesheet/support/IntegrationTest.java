@@ -57,6 +57,9 @@ public abstract class IntegrationTest {
     @Autowired
     protected GroupService groupService;
 
+    @Autowired
+    private org.soarin.timesheet.kiosk.KioskThrottle kioskThrottle;
+
     /**
      * Runs before every test: empty tables, settings back to their defaults (no season, kiosk
      * progress off), and a known starting time (a plain winter weekday).
@@ -68,6 +71,8 @@ public abstract class IntegrationTest {
         jdbc.execute("UPDATE shop_settings SET season_name = NULL, season_start = NULL, season_end = NULL, "
                 + "kiosk_shows_season_progress = FALSE, kiosk_name_entry = TRUE");
         setNow("2026-01-15T15:00");
+        // The kiosk throttle lives in memory and is shared by every test: start each one clean.
+        kioskThrottle.reset();
     }
 
     /** Creates a group requiring {@code hours} hours in the season. */

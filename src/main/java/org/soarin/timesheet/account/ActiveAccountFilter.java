@@ -6,6 +6,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Optional;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -23,6 +27,15 @@ import org.springframework.web.util.UrlPathHelper;
  * the account on every admin-area request (one quick database lookup) and, if it no longer
  * exists, has been deactivated, or now has a different role, ends the session and sends the
  * browser to the login page. (After a role change they simply sign in again with the new role.)
+ *
+ * <p><b>Password changes end other sessions too.</b> When an admin resets someone's password -
+ * usually because the account may have been misused - any session already signed in with the old
+ * password must stop working, or whoever has it could carry on indefinitely just by staying
+ * active. So each session remembers a fingerprint (a SHA-256 of the stored password hash - never
+ * the password) on its first admin-area request; if the stored hash later differs, the session is
+ * ended with "your password was changed". After changing your <em>own</em> password,
+ * {@link #rememberNewPassword} lets your current session pick up the new fingerprint, so you stay
+ * signed in there.
  *
  * <p>Added to the chain in {@code SecurityConfig}; deliberately not a {@code @Component}.
  */
@@ -56,8 +69,42 @@ public class ActiveAccountFilter extends OncePerRequestFilter {
                 signOut(request, response, "roleChanged");
                 return;
             }
+            HttpSession session = request.getSession(false);
+            if (session != null) {
+                String current = fingerprint(account.get().getPasswordHash());
+                Object remembered = session.getAttribute(PASSWORD_FINGERPRINT);
+                if (remembered == null) {
+                    session.setAttribute(PASSWORD_FINGERPRINT, current);
+                } else if (!remembered.equals(current)) {
+                    signOut(request, response, "passwordChanged");
+                    return;
+                }
+            }
         }
         chain.doFilter(request, response);
+    }
+
+    /** Session attribute holding the password fingerprint this session signed in with. */
+    static final String PASSWORD_FINGERPRINT = "soarin.passwordFingerprint";
+
+    /**
+     * Call after someone changes their OWN password, so the session they did it from learns the
+     * new fingerprint on its next request instead of being signed out.
+     */
+    public static void rememberNewPassword(HttpSession session) {
+        if (session != null) {
+            session.removeAttribute(PASSWORD_FINGERPRINT);
+        }
+    }
+
+    private static String fingerprint(String passwordHash) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(String.valueOf(passwordHash).getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(digest);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is always available in Java", e);
+        }
     }
 
     private static boolean hasAuthority(Authentication auth, String authority) {

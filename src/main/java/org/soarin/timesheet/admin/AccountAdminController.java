@@ -165,13 +165,17 @@ public class AccountAdminController {
     @PostMapping("/admin/account/password")
     public String changeOwnPassword(@RequestParam String currentPassword,
                                     @RequestParam String password, @RequestParam String confirmPassword,
-                                    Principal admin, Model model, RedirectAttributes redirect) {
+                                    Principal admin, Model model, RedirectAttributes redirect,
+                                    jakarta.servlet.http.HttpSession session) {
         if (!password.equals(confirmPassword)) {
             model.addAttribute("error", "The two new passwords don't match.");
             return "admin/accounts/own-password";
         }
         try {
             accounts.changeOwnPassword(admin.getName(), currentPassword, password);
+            // Other sessions signed in with the old password are ended (ActiveAccountFilter);
+            // this one - where you just changed it - stays signed in.
+            org.soarin.timesheet.account.ActiveAccountFilter.rememberNewPassword(session);
             redirect.addFlashAttribute("message", "Your password was changed.");
             return "redirect:/admin";
         } catch (AccountException e) {
