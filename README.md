@@ -9,6 +9,7 @@ no internet exposure and no external sign-in**.
 - **Stack:** Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway migrations, Docker Compose
 - **Runs on:** Raspberry Pi 4/5 with a 64-bit OS (ARM64) and any x86-64 machine
 - **Feature list / roadmap:** [`key-features.md`](key-features.md)
+- **Setting up the real shop Pi?** Follow the tick-box [`docs/GO-LIVE.md`](docs/GO-LIVE.md) checklist.
 - **New to the code?** Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) next.
 
 ---

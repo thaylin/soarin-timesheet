@@ -1,0 +1,195 @@
+# Go-live checklist
+
+Everything to do - in order - to put Soarin Timesheet into real use on the shop's server Pi.
+Tick each box as you go (on GitHub you can't tick them, so print this page or copy it into a
+note). Each step links to the README section with the details.
+
+**Time needed:** about 2 hours the first time, plus installing the certificate on each admin
+device (2 minutes each).
+
+**Already running an older version on the Pi?** Do [Updating an existing install](#updating-an-existing-install)
+first, then carry on from [5. HTTPS](#5-https-encrypt-the-admin-area) and tick whatever is
+already done.
+
+---
+
+## 0. What you need
+
+- [ ] **Server:** Raspberry Pi 4 or 5 with a **64-bit** OS (Raspberry Pi OS 64-bit). 2 GB+ RAM
+      is comfortable; 1 GB works with the memory cap in step 3.
+- [ ] **Storage:** a good SD card (A1/A2 rated) or, better, a USB SSD. Everything lives on it.
+- [ ] **Router access** (to give the Pi a fixed address), or someone from IT who can do it.
+- [ ] **Kiosk computer:** anything with a browser and a screen - often a second Pi. It can be
+      the server Pi itself.
+- [ ] **USB barcode scanner** in keyboard mode that sends **Enter** after each scan (most do).
+- [ ] **A USB drive** for off-Pi backup copies.
+- [ ] The roster: student IDs, first and last names (a spreadsheet you can save as CSV is easiest).
+
+## 1. Prepare the server Pi
+
+- [ ] Install **Raspberry Pi OS (64-bit)** and boot it.
+- [ ] Set a **strong password** for the Pi user (or use SSH keys) - the Pi holds student records.
+      If SSH is on, don't leave the default password.
+- [ ] Update it: `sudo apt update && sudo apt full-upgrade -y`, then reboot.
+- [ ] **Fixed address:** in the router, add a *DHCP reservation* so the Pi always gets the same IP
+      (e.g. `192.168.1.50`). Write it down: ______________________
+- [ ] **Clock:** run `timedatectl` and check `System clock synchronized: yes`. If it says no, see
+      [Keeping the Pi's clock right](../README.md#keeping-the-pis-clock-right) - every sign-in time
+      comes from this clock.
+- [ ] Put the Pi somewhere **physically secure** (a locked cabinet or office), on the **staff / shop
+      network, not guest Wi-Fi**.
+
+## 2. Install Docker and the app
+
+- [ ] Install Docker ([Running it](../README.md#running-it)):
+      ```bash
+      curl -fsSL https://get.docker.com | sh
+      sudo usermod -aG docker $USER      # then log out and back in
+      ```
+- [ ] Get the app:
+      ```bash
+      git clone https://github.com/thaylin/soarin-timesheet.git
+      cd soarin-timesheet
+      ```
+- [ ] Create `.env` with a **long random database password** (never commit or share this file):
+      ```bash
+      cp .env.example .env
+      sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+      chmod 600 .env
+      ```
+- [ ] Make sure `.env` has **no** `SPRING_PROFILES_ACTIVE=demo` (that adds fake students).
+
+## 3. Low-memory Pi only (1 GB RAM)
+
+- [ ] `cp docker-compose.override.example.yml docker-compose.override.yml`
+      ([details](../README.md#pi-with-only-1-gb-of-ram)). Skip on 2 GB+.
+
+## 4. Start it
+
+- [ ] `docker compose up -d --build` (the first build takes 10-15 minutes on a Pi).
+- [ ] `docker compose ps` lists **db**, **app** and **proxy** as running.
+- [ ] On another computer, `http://<pi-address>:8080/` shows the kiosk page ("Ready").
+
+## 5. HTTPS: encrypt the admin area
+
+Do this **before** creating any accounts, so even the first password travels encrypted.
+Details: [HTTPS for the admin area](../README.md#https-for-the-admin-area).
+
+- [ ] On the Pi: `scripts/setup-https.sh` - it should end with **"HTTPS is ON and working."**
+- [ ] Write down the **fingerprint** it prints (first and last few characters are enough):
+      ______________________
+- [ ] On **your** computer, install the certificate from `http://<pi-address>/soarin-https.crt`
+      ([steps per device](../README.md#installing-the-certificate-on-a-device)). On Windows choose
+      **Trusted Root Certification Authorities** - not "automatically select".
+- [ ] Restart the browser, open **`https://<pi-address>/admin`** (no `:8080`!) - padlock, no warning.
+
+## 6. Accounts
+
+- [ ] At `https://<pi-address>/admin`, create the **first admin account** straight away (whoever
+      opens it first gets to create it). Password: 12+ characters, kept somewhere safe.
+- [ ] **Accounts → Add account** for every other adult - **one account per person**, never shared.
+      Coaches/teachers who manage things: **Admin**. Others who only need to look: **Mentor**
+      (read-only, can't download exports).
+- [ ] Make sure **at least two people** have Admin accounts (so a forgotten password isn't a lock-out).
+- [ ] Each of them installs the certificate on the devices they'll use (step 5).
+
+## 7. Set up the season and roster
+
+- [ ] **Groups → Add group** for each group (e.g. Build, Programming) with its required hours
+      ([Groups and the season](../README.md#groups-and-the-season)).
+- [ ] **Settings:** set the **season** name and dates.
+- [ ] **Settings:** decide the two kiosk switches -
+  - [ ] *Show season progress on the kiosk* (off by default; anyone nearby can see it).
+  - [ ] *Sign in by typing a full name* (on by default; turn off if badges are always available -
+        see [Signing in by name](../README.md#signing-in-by-name)).
+- [ ] **Students:** add the roster - **Import CSV** for a spreadsheet
+      ([format](../README.md#importing-a-roster-from-csv)), or **Add student → Save and add another**
+      to scan badges one after another.
+- [ ] Tick each student's **groups** (on their Edit page, or Groups → Members).
+- [ ] **Mentors → Add mentor** for adults who'll scan in at the kiosk (if you track mentor time).
+- [ ] **Forms → Manage forms** - add the forms you track (Safety Quiz, Consent and Release, ...).
+
+## 8. The kiosk computer
+
+Details: [Setting up the kiosk computer](../README.md#setting-up-the-kiosk-computer).
+
+- [ ] Plug in the barcode scanner; scanning into a text editor should type the ID and a new line.
+- [ ] On the kiosk computer, logged in as its normal desktop user:
+      ```bash
+      curl -fsSL https://raw.githubusercontent.com/thaylin/soarin-timesheet/main/scripts/setup-kiosk-autostart.sh -o setup-kiosk.sh
+      bash setup-kiosk.sh --no-blank http://<pi-address>:8080/
+      ```
+- [ ] Reboot it: the kiosk opens full-screen by itself. (The kiosk needs **no** certificate.)
+
+## 9. Backups
+
+Details: [Backups and restore](../README.md#backups-and-restore).
+
+- [ ] Run `scripts/backup.sh` once by hand - it should say **"Backup OK"**.
+- [ ] Nightly backups: `crontab -e` and add (use your real folder path):
+      ```cron
+      30 2 * * * cd /home/<user>/soarin-timesheet && scripts/backup.sh >> backups/backup.log 2>&1
+      ```
+      (The user must be in the `docker` group - step 2 - or put it in `sudo crontab -e` instead.)
+- [ ] Next morning: `tail backups/backup.log` shows last night's "Backup OK".
+- [ ] Decide who copies backups **off the Pi** to the USB drive, and how often (weekly is good):
+      `rsync -a backups/ /media/<user>/<USB-NAME>/soarin/`. Keep that drive locked away - it's a
+      full copy of student records.
+- [ ] **Test a restore** once (on a spare computer if possible -
+      [Testing your backups](../README.md#testing-your-backups)).
+
+## 10. Dry run before the first real session
+
+- [ ] Scan a badge → **green "Signed IN"**, first name + last initial, today's hours.
+- [ ] Scan again straight away → **amber "Already signed in"** (the 60-second rule).
+- [ ] After a minute, scan → **blue "Signed OUT"**.
+- [ ] Scan a badge that isn't on the roster → **red "Not recognized"**.
+- [ ] Type a student's full name (if name entry is on) → "Signed IN", and their timesheet shows **by name**.
+- [ ] **Timesheets** shows the test entries; **Reports → Team time → Download CSV** opens in Excel.
+- [ ] The next day: anyone left signed in was signed out at midnight and appears under
+      **Timesheets → Needs review**.
+- [ ] Delete the test entries (student's **Timesheet → Delete**, with a reason).
+
+## 11. Security and privacy check
+
+- [ ] **No port forwarding** to the Pi on the router - the app is for the shop network only.
+- [ ] Admins sign in only at `https://...` (plain `http://...:8080/admin` redirects there anyway).
+- [ ] Nobody shares accounts; when an adult leaves, **Accounts → Deactivate** their account.
+- [ ] When a student leaves: **Deactivate** them (their history is kept) and **Remove photo** if
+      they had one.
+- [ ] Ask the school's **privacy / FERPA contact** to read
+      [Privacy and FERPA](../README.md#privacy-and-ferpa) and agree to it - especially the two kiosk
+      switches, kiosk notices, profile pictures, and how long to keep records of students who leave.
+- [ ] Put a monthly reminder to update the Pi: `sudo apt update && sudo apt full-upgrade -y`.
+
+## Sign-off
+
+| Item | Done by | Date |
+|---|---|---|
+| Pi set up, fixed address, clock OK | | |
+| App running, HTTPS on | | |
+| Admin accounts created (2+ admins) | | |
+| Season, groups, roster, forms entered | | |
+| Kiosk computer working | | |
+| Nightly backups running, restore tested | | |
+| Dry run passed | | |
+| Privacy contact has reviewed | | |
+
+---
+
+## Updating an existing install
+
+Each update's pull request on GitHub says if anything extra is needed. Normally:
+
+- [ ] `cd ~/soarin-timesheet` (wherever it was cloned)
+- [ ] `scripts/backup.sh` - always take a backup first
+- [ ] `git pull`
+- [ ] `docker compose up -d --build` (a few minutes; the kiosk is down for about a minute, so do it
+      outside shop hours)
+- [ ] `docker compose ps` - **db**, **app** and **proxy** running
+- [ ] Open the kiosk page and the admin area to check
+
+Database changes run by themselves when the app starts. If something goes wrong:
+`docker compose logs app --tail 100` shows the error - send that to whoever maintains the code.
+The backup from the first step can be restored with `scripts/restore.sh`
+([Restore a backup](../README.md#restore-a-backup)).
