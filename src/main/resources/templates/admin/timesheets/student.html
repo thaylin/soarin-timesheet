@@ -18,7 +18,8 @@
     </th:block>
 
     <div class="title-row">
-        <h1>Timesheet: <span th:text="${s.firstName} + ' ' + ${s.lastName}">Ada Lovelace</span></h1>
+        <h1 class="with-photo"><img sec:authorize="hasRole('ADMIN')" th:if="${hasPhoto}" class="thumb large" th:src="@{/admin/people/{id}/photo(id=${s.id})}" alt="">
+            Timesheet: <span th:text="${s.firstName} + ' ' + ${s.lastName}">Ada Lovelace</span></h1>
         <div class="actions" sec:authorize="hasRole('ADMIN')">
             <a class="button primary" th:href="@{/admin/students/{id}/timesheet/new(id=${s.id})}">Add missed entry</a>
             <!-- Individual time report: this student's entries for the range shown below. -->

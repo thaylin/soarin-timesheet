@@ -35,12 +35,13 @@ spring:
   flyway:
     enabled: true
 
-  # Admin CSV uploads: a roster of a few hundred students is a few kilobytes, so 1 MB is plenty
-  # and stops someone uploading something huge by mistake.
+  # Admin uploads: roster CSVs are a few kilobytes; profile photos straight from a phone are
+  # typically 2-5 MB (the app shrinks them to ~30 KB before storing). 5 MB per file is plenty and
+  # stops someone uploading something huge by mistake.
   servlet:
     multipart:
-      max-file-size: 1MB
-      max-request-size: 1MB
+      max-file-size: 5MB
+      max-request-size: 6MB
 
 server:
   port: 8080

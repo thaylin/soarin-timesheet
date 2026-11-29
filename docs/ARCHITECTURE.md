@@ -62,11 +62,12 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
 | `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport` | Team time, daily attendance, roster and individual reports; safe CSV export. |
 | `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups and their required hours. |
 | `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
+| `photos` | `StudentPhoto`, `StudentPhotoRepository`, `PhotoService`, `ExifOrientation`, `PhotoException` | Profile pictures (admin-only): checks, shrinks and strips uploaded photos, stores them. |
 
 > `student` also holds **mentors who scan in** (`PersonKind.MENTOR`, migration V7) - see
 > "Mentor time" in section 7 before writing anything that lists or counts students.
@@ -155,8 +156,9 @@ The full, commented schema is in
 [`V3__optimistic_locking.sql`](../src/main/resources/db/migration/V3__optimistic_locking.sql),
 [`V4__time_entry_audit.sql`](../src/main/resources/db/migration/V4__time_entry_audit.sql) and
 [`V5__groups_and_season.sql`](../src/main/resources/db/migration/V5__groups_and_season.sql),
-[`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql) and
-[`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql).
+[`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql),
+[`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql) and
+[`V8__profile_photos.sql`](../src/main/resources/db/migration/V8__profile_photos.sql).
 
 ```
 form_type (V6)                          student_form (V6) - a row = "turned in"
@@ -177,6 +179,17 @@ name              varchar(60)      group_id    FK → student_group  season_star
   (unique, ignoring case)            (ON DELETE CASCADE)           kiosk_shows_season_progress  boolean (default false)
 required_minutes  integer          PK (student_id, group_id)       version                      integer
 version, created_at, updated_at
+```
+
+```
+student_photo (V8 - at most one per student or mentor; admin-only)
+───────────────────────────────────────────────
+student_id    bigint PK, FK → student.id (ON DELETE CASCADE)
+content       bytea         the small JPEG itself (≤ 400 px, metadata stripped, ~20-40 KB)
+content_type  varchar(30)   always image/jpeg today
+width, height integer       of the stored JPEG
+uploaded_by   varchar(50)   admin username
+uploaded_at   timestamptz
 ```
 
 A student can be in several groups (`Student.groups`, `@ManyToMany`); their requirement is the
@@ -337,6 +350,8 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `admin/FormsAdminTest` | Integration (HTTP) | Grid render + save (filter kept), garbled cells, CSV (formula-looking form name in header neutralized), manage form types (incl. unreadable order), delete in use refused, student page summary, mentors read-only. |
 | `admin/GroupsAndSettingsAdminTest` | Integration (HTTP) | Group CRUD, group checkboxes (incl. untick-all), CSV import keeps groups, season + kiosk settings, Required shop time page and exact CSV, mentor view-only. |
 | `admin/MentorAccessTest` | Integration (HTTP) | Mentors: every read-only page 200; edit pages, accounts and all CSVs 403; every change (POST) 403 and nothing changes; own password change works; admin-only buttons hidden. |
+| `photos/PhotoProcessingTest` | Unit | Shrinks big photos to 400 px (keeps small ones), transparency → white, EXIF/GPS removed, phone photos marked as rotated turned upright (both byte orders; broken EXIF ignored), GIF/text/empty/truncated files refused, a huge "decompression bomb" PNG refused before decoding. |
+| `admin/PhotoAdminTest` | Integration (HTTP) | Upload → JPEG ≤ 400 px + edit page, replace, remove, friendly error for non-photos, mentor photos return to the mentor page, unknown person 404, no photo box on Add pages, thumbnails for admins, mentor logins 403 and no photo links, kiosk (signed out) can't fetch. |
 | `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
 | `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
 | `timelog/TimesheetCorrectionServiceTest` | Integration | Fix/confirm auto-closed entries, add missed entries (counted at the kiosk), every rule (order, future, 24 h, overlap, reason, open entries), delete keeps history, audit rows, fall-back DST night. |
@@ -499,7 +514,25 @@ chosen range, so it lives in `SeasonService.requirementReport` (with `season/Req
 empty unless the Settings switch is on, the season is under way, and the student has a
 requirement. Anything else added to the kiosk must follow the same opt-in, minimal approach.
 
-### Profile pictures (`+`, admin only)
+### Profile pictures (already built, admin only)
 
-Store files on a Docker volume (not in git) and a path column on `student` (new migration).
-Show them only in the admin area, not on the kiosk.
+- `PhotoAdminController` has three URLs under `/admin/people/{id}/photo` (view, upload, delete).
+  They are **not** in `SecurityConfig.MENTOR_READABLE_PAGES`, so only admins reach them; the
+  list/timesheet templates hide the `<img>` from mentors with `sec:authorize` as well, so mentor
+  pages don't even contain a broken image.
+- `PhotoService.process` does all the checking: JPEG/PNG only (by content, not file name),
+  refuses anything over 50 megapixels *before* decoding it (a tiny file can claim a huge size
+  and exhaust the Pi's memory), shrinks to 400 px, flattens transparency onto white and
+  re-encodes as JPEG **without metadata** - that is what removes GPS location from phone photos.
+  Because that also drops the EXIF "Orientation" tag phones use for portrait shots,
+  `ExifOrientation` reads that one tag first and turns the pixels to match.
+  The original upload is never stored.
+- **Design decision: photos are stored in the database** (`student_photo.content`, `bytea`),
+  not as files on a Docker volume as first planned. At ~30 KB each, a whole team is a few MB;
+  keeping them in PostgreSQL means `scripts/backup.sh` / `restore.sh` already include them,
+  there's no second volume to forget when moving to a new Pi, and deleting a person can't leave
+  orphan files. If photos ever become large or numerous, revisit this.
+- Upload size limits are in `application.yml` (`spring.servlet.multipart`, 5 MB per file);
+  a bigger file gets the friendly "413" message on `error.html`.
+- The `?v=<upload time>` on the edit page's `<img>` URL makes the browser fetch a new photo
+  immediately after a replace.

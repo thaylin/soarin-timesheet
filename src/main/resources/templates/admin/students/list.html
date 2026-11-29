@@ -36,6 +36,7 @@
     <table th:unless="${#lists.isEmpty(students)}">
         <thead>
         <tr>
+            <th sec:authorize="hasRole('ADMIN')" class="thumb-cell"></th>
             <th>Last name</th>
             <th>First name</th>
             <th>Student ID</th>
@@ -46,6 +47,7 @@
         </thead>
         <tbody>
         <tr th:each="s : ${students}" th:classappend="${s.active} ? '' : 'inactive'">
+            <td sec:authorize="hasRole('ADMIN')" class="thumb-cell"><img th:if="${withPhoto.contains(s.id)}" class="thumb" th:src="@{/admin/people/{id}/photo(id=${s.id})}" alt=""></td>
             <td th:text="${s.lastName}">Lovelace</td>
             <td th:text="${s.firstName}">Ada</td>
             <td class="mono" th:text="${s.studentNumber}">123456</td>

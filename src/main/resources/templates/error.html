@@ -16,6 +16,7 @@
     <h1 th:switch="${status}">
         <span th:case="404">Page not found</span>
         <span th:case="403">You don't have access to this page</span>
+        <span th:case="413">That file is too big (the limit is 5 MB) - go back and choose a smaller one</span>
         <span th:case="*">Something went wrong</span>
     </h1>
     <p th:text="'Error ' + ${status}">Error 500</p>

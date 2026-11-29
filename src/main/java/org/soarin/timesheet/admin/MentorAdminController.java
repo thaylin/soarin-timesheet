@@ -2,6 +2,7 @@ package org.soarin.timesheet.admin;
 
 import jakarta.validation.Valid;
 import java.security.Principal;
+import org.soarin.timesheet.photos.PhotoService;
 import org.soarin.timesheet.student.PersonKind;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentDetails;
@@ -44,16 +45,20 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class MentorAdminController {
 
     private final StudentService people;
+    private final PhotoService photos;
 
-    public MentorAdminController(StudentService people) {
+    public MentorAdminController(StudentService people, PhotoService photos) {
         this.people = people;
+        this.photos = photos;
     }
 
     @GetMapping
     public String list(@RequestParam(name = "q", required = false) String query,
                        @RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show,
                        Model model) {
-        model.addAttribute("mentors", people.search(query, show, PersonKind.MENTOR));
+        java.util.List<Student> found = people.search(query, show, PersonKind.MENTOR);
+        model.addAttribute("mentors", found);
+        model.addAttribute("withPhoto", photos.idsWithPhoto(found.stream().map(Student::getId).toList()));
         model.addAttribute("q", query == null ? "" : query);
         model.addAttribute("show", show);
         return "admin/mentors/list";
@@ -91,6 +96,7 @@ public class MentorAdminController {
         details.setGroupIds(null);
         model.addAttribute("mentor", details);
         model.addAttribute("existing", mentor);
+        model.addAttribute("photo", photos.info(id).orElse(null));
         return "admin/mentors/form";
     }
 
@@ -99,6 +105,7 @@ public class MentorAdminController {
                          BindingResult errors, Principal admin, Model model, RedirectAttributes redirect) {
         Student existing = load(id);
         model.addAttribute("existing", existing);
+        model.addAttribute("photo", photos.info(id).orElse(null));
         if (errors.hasErrors()) {
             return "admin/mentors/form";
         }
