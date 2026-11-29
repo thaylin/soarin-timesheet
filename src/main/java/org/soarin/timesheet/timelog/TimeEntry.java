@@ -197,6 +197,15 @@ public class TimeEntry {
         return id;
     }
 
+    /**
+     * The optimistic-lock counter. The admin edit page sends it back with the form so
+     * {@code TimesheetCorrectionService} can tell if someone else changed the entry after the page
+     * was opened. Read-only - Hibernate manages it.
+     */
+    public int getVersion() {
+        return version;
+    }
+
     public Student getStudent() {
         return student;
     }

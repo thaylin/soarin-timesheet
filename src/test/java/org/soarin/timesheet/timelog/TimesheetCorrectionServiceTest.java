@@ -68,7 +68,7 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             TimeEntry entry = autoClosedEntry();
             assertThat(entry.isNeedsReview()).isTrue();
 
-            corrections.editEntry(entry.getId(), local("2026-11-14T16:00"), local("2026-11-14T20:30"),
+            corrections.editEntry(entry.getId(), entry.getVersion(), local("2026-11-14T16:00"), local("2026-11-14T20:30"),
                     "Left at 8:30 per Coach S.", "chris");
 
             TimeEntry fixed = reload(entry);
@@ -115,7 +115,7 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
         void savingUnchangedTimesIsRejectedAndPointsToConfirm() {
             TimeEntry entry = autoClosedEntry();
 
-            assertThatThrownBy(() -> corrections.editEntry(entry.getId(), local("2026-11-14T16:00"),
+            assertThatThrownBy(() -> corrections.editEntry(entry.getId(), entry.getVersion(), local("2026-11-14T16:00"),
                     local("2026-11-15T00:00"), "no change", "chris"))
                     .isInstanceOf(TimesheetException.class).hasMessageContaining("Confirm");
         }
@@ -246,7 +246,7 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             setNow("2026-01-15T19:00");
             TimeEntry open = allEntries().get(0);
 
-            corrections.editEntry(open.getId(), local("2026-01-15T15:00"), local("2026-01-15T18:00"), "Forgot to scan out", "chris");
+            corrections.editEntry(open.getId(), open.getVersion(), local("2026-01-15T15:00"), local("2026-01-15T18:00"), "Forgot to scan out", "chris");
 
             TimeEntry closed = reload(open);
             assertThat(closed.isOpen()).isFalse();
@@ -261,7 +261,7 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             kiosk.scan("1001");
             TimeEntry open = allEntries().get(0);
 
-            corrections.editEntry(open.getId(), local("2026-01-15T15:00"), null, "Arrived 15:00, scanned late", "chris");
+            corrections.editEntry(open.getId(), open.getVersion(), local("2026-01-15T15:00"), null, "Arrived 15:00, scanned late", "chris");
 
             TimeEntry fixed = reload(open);
             assertThat(fixed.isOpen()).isTrue();
@@ -273,7 +273,7 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             setNow("2026-01-15T20:00");
             TimeEntry done = corrections.addEntry(ada.getId(), local("2026-01-15T15:00"), local("2026-01-15T17:00"), "added", "chris");
 
-            assertThatThrownBy(() -> corrections.editEntry(done.getId(), local("2026-01-15T15:00"), null, "reopen", "chris"))
+            assertThatThrownBy(() -> corrections.editEntry(done.getId(), done.getVersion(), local("2026-01-15T15:00"), null, "reopen", "chris"))
                     .isInstanceOf(TimesheetException.class).hasMessageContaining("sign-out time");
         }
 
@@ -285,8 +285,58 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             setNow("2026-01-15T09:00");
             TimeEntry leftOver = allEntries().get(0);
 
-            assertThatThrownBy(() -> corrections.editEntry(leftOver.getId(), local("2026-01-14T14:00"), null,
+            assertThatThrownBy(() -> corrections.editEntry(leftOver.getId(), leftOver.getVersion(), local("2026-01-14T14:00"), null,
                     "fix start", "chris")).isInstanceOf(TimesheetException.class).hasMessageContaining("started today");
+        }
+    }
+
+    /**
+     * Two admins open the same entry; the first saves; the second saves later from their now
+     * out-of-date page. The second save must be refused rather than overwrite the first
+     * (Codex review on PR #6). The "version" is what the edit page sends back.
+     */
+    @Nested
+    class StaleForms {
+
+        @Test
+        void anEditFromAPageOpenedBeforeAnotherAdminSavedIsRefused() {
+            TimeEntry entry = autoClosedEntry();
+            int versionShownOnBothPages = entry.getVersion();
+
+            corrections.editEntry(entry.getId(), versionShownOnBothPages, local("2026-11-14T16:00"),
+                    local("2026-11-14T20:30"), "Admin A: left at 8:30", "alice");
+
+            assertThatThrownBy(() -> corrections.editEntry(entry.getId(), versionShownOnBothPages,
+                    local("2026-11-14T16:00"), local("2026-11-14T18:00"), "Admin B: left at 6", "bob"))
+                    .isInstanceOf(StaleEntryException.class);
+            assertThat(reload(entry).getSignedOutAt()).isEqualTo(newYork("2026-11-14T20:30"));
+            assertThat(audits.findByTimeEntryIdOrderByCreatedAtDescIdDesc(entry.getId())).hasSize(1);
+        }
+
+        @Test
+        void aKioskScanAfterThePageWasOpenedAlsoMakesItStale() {
+            setNow("2026-01-15T15:00");
+            kiosk.scan("1001");
+            TimeEntry open = allEntries().get(0);
+            int versionOnPage = open.getVersion();
+            setNow("2026-01-15T17:00");
+            kiosk.scan("1001"); // signed out at the kiosk while the admin had the page open
+
+            assertThatThrownBy(() -> corrections.editEntry(open.getId(), versionOnPage, local("2026-01-15T15:00"),
+                    local("2026-01-15T16:00"), "fix", "chris")).isInstanceOf(StaleEntryException.class);
+            assertThat(reload(open).getSignedOutAt()).isEqualTo(newYork("2026-01-15T17:00"));
+        }
+
+        @Test
+        void aDeleteFromAStalePageIsRefused() {
+            TimeEntry entry = autoClosedEntry();
+            int versionOnPage = entry.getVersion();
+            corrections.editEntry(entry.getId(), versionOnPage, local("2026-11-14T16:00"),
+                    local("2026-11-14T20:30"), "Left at 8:30", "alice");
+
+            assertThatThrownBy(() -> corrections.deleteEntry(entry.getId(), versionOnPage, "duplicate?", "bob"))
+                    .isInstanceOf(StaleEntryException.class);
+            assertThat(entries.findById(entry.getId())).isPresent();
         }
     }
 
@@ -299,7 +349,7 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             TimeEntry entry = corrections.addEntry(ada.getId(), local("2026-01-15T15:00"), local("2026-01-15T17:00"),
                     "added by mistake", "chris");
 
-            corrections.deleteEntry(entry.getId(), "Wrong student", "pat");
+            corrections.deleteEntry(entry.getId(), entry.getVersion(), "Wrong student", "pat");
 
             assertThat(entries.findById(entry.getId())).isEmpty();
             List<TimeEntryAudit> history = audits.findByTimeEntryIdOrderByCreatedAtDescIdDesc(entry.getId());
@@ -318,14 +368,14 @@ class TimesheetCorrectionServiceTest extends IntegrationTest {
             TimeEntry entry = corrections.addEntry(ada.getId(), local("2026-01-15T15:00"), local("2026-01-15T17:00"),
                     "added", "chris");
 
-            assertThatThrownBy(() -> corrections.deleteEntry(entry.getId(), "", "chris"))
+            assertThatThrownBy(() -> corrections.deleteEntry(entry.getId(), entry.getVersion(), "", "chris"))
                     .isInstanceOf(TimesheetException.class);
             assertThat(entries.findById(entry.getId())).isPresent();
         }
 
         @Test
         void missingEntryIsReported() {
-            assertThatThrownBy(() -> corrections.deleteEntry(999_999L, "reason here", "chris"))
+            assertThatThrownBy(() -> corrections.deleteEntry(999_999L, 0, "reason here", "chris"))
                     .isInstanceOf(TimesheetException.class).hasMessageContaining("not found");
         }
     }

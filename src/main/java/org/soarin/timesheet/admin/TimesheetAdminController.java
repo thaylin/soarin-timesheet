@@ -7,6 +7,7 @@ import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentException;
 import org.soarin.timesheet.student.StudentService;
 import org.soarin.timesheet.time.ShopCalendar;
+import org.soarin.timesheet.timelog.StaleEntryException;
 import org.soarin.timesheet.timelog.TimeEntry;
 import org.soarin.timesheet.timelog.TimesheetCorrectionService;
 import org.soarin.timesheet.timelog.TimesheetException;
@@ -139,24 +140,26 @@ public class TimesheetAdminController {
     @GetMapping("/admin/timesheets/entries/{id}")
     public String editEntryForm(@PathVariable long id, Model model) {
         TimeEntry entry = loadEntry(id);
-        TimeEntryForm form = new TimeEntryForm();
-        // Pre-fill in shop-local time, to the minute (that's what the time inputs show).
-        form.setSignedIn(calendar.toShopTime(entry.getSignedInAt()).truncatedTo(ChronoUnit.MINUTES));
-        if (!entry.isOpen()) {
-            form.setSignedOut(calendar.toShopTime(entry.getSignedOutAt()).truncatedTo(ChronoUnit.MINUTES));
-        }
-        return showEditForm(entry, form, model);
+        return showEditForm(entry, formFor(entry), model);
     }
 
+    /**
+     * Saves an edit. The form carries the entry's version from when the page was opened; if the
+     * entry changed since (another admin, a scan, the midnight job), the service refuses and we send
+     * the admin back to a fresh edit page showing the current times.
+     */
     @PostMapping("/admin/timesheets/entries/{id}")
     public String editEntry(@PathVariable long id, @ModelAttribute("form") TimeEntryForm form,
                             Principal admin, Model model, RedirectAttributes redirect) {
         TimeEntry entry = loadEntry(id);
         try {
-            TimeEntry saved = corrections.editEntry(id, form.getSignedIn(), form.getSignedOut(),
-                    form.getReason(), admin.getName());
+            TimeEntry saved = corrections.editEntry(id, versionOrStale(form.getVersion()), form.getSignedIn(),
+                    form.getSignedOut(), form.getReason(), admin.getName());
             redirect.addFlashAttribute("message", "Entry updated.");
             return redirectToTimesheet(entry.getStudent().getId(), calendar.shopDate(saved.getSignedInAt()));
+        } catch (StaleEntryException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/admin/timesheets/entries/" + id;
         } catch (TimesheetException e) {
             model.addAttribute("error", e.getMessage());
             return showEditForm(entry, form, model);
@@ -164,21 +167,21 @@ public class TimesheetAdminController {
     }
 
     @PostMapping("/admin/timesheets/entries/{id}/delete")
-    public String deleteEntry(@PathVariable long id, @RequestParam(name = "deleteReason", required = false) String reason,
+    public String deleteEntry(@PathVariable long id,
+                              @RequestParam(name = "deleteReason", required = false) String reason,
+                              @RequestParam(name = "version", required = false) Integer version,
                               Principal admin, Model model, RedirectAttributes redirect) {
         TimeEntry entry = loadEntry(id);
         try {
-            corrections.deleteEntry(id, reason, admin.getName());
+            corrections.deleteEntry(id, versionOrStale(version), reason, admin.getName());
             redirect.addFlashAttribute("message", "Entry deleted. Its history is kept below.");
             return redirectToTimesheet(entry);
+        } catch (StaleEntryException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/admin/timesheets/entries/" + id;
         } catch (TimesheetException e) {
             model.addAttribute("error", e.getMessage());
-            TimeEntryForm form = new TimeEntryForm();
-            form.setSignedIn(calendar.toShopTime(entry.getSignedInAt()).truncatedTo(ChronoUnit.MINUTES));
-            if (!entry.isOpen()) {
-                form.setSignedOut(calendar.toShopTime(entry.getSignedOutAt()).truncatedTo(ChronoUnit.MINUTES));
-            }
-            return showEditForm(entry, form, model);
+            return showEditForm(entry, formFor(entry), model);
         }
     }
 
@@ -194,6 +197,25 @@ public class TimesheetAdminController {
     }
 
     // ---- helpers ---------------------------------------------------------------------------
+
+    /** The edit form pre-filled from the entry: shop-local times to the minute, plus its version. */
+    private TimeEntryForm formFor(TimeEntry entry) {
+        TimeEntryForm form = new TimeEntryForm();
+        form.setSignedIn(calendar.toShopTime(entry.getSignedInAt()).truncatedTo(ChronoUnit.MINUTES));
+        if (!entry.isOpen()) {
+            form.setSignedOut(calendar.toShopTime(entry.getSignedOutAt()).truncatedTo(ChronoUnit.MINUTES));
+        }
+        form.setVersion(entry.getVersion());
+        return form;
+    }
+
+    /** A form without a version can't prove it's up to date, so treat it as stale. */
+    private static int versionOrStale(Integer version) {
+        if (version == null) {
+            throw new StaleEntryException();
+        }
+        return version;
+    }
 
     private String showEditForm(TimeEntry entry, TimeEntryForm form, Model model) {
         model.addAttribute("entry", entry);

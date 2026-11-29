@@ -39,6 +39,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Each method row-locks the student first ({@link StudentRepository#findByIdForUpdate}), the
  * same lock the kiosk takes. So a correction and a kiosk scan for the same student wait for each
  * other instead of interleaving. {@code TimeEntry}'s optimistic lock is a second safety net.
+ * Edits and deletes also carry the entry's version from when the admin opened the page, so a save
+ * from an out-of-date page is refused ({@link StaleEntryException}) instead of overwriting a change
+ * someone else made in the meantime.
  *
  * <p>Log lines name the admin and internal ids only - never student names or student IDs.
  */
@@ -100,17 +103,21 @@ public class TimesheetCorrectionService {
     /**
      * Changes an entry's times (e.g. sets the real sign-out time of a midnight auto sign-out).
      *
-     * @param signedOut the new sign-out time, or {@code null} to leave the entry open - allowed
-     *                  only for the student's current entry that started today
+     * @param expectedVersion the entry's {@link TimeEntry#getVersion() version} when the admin opened
+     *                        the edit page; if it has changed since, the edit is refused with
+     *                        {@link StaleEntryException} instead of overwriting someone else's change
+     * @param signedOut       the new sign-out time, or {@code null} to leave the entry open - allowed
+     *                        only for the student's current entry that started today
      */
     @Transactional
-    public TimeEntry editEntry(long entryId, LocalDateTime signedIn, LocalDateTime signedOut,
+    public TimeEntry editEntry(long entryId, int expectedVersion, LocalDateTime signedIn, LocalDateTime signedOut,
                                String reason, String actorUsername) {
         String why = requireReason(reason);
         if (signedIn == null) {
             throw new TimesheetException("Enter a sign-in time.");
         }
         TimeEntry entry = lockAndLoad(entryId);
+        requireUnchangedSince(entry, expectedVersion);
         Instant now = clock.instant();
         Instant in = calendar.atShopTime(signedIn);
         Instant out = signedOut == null ? null : calendar.atShopTime(signedOut);
@@ -139,11 +146,17 @@ public class TimesheetCorrectionService {
         return entry;
     }
 
-    /** Removes an entry recorded by mistake. Its history (including what it was) is kept. */
+    /**
+     * Removes an entry recorded by mistake. Its history (including what it was) is kept.
+     *
+     * @param expectedVersion as for {@link #editEntry}: refuses to delete an entry someone else
+     *                        changed after the page was opened
+     */
     @Transactional
-    public void deleteEntry(long entryId, String reason, String actorUsername) {
+    public void deleteEntry(long entryId, int expectedVersion, String reason, String actorUsername) {
         String why = requireReason(reason);
         TimeEntry entry = lockAndLoad(entryId);
+        requireUnchangedSince(entry, expectedVersion);
         record(entry, AuditAction.DELETED, Times.of(entry), null, why, actorUsername, clock.instant());
         entries.delete(entry);
         log.info("Admin '{}' deleted time entry {} (student id {})", actorUsername, entryId,
@@ -169,6 +182,21 @@ public class TimesheetCorrectionService {
     }
 
     // ---- rules -----------------------------------------------------------------------------
+
+    /**
+     * Refuses a change made from a page that is out of date.
+     *
+     * <p>Why this is needed on top of the row lock and {@code @Version}: those protect against two
+     * saves happening <em>at the same moment</em>. But if admin A and admin B both open the edit page,
+     * A saves, and B saves a minute later, B's request loads the entry fresh (already including A's
+     * change), so neither protection notices - B would silently overwrite A. The edit page therefore
+     * sends back the version it showed; after taking the lock we compare it with the current one.
+     */
+    private static void requireUnchangedSince(TimeEntry entry, int expectedVersion) {
+        if (entry.getVersion() != expectedVersion) {
+            throw new StaleEntryException();
+        }
+    }
 
     private void checkCompleteEntry(Instant in, Instant out, Instant now) {
         if (!out.isAfter(in)) {

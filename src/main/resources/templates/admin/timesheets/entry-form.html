@@ -23,6 +23,9 @@
     <!-- datetime-local inputs send e.g. 2026-11-28T15:30, in shop (New York) time. -->
     <form th:action="${entry} ? @{/admin/timesheets/entries/{id}(id=${entry.id})} : @{/admin/students/{id}/timesheet(id=${student.id})}"
           th:object="${form}" method="post" class="stack">
+        <!-- Edit only: the version of the entry this page showed. If someone else changes the entry
+             before this form is saved, the save is refused instead of overwriting their change. -->
+        <input th:if="${entry}" type="hidden" th:field="*{version}">
         <label>Signed in
             <input type="datetime-local" th:field="*{signedIn}" required>
         </label>
@@ -43,6 +46,7 @@
         <p>Only for entries recorded by mistake. The deletion (and what the entry was) stays in the
             change history.</p>
         <form th:action="@{/admin/timesheets/entries/{id}/delete(id=${entry.id})}" method="post" class="stack-inline">
+            <input type="hidden" name="version" th:value="${entry.version}">
             <input type="text" name="deleteReason" required minlength="3" maxlength="500"
                    placeholder="Reason, e.g. Scanned the wrong badge" aria-label="Reason for deleting">
             <button type="submit" class="danger">Delete entry</button>

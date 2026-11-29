@@ -22,6 +22,20 @@ public class TimeEntryForm {
 
     private String reason;
 
+    /**
+     * Edit only: the entry's version when the page was opened (a hidden field). Lets the service
+     * refuse the save if someone else changed the entry in the meantime.
+     */
+    private Integer version;
+
+    public Integer getVersion() {
+        return version;
+    }
+
+    public void setVersion(Integer version) {
+        this.version = version;
+    }
+
     public LocalDateTime getSignedIn() {
         return signedIn;
     }

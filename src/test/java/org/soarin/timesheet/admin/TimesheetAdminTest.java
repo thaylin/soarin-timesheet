@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -103,6 +104,7 @@ class TimesheetAdminTest extends IntegrationTest {
 
         // datetime-local inputs send values like 2026-11-14T20:30
         mvc.perform(post("/admin/timesheets/entries/" + entry.getId()).with(CHRIS).with(csrf())
+                        .param("version", String.valueOf(entry.getVersion()))
                         .param("signedIn", "2026-11-14T16:00")
                         .param("signedOut", "2026-11-14T20:30")
                         .param("reason", "Left at 8:30"))
@@ -118,6 +120,7 @@ class TimesheetAdminTest extends IntegrationTest {
         TimeEntry entry = autoClosedEntry();
 
         mvc.perform(post("/admin/timesheets/entries/" + entry.getId()).with(CHRIS).with(csrf())
+                        .param("version", String.valueOf(entry.getVersion()))
                         .param("signedIn", "2026-11-14T16:00")
                         .param("signedOut", "2026-11-14T15:00")
                         .param("reason", "typo"))
@@ -158,15 +161,52 @@ class TimesheetAdminTest extends IntegrationTest {
     void deleteNeedsAReason() throws Exception {
         TimeEntry entry = autoClosedEntry();
 
-        mvc.perform(post("/admin/timesheets/entries/" + entry.getId() + "/delete").with(CHRIS).with(csrf()))
+        mvc.perform(post("/admin/timesheets/entries/" + entry.getId() + "/delete").with(CHRIS).with(csrf())
+                        .param("version", String.valueOf(entry.getVersion())))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("reason")));
         assertThat(entries.findById(entry.getId())).isPresent();
 
         mvc.perform(post("/admin/timesheets/entries/" + entry.getId() + "/delete").with(CHRIS).with(csrf())
+                        .param("version", String.valueOf(entry.getVersion()))
                         .param("deleteReason", "Scanned the wrong badge"))
                 .andExpect(redirectedUrl("/admin/students/" + ada.getId() + "/timesheet"));
         assertThat(entries.findById(entry.getId())).isEmpty();
+    }
+
+    /** Two admins open the same entry; the second save comes from an out-of-date page and is refused. */
+    @Test
+    void aSecondAdminSavingFromAnOutOfDatePageIsSentBackToTheCurrentTimes() throws Exception {
+        TimeEntry entry = autoClosedEntry();
+        createAdmin("pat");
+        String versionOnBothPages = String.valueOf(entry.getVersion());
+
+        mvc.perform(post("/admin/timesheets/entries/" + entry.getId()).with(CHRIS).with(csrf())
+                        .param("version", versionOnBothPages)
+                        .param("signedIn", "2026-11-14T16:00").param("signedOut", "2026-11-14T20:30")
+                        .param("reason", "Chris: left at 8:30"))
+                .andExpect(redirectedUrl("/admin/students/" + ada.getId() + "/timesheet"));
+
+        mvc.perform(post("/admin/timesheets/entries/" + entry.getId()).with(user("pat").roles("ADMIN")).with(csrf())
+                        .param("version", versionOnBothPages)
+                        .param("signedIn", "2026-11-14T16:00").param("signedOut", "2026-11-14T18:00")
+                        .param("reason", "Pat: left at 6"))
+                .andExpect(redirectedUrl("/admin/timesheets/entries/" + entry.getId()))
+                .andExpect(flash().attribute("error", containsString("Someone else changed this entry")));
+
+        assertThat(entries.findById(entry.getId()).orElseThrow().getSignedOutAt())
+                .isEqualTo(newYork("2026-11-14T20:30"));
+    }
+
+    @Test
+    void aFormWithoutAVersionIsTreatedAsOutOfDate() throws Exception {
+        TimeEntry entry = autoClosedEntry();
+
+        mvc.perform(post("/admin/timesheets/entries/" + entry.getId()).with(CHRIS).with(csrf())
+                        .param("signedIn", "2026-11-14T16:00").param("signedOut", "2026-11-14T20:30")
+                        .param("reason", "no version"))
+                .andExpect(redirectedUrl("/admin/timesheets/entries/" + entry.getId()));
+        assertThat(entries.findById(entry.getId()).orElseThrow().isNeedsReview()).isTrue();
     }
 
     @Test
