@@ -34,6 +34,11 @@
         <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add mentor'">Save</button>
     </form>
 
+    <!-- th:block wrapper: th:replace runs before th:if on the same element, so the condition must be outside. -->
+    <th:block th:if="${existing}">
+        <section th:replace="~{admin/fragments :: photoSection(${existing.id}, ${photo})}"></section>
+    </th:block>
+
     <section th:if="${existing}" class="danger-zone">
         <h2>Kiosk access</h2>
         <form th:if="${existing.active}" th:action="@{/admin/mentors/{id}/deactivate(id=${existing.id})}" method="post">

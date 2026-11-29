@@ -40,6 +40,7 @@ no internet exposure and no external sign-in**.
 | **Groups & required hours** | Groups (e.g. Build, Programming) with required shop hours for the season; students can be in several groups. **Required shop time** report shows met / on track / behind. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
 | **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
 | **Mentor time** | Mentors scan their own badge at the kiosk; their hours appear in **Reports → Mentor time**, kept separate from every student list and report. See [Mentors](#mentors-who-scan-in). |
+| **Profile pictures** | Admins can add a photo to a student or mentor (edit page → Profile picture). Shown only to admins - in the lists, on the edit page and on the timesheet - to help put faces to names. Shrunk to 400 px with phone location data removed. Never on the kiosk or to mentor logins. See [Profile pictures](#profile-pictures). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress). It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
@@ -47,8 +48,8 @@ no internet exposure and no external sign-in**.
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
-**Not built yet:** profile pictures (marked `+` in [`key-features.md`](key-features.md)) are a
-future idea; the design leaves room for them.
+Everything in [`key-features.md`](key-features.md) is now built, including the optional
+profile pictures.
 
 ---
 
@@ -307,6 +308,26 @@ must be different from every student's ID.
 - A mentor's **badge** (here) is separate from a mentor **login** (Accounts → role Mentor). One
   person can have both, either, or neither.
 
+### Profile pictures
+
+Optional photos to help admins put faces to names. **Admins only**: mentor logins never see them
+and the kiosk can't reach them.
+
+- **Add or replace:** open the student's (or mentor's) **Edit** page → **Profile picture** →
+  choose a file → **Upload photo**. JPEG or PNG, up to 5 MB. iPhone "HEIC" photos need converting
+  to JPEG first (on the iPhone: Settings → Camera → Formats → *Most Compatible*, or just email the
+  photo to yourself, which usually converts it).
+- **What's stored:** a small copy, at most 400 px on its longest side (about 20-40 KB). Hidden
+  data such as the phone's GPS location, camera model and date taken is **removed** (portrait
+  phone photos are turned the right way up first). The original
+  file is not kept.
+- **Where it shows:** a small round picture in the **Students** and **Mentors** lists, a larger
+  one on the edit page, and next to the name at the top of their **Timesheet**.
+- **Remove:** edit page → **Remove photo**. Do this when a student leaves the team or a parent
+  asks; deactivating a student does *not* remove their photo by itself.
+- Photos live in the database (table `student_photo`), so they're included in the nightly
+  backups and come back with a restore.
+
 ### Accounts: admins and mentors
 
 **Accounts** (admins only) lists everyone who can sign in. Each account has a role:
@@ -436,6 +457,7 @@ protect it. **Please keep them when adding features.**
 | **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
 | **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
 | **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
+| **Profile pictures are admin-only and minimal.** Optional; only admins can view, upload or remove them (mentor logins get "403", the kiosk can't reach them). Stored as a small 400 px JPEG with all hidden metadata (GPS location, camera, date) stripped; the original upload is never saved. Image URLs use internal ids and are sent with `Cache-Control: no-store`. Who uploaded each photo is recorded. Remove a photo when the student leaves or a parent asks. | A photo is personally identifiable; phone photos can also reveal where a student lives. |
 | **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only during the season, only if they have a requirement. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
@@ -523,6 +545,7 @@ the image still builds for the Pi.
     │   ├── groups/     student groups and their required hours
     │   ├── forms/      kinds of form and which students have turned them in
     │   ├── season/     season settings, required shop time, kiosk season progress
+    │   ├── photos/     profile pictures: resize, strip metadata, store (admin-only)
     │   ├── account/    admin accounts, passwords, sign-in lock-out
     │   ├── admin/      admin web pages (controllers)
     │   └── demo/       fake data for the "demo" profile

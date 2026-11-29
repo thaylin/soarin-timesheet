@@ -3,6 +3,7 @@ package org.soarin.timesheet.admin;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import org.soarin.timesheet.photos.PhotoService;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentException;
 import org.soarin.timesheet.student.StudentService;
@@ -59,13 +60,15 @@ public class TimesheetAdminController {
     private final TimesheetCorrectionService corrections;
     private final StudentService students;
     private final ShopCalendar calendar;
+    private final PhotoService photos;
 
     public TimesheetAdminController(TimesheetService timesheets, TimesheetCorrectionService corrections,
-                                    StudentService students, ShopCalendar calendar) {
+                                    StudentService students, ShopCalendar calendar, PhotoService photos) {
         this.timesheets = timesheets;
         this.corrections = corrections;
         this.students = students;
         this.calendar = calendar;
+        this.photos = photos;
     }
 
     // ---- review queue ----------------------------------------------------------------------
@@ -116,6 +119,7 @@ public class TimesheetAdminController {
         }
         model.addAttribute("timesheet", timesheet);
         model.addAttribute("history", timesheets.historyOfStudent(studentId));
+        model.addAttribute("hasPhoto", photos.info(studentId).isPresent());
         return "admin/timesheets/student";
     }
 

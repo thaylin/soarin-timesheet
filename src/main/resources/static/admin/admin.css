@@ -540,3 +540,67 @@ input[type="datetime-local"] {
     border-radius: 0.35rem;
     background: #fff;
 }
+
+/* ---- Profile pictures (admin-only; see PhotoAdminController) ----------------------- */
+/* The big picture on a student's / mentor's edit page, with the upload/remove buttons beside it. */
+.photo-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 1rem;
+}
+
+/* Photos are stored at most 400 px on their longest side; show them at 160 px here.
+   object-fit: cover crops instead of squashing a photo that isn't square. */
+.photo {
+    width: 160px;
+    height: 160px;
+    object-fit: cover;
+    border-radius: 0.5rem;
+    border: 1px solid var(--border);
+    background: var(--panel);
+}
+
+.photo.placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    border-style: dashed;
+}
+
+.photo-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    flex: 1;
+    min-width: 14rem;
+}
+
+/* Small round picture in the Students / Mentors lists. */
+.thumb {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 50%;
+    vertical-align: middle;
+}
+
+/* Bigger one next to the name at the top of a timesheet. */
+.thumb.large {
+    width: 56px;
+    height: 56px;
+    margin-right: 0.5rem;
+}
+
+/* Keep the list's picture column narrow even when nobody has a photo. */
+.thumb-cell {
+    width: 48px;
+    padding-right: 0;
+}
+
+h1.with-photo {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}

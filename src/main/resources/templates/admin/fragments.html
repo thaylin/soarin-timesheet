@@ -91,6 +91,35 @@
     </p>
 </div>
 
+<!-- Profile picture box for a student's or mentor's edit page (admin-only pages).
+     Usage: <section th:replace="~{admin/fragments :: photoSection(${existing.id}, ${photo})}"></section>
+     "photo" is a PhotoService.PhotoInfo or null. The ?v=... on the image URL changes whenever a new
+     photo is uploaded, so the browser shows the new one straight away. -->
+<section th:fragment="photoSection(personId, photo)" class="photo-section">
+    <h2>Profile picture</h2>
+    <p class="hint">Only admins can see this. It's never shown on the kiosk or to mentor logins.</p>
+    <div class="photo-row">
+        <img th:if="${photo != null}" class="photo"
+             th:src="@{/admin/people/{id}/photo(id=${personId},v=${photo.uploadedAt().toEpochMilli()})}" alt="Profile picture">
+        <div th:if="${photo == null}" class="photo placeholder">No photo</div>
+        <div class="photo-actions">
+            <!-- enctype="multipart/form-data" is required to upload a file. -->
+            <form th:action="@{/admin/people/{id}/photo(id=${personId})}" method="post" enctype="multipart/form-data"
+                  class="stack-inline">
+                <input type="file" name="photo" accept="image/jpeg,image/png" required aria-label="Photo file">
+                <button type="submit" class="primary" th:text="${photo} ? 'Replace photo' : 'Upload photo'">Upload photo</button>
+            </form>
+            <span class="hint">JPEG or PNG up to 5 MB. It's shrunk to 400 px and hidden data such as phone
+                location is removed.</span>
+            <span th:if="${photo}" class="hint"
+                  th:text="'Uploaded by ' + ${photo.uploadedBy()} + ', ' + ${@adminFormat.date(photo.uploadedAt())}">Uploaded by chris</span>
+            <form th:if="${photo}" th:action="@{/admin/people/{id}/photo/delete(id=${personId})}" method="post">
+                <button type="submit" class="link danger">Remove photo</button>
+            </form>
+        </div>
+    </div>
+</section>
+
 <!-- One-off success/error messages (set by controllers as "message" / "error"). -->
 <div th:fragment="flash">
     <p class="flash success" th:if="${message}" th:text="${message}">Saved.</p>
