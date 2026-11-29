@@ -40,6 +40,8 @@
              page - the real protection is in SecurityConfig, which refuses mentors server-side. -->
         <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/accounts}">Accounts</a>
         <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}">Settings</a>
+        <!-- Asks to confirm, then signs you out and opens the kiosk (admin/kiosk.html). -->
+        <a th:href="@{/admin/kiosk}">Kiosk</a>
     </nav>
     <div class="who" sec:authorize="isAuthenticated()">
         <span>Signed in as <strong sec:authentication="name">user</strong>

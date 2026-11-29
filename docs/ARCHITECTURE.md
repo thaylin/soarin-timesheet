@@ -284,7 +284,10 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
     an active lock-out or a recent count to save memory; when full of recent entries it fails
     closed. `ActiveAccountFilter` re-checks every admin request: deactivated, role changed, or
     password changed since this session signed in (a SHA-256 fingerprint of the stored hash in
-    the session) → signed out.
+    the session) → signed out. `KioskVisitSignOutFilter` also ends the session when the kiosk page
+    (`/` or `/index.html`) is opened while signed in, and the top bar's **Kiosk** link
+    (`/admin/kiosk`, a confirm page) signs out with `to=kiosk`, which the logout handler in
+    `SecurityConfig` turns into a redirect to `/` (only that fixed target - no open redirect).
 19. **Containers run with least privilege** (`docker-compose.yml`): `no-new-privileges` on all
     three, and the app drops every Linux capability. The proxy also caps request bodies at 8 MB.
 
@@ -383,6 +386,7 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `account/PasswordPolicyTest` | Unit | Minimum/maximum length, password ≠ username. |
 | `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too, old failures forgotten, a flood of made-up usernames can't wipe a lock-out or a recent count, fails closed while flooded. |
 | `kiosk/KioskAbuseTest` | Integration (HTTP) | 15 unrecognized scans pause that computer (even valid badges refused, nothing recorded), other computers unaffected, resumes after the pause; typed names count; real scans never count; window resets; oversized requests → 413. |
+| `admin/KioskLinkTest` | Integration (HTTP, real login sessions) | Kiosk link for admins and mentors; confirm page with a required checkbox; confirming signs out and redirects to `/`; normal sign-out still goes to the login page and other `to` values are ignored; opening `/` while signed in signs out (kiosk still loads); kiosk files don't; confirm page needs sign-in. |
 | `admin/PasswordChangeSessionTest` | Integration (HTTP, real login sessions) | An admin's reset signs out the person's sessions; changing your own password keeps this session but ends your others; unchanged sessions carry on. |
 | `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
 | `config/ProxyHeadersTest` | Integration (real Tomcat) | Behind the proxy (`X-Forwarded-Proto: https`): redirects stay on https://, session cookie Secure, no HSTS; without the header nothing changes. |
