@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<!-- Reports index (ReportAdminController.index). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Reports')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <h1>Reports</h1>
+    <p>Each report covers a date range you choose and can be downloaded as a CSV file for Excel or
+        Google Sheets. Hours are counted exactly like the kiosk and the timesheets (a late session
+        crossing midnight is split between the two days).</p>
+
+    <section class="cards">
+        <a class="card" th:href="@{/admin/reports/team}">
+            <span class="label-strong">Team time</span>
+            <span class="hint">Every student's hours, days attended and visits, plus team totals.</span>
+        </a>
+        <a class="card" th:href="@{/admin/reports/daily}">
+            <span class="label-strong">Daily attendance</span>
+            <span class="hint">How many students came each day, and the total hours.</span>
+        </a>
+        <a class="card" th:href="@{/admin/reports/roster}">
+            <span class="label-strong">Team roster</span>
+            <span class="hint">Active, inactive or all students. The CSV can be edited and imported again.</span>
+        </a>
+        <a class="card" th:href="@{/admin/students}">
+            <span class="label-strong">Individual time</span>
+            <span class="hint">Open a student, click <em>Timesheet</em>, then <em>Download CSV</em>.</span>
+        </a>
+    </section>
+
+    <p class="hint">Coming later: required shop time (needs hour requirements per group) and mentor time.</p>
+    <p class="hint"><strong>Privacy:</strong> downloaded files contain student records. Store them
+        securely, don't email them around, and delete copies you no longer need.</p>
+</main>
+</body>
+</html>

@@ -71,6 +71,17 @@ public interface TimeEntryRepository extends JpaRepository<TimeEntry, Long> {
     @Query("select e from TimeEntry e join fetch e.student where e.needsReview = true order by e.signedInAt")
     List<TimeEntry> findNeedingReview();
 
+    /**
+     * Every entry (any student) overlapping {@code [from, to)}, with its student loaded in the same
+     * query - for team reports. Open entries count as ongoing.
+     */
+    @Query("""
+            select e from TimeEntry e join fetch e.student
+            where e.signedInAt < :to
+              and (e.signedOutAt is null or e.signedOutAt > :from)
+            """)
+    List<TimeEntry> findAllOverlappingWithStudents(@Param("from") Instant from, @Param("to") Instant to);
+
     /** Everyone currently signed in, earliest first, with students loaded (admin "in the shop now"). */
     @Query("select e from TimeEntry e join fetch e.student where e.signedOutAt is null order by e.signedInAt")
     List<TimeEntry> findOpenWithStudents();

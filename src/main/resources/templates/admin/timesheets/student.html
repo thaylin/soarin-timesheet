@@ -13,6 +13,8 @@
         <h1>Timesheet: <span th:text="${s.firstName} + ' ' + ${s.lastName}">Ada Lovelace</span></h1>
         <div class="actions">
             <a class="button primary" th:href="@{/admin/students/{id}/timesheet/new(id=${s.id})}">Add missed entry</a>
+            <!-- Individual time report: this student's entries for the range shown below. -->
+            <a class="button" th:href="@{/admin/students/{id}/timesheet.csv(id=${s.id},from=${timesheet.from()},to=${timesheet.to()})}">Download CSV</a>
         </div>
     </div>
 

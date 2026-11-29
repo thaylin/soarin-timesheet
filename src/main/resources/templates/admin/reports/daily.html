@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<!-- Daily attendance report (ReportAdminController.daily / ReportService.daily). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Daily attendance')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/reports}">&larr; Reports</a></p>
+    <div class="title-row">
+        <h1>Daily attendance</h1>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/reports/daily.csv(from=${range.from()},to=${range.to()})}">Download CSV</a>
+        </div>
+    </div>
+
+    <div th:replace="~{admin/fragments :: rangePicker('/admin/reports/daily')}"></div>
+
+    <p class="total">
+        Total <strong th:text="${@adminFormat.duration(report.total())}">120h 00m</strong> ·
+        busiest day: <strong th:text="${report.busiestDayStudents()}">9</strong> students
+    </p>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Day</th>
+            <th class="num">Students</th>
+            <th class="num">Hours</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="d : ${report.days()}" th:classappend="${d.studentsPresent() == 0} ? 'zero' : ''">
+            <td th:text="${@adminFormat.day(d.date())}">Sat, Nov 28, 2026</td>
+            <td class="num" th:text="${d.studentsPresent()}">7</td>
+            <td class="num" th:text="${@adminFormat.duration(d.total())}">21h 00m</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

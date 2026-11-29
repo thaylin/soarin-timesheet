@@ -1,0 +1,186 @@
+package org.soarin.timesheet.admin;
+
+import java.nio.charset.StandardCharsets;
+import java.security.Principal;
+import java.time.LocalDate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.soarin.timesheet.reports.ReportCsv;
+import org.soarin.timesheet.reports.ReportException;
+import org.soarin.timesheet.reports.ReportRange;
+import org.soarin.timesheet.reports.ReportService;
+import org.soarin.timesheet.student.StudentService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
+
+/**
+ * The Reports pages and their CSV downloads.
+ *
+ * <table>
+ *   <caption>Pages</caption>
+ *   <tr><th>Request</th><th>What it shows</th></tr>
+ *   <tr><td>GET /admin/reports</td><td>List of reports</td></tr>
+ *   <tr><td>GET /admin/reports/team (.csv)</td><td>Every student's hours, days, visits in a date range</td></tr>
+ *   <tr><td>GET /admin/reports/daily (.csv)</td><td>Students present and hours per day</td></tr>
+ *   <tr><td>GET /admin/reports/roster (.csv)</td><td>The roster (active / inactive / all)</td></tr>
+ *   <tr><td>GET /admin/students/{id}/timesheet.csv</td><td>One student's entries (individual time)</td></tr>
+ * </table>
+ *
+ * <p>Date ranges come from the query string: {@code ?preset=THIS_MONTH}, or {@code ?from=2026-11-01&to=2026-11-28}
+ * (see {@link ReportRange#resolve}). The default is this month so far.
+ *
+ * <p><b>FERPA:</b> CSV files contain student records. They're only reachable by signed-in admins (everything
+ * under {@code /admin}), are sent with "don't cache", carry no student names in their file names, and each
+ * download is logged with the admin's username (but no student data).
+ */
+@Controller
+public class ReportAdminController {
+
+    private static final Logger log = LoggerFactory.getLogger(ReportAdminController.class);
+
+    private static final MediaType CSV = new MediaType("text", "csv", StandardCharsets.UTF_8);
+
+    private final ReportService reports;
+    private final ReportCsv csv;
+
+    public ReportAdminController(ReportService reports, ReportCsv csv) {
+        this.reports = reports;
+        this.csv = csv;
+    }
+
+    @GetMapping("/admin/reports")
+    public String index() {
+        return "admin/reports/index";
+    }
+
+    // ---- team time ------------------------------------------------------------------------
+
+    @GetMapping("/admin/reports/team")
+    public String team(@RequestParam(required = false) ReportRange.Preset preset,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                       Model model) {
+        ReportRange range = rangeForPage(preset, from, to, model);
+        model.addAttribute("report", reports.teamTime(range));
+        return "admin/reports/team";
+    }
+
+    @GetMapping("/admin/reports/team.csv")
+    public ResponseEntity<byte[]> teamCsv(@RequestParam(required = false) ReportRange.Preset preset,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                          Principal admin) {
+        ReportRange range = rangeForDownload(preset, from, to);
+        logExport(admin, "team time", range);
+        return download("soarin-team-time-" + range.fileLabel() + ".csv", csv.teamTime(reports.teamTime(range)));
+    }
+
+    // ---- daily attendance -----------------------------------------------------------------
+
+    @GetMapping("/admin/reports/daily")
+    public String daily(@RequestParam(required = false) ReportRange.Preset preset,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                        Model model) {
+        ReportRange range = rangeForPage(preset, from, to, model);
+        model.addAttribute("report", reports.daily(range));
+        return "admin/reports/daily";
+    }
+
+    @GetMapping("/admin/reports/daily.csv")
+    public ResponseEntity<byte[]> dailyCsv(@RequestParam(required = false) ReportRange.Preset preset,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                           Principal admin) {
+        ReportRange range = rangeForDownload(preset, from, to);
+        logExport(admin, "daily attendance", range);
+        return download("soarin-daily-attendance-" + range.fileLabel() + ".csv", csv.daily(reports.daily(range)));
+    }
+
+    // ---- roster ---------------------------------------------------------------------------
+
+    @GetMapping("/admin/reports/roster")
+    public String roster(@RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show, Model model) {
+        model.addAttribute("students", reports.roster(show));
+        model.addAttribute("show", show);
+        return "admin/reports/roster";
+    }
+
+    @GetMapping("/admin/reports/roster.csv")
+    public ResponseEntity<byte[]> rosterCsv(@RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show,
+                                            Principal admin) {
+        log.info("Admin '{}' exported the roster ({})", admin.getName(), show);
+        return download("soarin-roster-" + show.name().toLowerCase() + "-" + reports.today() + ".csv",
+                csv.roster(reports.roster(show)));
+    }
+
+    // ---- individual time ------------------------------------------------------------------
+
+    /**
+     * One student's entries as CSV. The file name uses the internal id, not the student's name.
+     * Without dates it covers the same default range as the timesheet page (last 14 days).
+     */
+    @GetMapping("/admin/students/{studentId}/timesheet.csv")
+    public ResponseEntity<byte[]> studentCsv(@PathVariable long studentId,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                             Principal admin) {
+        LocalDate last = to != null ? to : reports.today();
+        ReportRange range = rangeForDownload(null, from != null ? from : last.minusDays(13), last);
+        byte[] body;
+        try {
+            body = csv.studentEntries(reports.studentEntries(studentId, range));
+        } catch (ReportException notFound) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        log.info("Admin '{}' exported individual time for student id {} ({} to {})",
+                admin.getName(), studentId, range.from(), range.to());
+        return download("soarin-timesheet-student-" + studentId + "-" + range.fileLabel() + ".csv", body);
+    }
+
+    // ---- helpers --------------------------------------------------------------------------
+
+    /** For pages: a bad range shows a message and falls back to this month. */
+    private ReportRange rangeForPage(ReportRange.Preset preset, LocalDate from, LocalDate to, Model model) {
+        ReportRange range;
+        try {
+            range = ReportRange.resolve(preset, from, to, reports.today());
+        } catch (ReportException e) {
+            model.addAttribute("error", e.getMessage());
+            range = ReportRange.Preset.THIS_MONTH.on(reports.today());
+        }
+        model.addAttribute("range", range);
+        model.addAttribute("presets", ReportRange.Preset.values());
+        return range;
+    }
+
+    /** For downloads: a bad range is a "400 Bad Request" (the page's links always send valid ones). */
+    private ReportRange rangeForDownload(ReportRange.Preset preset, LocalDate from, LocalDate to) {
+        try {
+            return ReportRange.resolve(preset, from, to, reports.today());
+        } catch (ReportException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
+        }
+    }
+
+    private static void logExport(Principal admin, String report, ReportRange range) {
+        log.info("Admin '{}' exported the {} report ({} to {})", admin.getName(), report, range.from(), range.to());
+    }
+
+    /** Sends bytes as a file download ("attachment") rather than showing them in the browser. */
+    private static ResponseEntity<byte[]> download(String fileName, byte[] body) {
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + fileName + "\"")
+                .contentType(CSV)
+                .body(body);
+    }
+}

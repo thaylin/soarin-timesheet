@@ -18,7 +18,7 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [The admin area](#the-admin-area) - first-time setup, students, timesheets, admin accounts
+4. [The admin area](#the-admin-area) - first-time setup, students, timesheets, reports, admin accounts
 5. [Backups and restore](#backups-and-restore)
 6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 7. [Privacy and FERPA](#privacy-and-ferpa)
@@ -36,6 +36,7 @@ no internet exposure and no external sign-in**.
 |---|---|
 | **Admin area** | Each adult has their own login. Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage admin accounts and passwords. See [The admin area](#the-admin-area). |
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
+| **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours. It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
@@ -44,7 +45,8 @@ no internet exposure and no external sign-in**.
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
 **Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor accounts, groups,
-hour requirements, forms, and reports. Items marked `+` there
+hour requirements (and the "required shop time" / "mentor time" reports that depend on them),
+and forms. Items marked `+` there
 (remaining-hours display, profile pictures) are future ideas; the design leaves room for them.
 
 ---
@@ -218,6 +220,26 @@ Rules, so the hours stay trustworthy:
   The reason, your username, the time, and the before/after times are kept permanently -
   even if the entry is later deleted.
 
+### Reports
+
+**Reports** in the top bar. Every report covers a date range - pick dates, or use a quick range
+(this week, last 7 days, this month, last month, last 30 days; up to a year) - and has a
+**Download CSV** button.
+
+| Report | What it shows |
+|---|---|
+| **Team time** | Every active student (including those with no time) plus any inactive student with time in the range: hours, days attended, visits, last sign-in; team total, how many came, average per student who came. Warns if any entries in the range still need review. |
+| **Daily attendance** | Each day in the range: how many students came and total hours. |
+| **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
+| **Individual time** | On a student's **Timesheet** page: **Download CSV** exports their entries for the range shown. |
+
+- Hours are counted exactly like the kiosk and timesheets: a late session crossing midnight is
+  split between the days, only time inside the range counts, and someone still signed in counts
+  up to now.
+- CSV hours are decimal (`3.50` = 3 h 30 min) so spreadsheets can add them up; dates and times are
+  New York time.
+- **The files contain student records.** Store them securely and delete copies you don't need.
+
 ### Admin accounts
 
 **Accounts** lists everyone who can sign in.
@@ -331,6 +353,7 @@ protect it. **Please keep them when adding features.**
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
 | **Timesheet changes are audited in the database** (`time_entry_audit`): before/after times, required reason, admin, timestamp. Audit rows are never edited or deleted by the app, and survive deletion of the entry. | Education records must be accurate, and every change accountable. |
+| **CSV exports are admin-only, never cached, and logged** (which admin downloaded which report for which dates - no student data in the log). File names contain dates or internal ids, never student names. Cells that look like spreadsheet formulas are neutralized. | Exports are copies of education records; a crafted name must not run as a formula when the file is opened. |
 | **CSRF protection** on every admin form; session cookie is HttpOnly and SameSite=Strict. | Stops other web pages from acting on a signed-in admin's behalf. |
 
 Still to do (tracked as follow-up work):

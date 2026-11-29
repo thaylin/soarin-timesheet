@@ -62,7 +62,8 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `TimesheetAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in `student` / `account` / `timelog`). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `TimesheetAdminController`, `ReportAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in `student` / `account` / `timelog` / `reports`). |
+| `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport` | Team time, daily attendance, roster and individual reports; safe CSV export. |
 | `timelog` | `TimeEntry`, `CloseReason`, `TimeEntryRepository`, `AutoCloseService`, `AutoCloseScheduler`, `TimesheetService`, `TimesheetCorrectionService`, `TimeEntryAudit` | The time log, the midnight auto sign-out, timesheet views, and audited admin corrections. |
 | `kiosk` | `KioskController`, `KioskService`, `ScanResult`, `ScanOutcome` | The public kiosk: HTTP endpoint and sign-in/out rules. |
 | `demo` | `DemoDataSeeder` | Fake students for the `demo` profile. |
@@ -295,6 +296,10 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `timelog/TimesheetCorrectionServiceTest` | Integration | Fix/confirm auto-closed entries, add missed entries (counted at the kiosk), every rule (order, future, 24 h, overlap, reason, open entries), delete keeps history, audit rows, fall-back DST night. |
 | `timelog/TimesheetServiceTest` | Integration | Timesheet grouped by day, midnight split like the kiosk, open entries, default/custom/invalid ranges. |
 | `admin/TimesheetAdminTest` | Integration (HTTP) | Review list, confirm (CSRF required), fix via the form's datetime values, add, delete with reason, redirects, bad ranges, 404s. |
+| `reports/ReportRangeTest` | Unit | Presets (incl. January's "last month"), defaults, backwards / too-long ranges. |
+| `reports/CsvExportTest` | Unit | BOM + header, quoting, formula-injection neutralizing (text only, not numbers), decimal hours. |
+| `reports/ReportServiceTest` | Integration | Team totals/days/visits, who is listed (active with zero, inactive only with time), clipping to the range, midnight split, review counts, open entries, daily attendance, individual entries. |
+| `admin/ReportAdminTest` | Integration (HTTP) | Pages render, exact CSV content and headers (file names, no-store), formula names neutralized, roster re-import format, bad ranges, 404, sign-in required. |
 
 Integration tests extend `support/IntegrationTest`, which starts the app once against a
 throwaway PostgreSQL container, turns the scheduler off, empties the tables and resets the fake
@@ -383,12 +388,23 @@ controller.
 - Forms (Safety Quiz, Consent and Release, Photo Release...): a `form_type` table and a
   `student_form` table with a completed flag/date.
 
-### Reports
+### Adding a report (the `reports` package - already has team time, daily, roster, individual)
 
-Create a `reports` package with services that read `TimeEntryRepository` and use
-`ShopCalendar.overlapWithDay(...)` to split time by day. Never group by the UTC date in SQL -
-convert with `AT TIME ZONE 'America/New_York'` or do it in Java via `ShopCalendar`.
-`TimesheetService.forStudent` already does this for one student and is a good starting point.
+1. Add a method to `ReportService` that takes a `ReportRange`. Reuse its private
+   `forEachEntryDay(...)`, which loads every entry in the range in one query and hands you each
+   entry's time per shop day (already clipped to the range and split at midnight). Never group by
+   the UTC date in SQL.
+2. Add a `ReportCsv` method that turns the result into rows. Pass text as `String` (it gets
+   formula-injection protection) and hours via `CsvExport.hours(...)`.
+3. Add two GET handlers to `admin/ReportAdminController` (page + `.csv`), using its
+   `rangeForPage` / `rangeForDownload` / `download` helpers and `logExport`. Keep file names free
+   of student names.
+4. Add a template under `templates/admin/reports/` using the `rangePicker` fragment, a card on
+   `reports/index.html`, and tests (service numbers + exact CSV content).
+
+**Required shop time** (planned): once groups have an hour requirement, add a report that joins
+`teamTime(range)` totals with each student's requirement and shows hours remaining. **Mentor time**
+needs mentor records first (see above).
 
 ### Remaining-hours display on sign-in (`+` in the feature list)
 

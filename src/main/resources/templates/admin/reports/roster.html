@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Team roster report (ReportAdminController.roster). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Team roster')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/reports}">&larr; Reports</a></p>
+    <div class="title-row">
+        <h1>Team roster</h1>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/reports/roster.csv(show=${show.name()})}">Download CSV</a>
+        </div>
+    </div>
+
+    <form th:action="@{/admin/reports/roster}" method="get" class="search">
+        <select name="show" aria-label="Which students">
+            <option value="ACTIVE" th:selected="${show.name() == 'ACTIVE'}">Active</option>
+            <option value="INACTIVE" th:selected="${show.name() == 'INACTIVE'}">Inactive</option>
+            <option value="ALL" th:selected="${show.name() == 'ALL'}">All</option>
+        </select>
+        <button type="submit">Show</button>
+    </form>
+
+    <p class="total"><strong th:text="${#lists.size(students)}">20</strong> students</p>
+
+    <table th:unless="${#lists.isEmpty(students)}">
+        <thead>
+        <tr>
+            <th>Last name</th>
+            <th>First name</th>
+            <th>Student ID</th>
+            <th>Grad year</th>
+            <th>Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${students}" th:classappend="${s.active} ? '' : 'inactive'">
+            <td th:text="${s.lastName}">Lovelace</td>
+            <td th:text="${s.firstName}">Ada</td>
+            <td class="mono" th:text="${s.studentNumber}">123456</td>
+            <td th:text="${s.graduationYear} ?: '-'">2027</td>
+            <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint">The CSV uses the same columns as <a th:href="@{/admin/students/import}">Import CSV</a>,
+        so you can edit it in a spreadsheet and import it again. (Importing re-activates every student in
+        the file - remove inactive students first if they should stay inactive.)</p>
+</main>
+</body>
+</html>
