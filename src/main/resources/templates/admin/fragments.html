@@ -97,7 +97,8 @@
      photo is uploaded, so the browser shows the new one straight away. -->
 <section th:fragment="photoSection(personId, photo)" class="photo-section">
     <h2>Profile picture</h2>
-    <p class="hint">Only admins can see this. It's never shown on the kiosk or to mentor logins.</p>
+    <p class="hint">Only admins can see this. It's never shown on the kiosk or to mentor logins.
+        It's deleted automatically if they're deactivated.</p>
     <div class="photo-row">
         <img th:if="${photo != null}" class="photo"
              th:src="@{/admin/people/{id}/photo(id=${personId},v=${photo.uploadedAt().toEpochMilli()})}" alt="Profile picture">

@@ -130,8 +130,10 @@ public class MentorAdminController {
     @PostMapping("/{id}/deactivate")
     public String deactivate(@PathVariable long id, Principal admin, RedirectAttributes redirect) {
         load(id);
-        people.setActive(id, false, admin.getName());
-        redirect.addFlashAttribute("message", "Mentor deactivated - their badge no longer works at the kiosk.");
+        boolean hadPhoto = photos.info(id).isPresent();
+        people.setActive(id, false, admin.getName()); // also deletes their photo (PhotoService)
+        redirect.addFlashAttribute("message", "Mentor deactivated - their badge no longer works at the kiosk."
+                + (hadPhoto ? " Their profile picture was deleted." : ""));
         return "redirect:/admin/mentors/" + id + "/edit";
     }
 

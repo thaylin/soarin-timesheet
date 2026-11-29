@@ -484,8 +484,9 @@ and the kiosk can't reach them.
   file is not kept.
 - **Where it shows:** a small round picture in the **Students** and **Mentors** lists, a larger
   one on the edit page, and next to the name at the top of their **Timesheet**.
-- **Remove:** edit page → **Remove photo**. Do this when a student leaves the team or a parent
-  asks; deactivating a student does *not* remove their photo by itself.
+- **Remove:** edit page → **Remove photo** (e.g. if a parent asks).
+- **Deactivating** a student or mentor (they've left the team) **deletes their photo
+  automatically**. Reactivating them doesn't bring it back - upload a new one if needed.
 - Photos live in the database (table `student_photo`), so they're included in the nightly
   backups and come back with a restore.
 
@@ -627,7 +628,7 @@ protect it. **Please keep them when adding features.**
 | **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
 | **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
 | **Kiosk notices are reminders, written by admins, shown only to that person at sign-in.** The edit page warns that bystanders can read them and that they're never for grades, health, family or discipline. Shown only on a real sign-in (not sign-out, repeat scans or unknown IDs); never in logs (only internal ids); admin role only; who set each one is recorded. | The kiosk screen is public, so whatever is written there is effectively announced to the room. |
-| **Profile pictures are admin-only and minimal.** Optional; only admins can view, upload or remove them (mentor logins get "403", the kiosk can't reach them). Stored as a small 400 px JPEG with all hidden metadata (GPS location, camera, date) stripped; the original upload is never saved. Image URLs use internal ids and are sent with `Cache-Control: no-store`. Who uploaded each photo is recorded. Remove a photo when the student leaves or a parent asks. | A photo is personally identifiable; phone photos can also reveal where a student lives. |
+| **Profile pictures are admin-only and minimal.** Optional; only admins can view, upload or remove them (mentor logins get "403", the kiosk can't reach them). Stored as a small 400 px JPEG with all hidden metadata (GPS location, camera, date) stripped; the original upload is never saved. Image URLs use internal ids and are sent with `Cache-Control: no-store`. Who uploaded each photo is recorded. Deleted automatically when the person is deactivated; remove it sooner if a parent asks. | A photo is personally identifiable; phone photos can also reveal where a student lives. |
 | **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only during the season, only if they have a requirement. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |

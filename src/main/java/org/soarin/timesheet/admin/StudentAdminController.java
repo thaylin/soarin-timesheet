@@ -203,9 +203,11 @@ public class StudentAdminController {
     @PostMapping("/{id}/deactivate")
     public String deactivate(@PathVariable long id, Principal admin, RedirectAttributes redirect) {
         Student student = load(id);
-        students.setActive(id, false, admin.getName());
+        boolean hadPhoto = photos.info(id).isPresent();
+        students.setActive(id, false, admin.getName()); // also deletes their photo (PhotoService)
         redirect.addFlashAttribute("message", student.getFirstName() + " " + student.getLastName()
-                + " was deactivated and can no longer sign in at the kiosk.");
+                + " was deactivated and can no longer sign in at the kiosk."
+                + (hadPhoto ? " Their profile picture was deleted." : ""));
         return "redirect:/admin/students/" + id + "/edit";
     }
 
