@@ -123,7 +123,12 @@ public class SecurityConfig {
                 .headers(headers -> headers
                         .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
                         .frameOptions(frame -> frame.deny())
-                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
+                        .referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER))
+                        // No HSTS ("always use HTTPS for this host" for a year). The kiosk is
+                        // deliberately still plain HTTP on port 8080 (proxy/Caddyfile), and HSTS
+                        // would make a browser that once visited the admin area refuse it.
+                        // The proxy redirects admin pages to HTTPS instead.
+                        .httpStrictTransportSecurity(hsts -> hsts.disable()))
                 // Spring Security also adds "Cache-Control: no-store" (pages and API responses
                 // contain student data) and "X-Content-Type-Options: nosniff" by default.
                 .addFilterBefore(new LoginThrottleFilter(loginAttempts), UsernamePasswordAuthenticationFilter.class)
