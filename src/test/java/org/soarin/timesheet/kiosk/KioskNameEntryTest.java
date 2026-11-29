@@ -157,6 +157,27 @@ class KioskNameEntryTest extends IntegrationTest {
     }
 
     @Test
+    void extraSpacesInTheStoredNameDoNotMatterEither() throws Exception {
+        // Admin pages and CSV imports keep inner spaces as typed, e.g. a double space.
+        Student mary = createStudent("3001", "Mary  Ann", "Smith");
+
+        type("Mary Ann Smith").andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.displayName").value("Mary S."));
+        assertThat(latestEntry(mary).isSignedInByName()).isTrue();
+    }
+
+    @Test
+    void storedNamesThatDifferOnlyInSpacingCountAsTheSameName() throws Exception {
+        createStudent("3001", "Mary  Ann", "Smith");
+        createStudent("3002", "Mary Ann", "Smith");
+        long before = entries.count();
+
+        // Two people match once spaces are tidied, so it's ambiguous: nobody is signed in.
+        type("Mary Ann Smith").andExpect(jsonPath("$.status").value("UNKNOWN_NAME"));
+        assertThat(entries.count()).isEqualTo(before);
+    }
+
+    @Test
     void partOfANameIsNotEnough() throws Exception {
         type("Ada Love").andExpect(jsonPath("$.status").value("UNKNOWN_NAME"));
         type("Lovelace Ada").andExpect(jsonPath("$.status").value("UNKNOWN_NAME"));
