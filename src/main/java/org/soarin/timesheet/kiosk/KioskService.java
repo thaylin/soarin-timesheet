@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.soarin.timesheet.config.ShopProperties;
+import org.soarin.timesheet.notices.NoticeService;
 import org.soarin.timesheet.season.SeasonService;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentRepository;
@@ -77,6 +78,7 @@ public class KioskService {
     private final ShopCalendar calendar;
     private final ShopProperties properties;
     private final SeasonService season;
+    private final NoticeService notices;
     private final Clock clock;
 
     /** Spring calls this constructor and supplies each argument automatically (dependency injection). */
@@ -86,6 +88,7 @@ public class KioskService {
                         ShopCalendar calendar,
                         ShopProperties properties,
                         SeasonService season,
+                        NoticeService notices,
                         Clock clock) {
         this.students = students;
         this.entries = entries;
@@ -93,6 +96,7 @@ public class KioskService {
         this.calendar = calendar;
         this.properties = properties;
         this.season = season;
+        this.notices = notices;
         this.clock = clock;
     }
 
@@ -138,7 +142,7 @@ public class KioskService {
             TimeEntry last = latest.get();
             ScanOutcome outcome = last.isOpen() ? ScanOutcome.ALREADY_SIGNED_IN : ScanOutcome.ALREADY_SIGNED_OUT;
             log.debug("Kiosk scan ignored as duplicate (entry {})", last.getId());
-            return result(outcome, student, now);
+            return result(outcome, student, now, null);
         }
 
         // 5. Toggle.
@@ -146,11 +150,14 @@ public class KioskService {
             TimeEntry open = latest.get();
             open.closeByScan(now); // saved automatically at the end of the transaction
             log.debug("Kiosk sign-out recorded (entry {})", open.getId());
-            return result(ScanOutcome.SIGNED_OUT, student, now);
+            return result(ScanOutcome.SIGNED_OUT, student, now, null);
         }
         TimeEntry created = entries.save(new TimeEntry(student, now));
         log.debug("Kiosk sign-in recorded (entry {})", created.getId());
-        return result(ScanOutcome.SIGNED_IN, student, now);
+        // An admin's notice for this person, shown only on a real sign-in. Same transaction, so a
+        // "show once" notice is only used up if the sign-in is actually saved.
+        String notice = notices.takeForSignIn(student.getId(), now).orElse(null);
+        return result(ScanOutcome.SIGNED_IN, student, now, notice);
     }
 
     /**
@@ -164,10 +171,10 @@ public class KioskService {
     }
 
     /** Builds the kiosk result, including the student's total time for today. */
-    private ScanResult result(ScanOutcome outcome, Student student, Instant now) {
+    private ScanResult result(ScanOutcome outcome, Student student, Instant now, String notice) {
         // Season progress is only included if an admin turned it on (Settings) - see SeasonService.
         return new ScanResult(outcome, student.kioskDisplayName(), todayTotal(student, now),
-                season.kioskProgressFor(student).orElse(null));
+                season.kioskProgressFor(student).orElse(null), notice);
     }
 
     /**

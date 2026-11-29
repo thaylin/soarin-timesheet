@@ -604,3 +604,37 @@ h1.with-photo {
     align-items: center;
     gap: 0.25rem;
 }
+
+/* ---- Kiosk notices (see NoticeAdminController) ------------------------------------------- */
+/* The "anyone near the kiosk can read it" warning next to the notice box. */
+.notice-warning {
+    padding: 0.5rem 0.75rem;
+    border-left: 4px solid #c79a00;
+    background: #fff8e1;
+    color: #5c4700;
+    border-radius: 0.25rem;
+}
+
+/* The current notice, shown like a card above the form. */
+.notice-current {
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--panel);
+}
+
+.notice-text {
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin: 0 0 0.25rem;
+    overflow-wrap: anywhere;
+}
+
+.notice-section textarea {
+    width: 100%;
+    font: inherit;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.35rem;
+}

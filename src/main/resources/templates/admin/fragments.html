@@ -120,6 +120,47 @@
     </div>
 </section>
 
+<!-- Kiosk notice box for a student's or mentor's edit page (admin-only pages; NoticeAdminController).
+     Usage: <section th:replace="~{admin/fragments :: noticeSection(${existing.id}, ${notice})}"></section>
+     "notice" is a NoticeService.NoticeInfo or null. "notice?.message()" means "message, or nothing if
+     there's no notice" (the ?. stops an error when notice is null). -->
+<section th:fragment="noticeSection(personId, notice)" class="notice-section">
+    <h2>Kiosk notice</h2>
+    <p class="hint">A short message shown on the kiosk when they <strong>sign in</strong> - for example
+        "Please see Mr. Lee before starting" or "Bring your safety glasses tomorrow".</p>
+    <p class="notice-warning">Anyone standing near the kiosk can read it. Use it for reminders only -
+        never grades, health, family or discipline matters.</p>
+
+    <div th:if="${notice != null}" class="notice-current">
+        <p class="notice-text" th:text="${notice.message()}">Please see Mr. Lee before starting.</p>
+        <p class="hint" th:text="${(notice.showOnce() ? 'Shows at their next sign-in, then is removed automatically'
+                                                       : 'Shows at every sign-in until you remove it')
+                                  + (notice.showUntil() != null ? ' (last day: ' + @adminFormat.day(notice.showUntil()) + ')' : '')
+                                  + '. Set by ' + notice.setBy() + ', ' + @adminFormat.date(notice.setAt()) + '.'}">
+            Shows at every sign-in until you remove it.</p>
+        <form th:action="@{/admin/people/{id}/notice/delete(id=${personId})}" method="post">
+            <button type="submit" class="link danger">Remove notice</button>
+        </form>
+    </div>
+
+    <form th:action="@{/admin/people/{id}/notice(id=${personId})}" method="post" class="stack">
+        <label><span th:text="${notice} ? 'Change the message' : 'Message'">Message</span>
+            <textarea name="message" rows="2" maxlength="200" required th:text="${notice?.message()}"></textarea>
+            <span class="hint">Up to 200 characters.</span>
+        </label>
+        <label class="choice">
+            <!-- A checkbox sends "showOnce=true" only when ticked; unticked sends nothing (= false). -->
+            <input type="checkbox" name="showOnce" value="true" th:checked="${notice != null and notice.showOnce()}">
+            <span>Show once, then remove it automatically</span>
+        </label>
+        <label>Show until (optional)
+            <input type="date" name="showUntil" th:value="${notice?.showUntil()}">
+            <span class="hint">The last day it's shown. Leave empty to keep showing it until you remove it.</span>
+        </label>
+        <button type="submit" class="primary" th:text="${notice} ? 'Save notice' : 'Add notice'">Add notice</button>
+    </form>
+</section>
+
 <!-- One-off success/error messages (set by controllers as "message" / "error"). -->
 <div th:fragment="flash">
     <p class="flash success" th:if="${message}" th:text="${message}">Saved.</p>

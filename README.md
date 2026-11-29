@@ -42,9 +42,10 @@ no internet exposure and no external sign-in**.
 | **Groups & required hours** | Groups (e.g. Build, Programming) with required shop hours for the season; students can be in several groups. **Required shop time** report shows met / on track / behind. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
 | **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
 | **Mentor time** | Mentors scan their own badge at the kiosk; their hours appear in **Reports → Mentor time**, kept separate from every student list and report. See [Mentors](#mentors-who-scan-in). |
+| **Kiosk notices** | Leave a short message for one student or mentor ("Please see Mr. Lee before starting"); the kiosk shows it when they sign in. Optional *show once* and *show until* date. See [Kiosk notices](#kiosk-notices). |
 | **Profile pictures** | Admins can add a photo to a student or mentor (edit page → Profile picture). Shown only to admins - in the lists, on the edit page and on the timesheet - to help put faces to names. Shrunk to 400 px with phone location data removed. Never on the kiosk or to mentor logins. See [Profile pictures](#profile-pictures). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
-| **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress). It resets for the next person after 5 seconds. |
+| **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress, and on sign-in any notice an admin left for them). It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
 | **Unknown IDs** | Clear "ID not recognized" message. Nothing is recorded. |
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
@@ -403,6 +404,27 @@ must be different from every student's ID.
 - A mentor's **badge** (here) is separate from a mentor **login** (Accounts → role Mentor). One
   person can have both, either, or neither.
 
+### Kiosk notices
+
+A short message for one person, shown on the kiosk when they **sign in** - for example "Please
+see Mr. Lee before starting" or "Bring your safety glasses tomorrow". Students and mentors can
+both have one.
+
+- **Add or change:** the person's **Edit** page → **Kiosk notice** → type the message (up to 200
+  characters) → **Add notice**. Each person has at most one notice; saving again replaces it.
+- **Show once, then remove it automatically** - for one-off messages ("Welcome back!"). Leave it
+  unticked to show it at every sign-in until you remove it.
+- **Show until** (optional) - the last day it's shown. After that it disappears by itself.
+- **Remove:** Edit page → **Remove notice**.
+- On the kiosk it appears in a white box under the "Signed IN" message, and the screen stays up
+  for 12 seconds instead of 5 so there's time to read it. It isn't shown when signing out, or on
+  a repeat scan.
+- The **Students** and **Mentors** lists show **📌 notice** next to anyone who has one (admins only).
+- Admins set and remove notices; mentor logins can't see or change them.
+
+**Anyone standing near the kiosk can read a notice.** Use it for reminders only - never grades,
+health, family or discipline matters. (The edit page says this right next to the box.)
+
 ### Profile pictures
 
 Optional photos to help admins put faces to names. **Admins only**: mentor logins never see them
@@ -554,6 +576,7 @@ protect it. **Please keep them when adding features.**
 | **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
 | **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
 | **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
+| **Kiosk notices are reminders, written by admins, shown only to that person at sign-in.** The edit page warns that bystanders can read them and that they're never for grades, health, family or discipline. Shown only on a real sign-in (not sign-out, repeat scans or unknown IDs); never in logs (only internal ids); admin role only; who set each one is recorded. | The kiosk screen is public, so whatever is written there is effectively announced to the room. |
 | **Profile pictures are admin-only and minimal.** Optional; only admins can view, upload or remove them (mentor logins get "403", the kiosk can't reach them). Stored as a small 400 px JPEG with all hidden metadata (GPS location, camera, date) stripped; the original upload is never saved. Image URLs use internal ids and are sent with `Cache-Control: no-store`. Who uploaded each photo is recorded. Remove a photo when the student leaves or a parent asks. | A photo is personally identifiable; phone photos can also reveal where a student lives. |
 | **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only during the season, only if they have a requirement. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
@@ -643,6 +666,7 @@ the image still builds for the Pi.
     │   ├── forms/      kinds of form and which students have turned them in
     │   ├── season/     season settings, required shop time, kiosk season progress
     │   ├── photos/     profile pictures: resize, strip metadata, store (admin-only)
+    │   ├── notices/    kiosk notices: a message shown to one person when they sign in
     │   ├── account/    admin accounts, passwords, sign-in lock-out
     │   ├── admin/      admin web pages (controllers)
     │   └── demo/       fake data for the "demo" profile
