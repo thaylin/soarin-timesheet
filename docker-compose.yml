@@ -1,6 +1,6 @@
 services:
   db:
-    image: postgres:16-alpine   # official image is multi-arch (amd64 + arm64)
+    image: postgres:19-alpine   # official image is multi-arch (amd64 + arm64)
     restart: unless-stopped
     # Hardening: no process in the container may gain extra privileges (e.g. via setuid programs).
     security_opt:
