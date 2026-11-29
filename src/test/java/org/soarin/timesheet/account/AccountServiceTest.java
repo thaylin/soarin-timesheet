@@ -107,6 +107,51 @@ class AccountServiceTest extends IntegrationTest {
     }
 
     @Test
+    void anAdminCanTurnAnAccountIntoAMentorAndBack() {
+        createAdmin("chris");
+        AdminAccount pat = createAdmin("pat");
+
+        accountService.setRole(pat.getId(), AccountRole.MENTOR, "chris");
+        assertThat(accounts.findById(pat.getId()).orElseThrow().getRole()).isEqualTo(AccountRole.MENTOR);
+
+        accountService.setRole(pat.getId(), AccountRole.ADMIN, "chris");
+        assertThat(accounts.findById(pat.getId()).orElseThrow().getRole()).isEqualTo(AccountRole.ADMIN);
+    }
+
+    @Test
+    void youCannotChangeYourOwnRole() {
+        AdminAccount chris = createAdmin("chris");
+        createAdmin("pat");
+
+        assertThatThrownBy(() -> accountService.setRole(chris.getId(), AccountRole.MENTOR, "chris"))
+                .isInstanceOf(AccountException.class).hasMessageContaining("your own role");
+    }
+
+    @Test
+    void theLastActiveAdminCannotBecomeAMentor() {
+        AdminAccount chris = createAdmin("chris");
+        AdminAccount pat = createAdmin("pat");
+        accountService.setActive(pat.getId(), false, "chris");
+
+        assertThatThrownBy(() -> accountService.setRole(chris.getId(), AccountRole.MENTOR, "pat"))
+                .isInstanceOf(AccountException.class).hasMessageContaining("last active admin");
+        assertThat(accounts.findById(chris.getId()).orElseThrow().getRole()).isEqualTo(AccountRole.ADMIN);
+    }
+
+    @Test
+    void mentorsDoNotCountAsAdminsForTheLastAdminRule() {
+        AdminAccount chris = createAdmin("chris");
+        AdminAccount mona = createMentor("mona");
+
+        // mona (a mentor) existing doesn't make it OK to deactivate chris, the only admin...
+        assertThatThrownBy(() -> accountService.setActive(chris.getId(), false, "mona"))
+                .isInstanceOf(AccountException.class).hasMessageContaining("last active admin");
+        // ...but a mentor can always be deactivated.
+        accountService.setActive(mona.getId(), false, "chris");
+        assertThat(accounts.findById(mona.getId()).orElseThrow().isActive()).isFalse();
+    }
+
+    @Test
     void youCannotDeactivateYourself() {
         AdminAccount chris = createAdmin("chris");
         createAdmin("pat");

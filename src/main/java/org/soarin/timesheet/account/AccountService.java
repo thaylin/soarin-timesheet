@@ -174,6 +174,37 @@ public class AccountService {
     }
 
     /**
+     * Changes what an account may do: {@link AccountRole#ADMIN} (everything) or
+     * {@link AccountRole#MENTOR} (read-only). The person is signed out on their next click so the new
+     * role takes effect immediately (see {@link ActiveAccountFilter}).
+     *
+     * <p>Same safety rules - and the same table lock, for the same reason - as {@link #setActive}:
+     * you can't change your own role, and the last active admin can't be turned into a mentor (two
+     * admins demoting each other at the same moment can't both succeed).
+     */
+    @Transactional
+    public void setRole(long accountId, AccountRole role, String actorUsername) {
+        if (role == null) {
+            throw new AccountException("Please choose a role.");
+        }
+        jdbc.execute("LOCK TABLE admin_account IN EXCLUSIVE MODE");
+        AdminAccount account = find(accountId);
+        if (account.getRole() == role) {
+            return;
+        }
+        if (isSelf(account, actorUsername)) {
+            throw new AccountException("You can't change your own role.");
+        }
+        if (account.getRole() == AccountRole.ADMIN && account.isActive()
+                && accounts.countByRoleAndActiveTrue(AccountRole.ADMIN) <= 1) {
+            throw new AccountException("You can't make the last active admin a mentor.");
+        }
+        account.setRole(role);
+        log.info("Admin '{}' changed the role of account '{}' (id {}) to {}", actorUsername,
+                account.getUsername(), account.getId(), role);
+    }
+
+    /**
      * Called after a successful sign-in (see {@link LoginEvents}). Uses a single-column update so
      * a sign-in can never write back a stale {@code active} value (see
      * {@link AdminAccountRepository#updateLastLoginAt}).

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<!-- Add another admin account (AccountAdminController.create). -->
+<!-- Add an account - admin or read-only mentor (AccountAdminController.create). -->
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{admin/fragments :: head('Add admin')}"></head>
+<head th:replace="~{admin/fragments :: head('Add account')}"></head>
 <body>
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main class="narrow">
     <p><a th:href="@{/admin/accounts}">&larr; All accounts</a></p>
-    <h1>Add an admin</h1>
+    <h1>Add an account</h1>
     <p>Choose a temporary password, tell it to them in person, and ask them to change it after
         signing in (<em>Change password</em> at the top of every page).</p>
 
@@ -20,6 +20,19 @@
         <label>Display name
             <input type="text" th:field="*{displayName}" required maxlength="100">
         </label>
+        <!-- Defaults to Mentor (least access); see AccountForm.role. -->
+        <fieldset class="roles">
+            <legend>Role</legend>
+            <label class="choice">
+                <input type="radio" th:field="*{role}" value="MENTOR">
+                <span><strong>Mentor (read-only)</strong> - can look at students, timesheets and reports.
+                    Can't change anything or download CSV files.</span>
+            </label>
+            <label class="choice">
+                <input type="radio" th:field="*{role}" value="ADMIN">
+                <span><strong>Admin</strong> - full access, including corrections, CSV downloads and accounts.</span>
+            </label>
+        </fieldset>
         <label>Temporary password
             <input type="password" th:field="*{password}" autocomplete="new-password" required minlength="12">
             <span class="hint">At least 12 characters.</span>

@@ -34,7 +34,7 @@ no internet exposure and no external sign-in**.
 
 | Feature | How it behaves |
 |---|---|
-| **Admin area** | Each adult has their own login. Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage admin accounts and passwords. See [The admin area](#the-admin-area). |
+| **Admin area** | Each adult has their own login - **admin** (full access) or **mentor** (read-only). Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage accounts and passwords. See [The admin area](#the-admin-area). |
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
@@ -44,9 +44,9 @@ no internet exposure and no external sign-in**.
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
-**Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor accounts, groups,
-hour requirements (and the "required shop time" / "mentor time" reports that depend on them),
-and forms. Items marked `+` there
+**Not built yet** (planned, see [`key-features.md`](key-features.md)): groups, hour requirements
+(and the "required shop time" report that depends on them), mentor time tracking, and forms.
+Items marked `+` there
 (remaining-hours display, profile pictures) are future ideas; the design leaves room for them.
 
 ---
@@ -240,12 +240,29 @@ Rules, so the hours stay trustworthy:
   New York time.
 - **The files contain student records.** Store them securely and delete copies you don't need.
 
-### Admin accounts
+### Accounts: admins and mentors
 
-**Accounts** lists everyone who can sign in.
+**Accounts** (admins only) lists everyone who can sign in. Each account has a role:
 
-- **Add admin** - choose a temporary password, tell it to them in person, and ask them to change
-  it (**Change password** in the top bar).
+| | Admin | Mentor (read-only) |
+|---|:-:|:-:|
+| Dashboard, student list, student timesheets and change history | ✅ | ✅ |
+| Timesheets: review queue and who's signed in | ✅ | ✅ (can't fix/confirm) |
+| Report pages (team time, daily attendance, roster) | ✅ | ✅ |
+| Change own password | ✅ | ✅ |
+| Add / edit / deactivate / import students | ✅ | ❌ |
+| Fix, confirm, add or delete time entries | ✅ | ❌ |
+| Download CSV files | ✅ | ❌ |
+| Manage accounts | ✅ | ❌ |
+
+Mentors don't see the buttons they can't use, and the server refuses those pages and actions
+even if a mentor types the address directly.
+
+- **Add account** - pick **Mentor** (the default) or **Admin**, choose a temporary password, tell
+  it to them in person, and ask them to change it (**Change password** in the top bar).
+- **Make admin / Make mentor** - switch someone's role. They're signed out on their next click
+  and sign in again with the new role. You can't change your own role or turn the last active
+  admin into a mentor.
 - **Set password** - for someone who forgot theirs.
 - **Deactivate** - they're signed out on their next click and can't sign in again. You can't
   deactivate yourself or the last active admin.
@@ -349,7 +366,8 @@ protect it. **Please keep them when adding features.**
 | **Minimal roster fields:** student number, first/last name, graduation year, active flag. | Less data = less to protect. Ask "do we really need it?" before adding a field. |
 | **Deactivate, don't delete.** Inactive students can't sign in; their history is kept. | Records may need to be produced or corrected later. |
 | **Backups are created owner-readable only** (`umask 077`) and are git-ignored, as are CSV imports. | Backups are full copies of the records. |
-| **Roster access only after sign-in.** Every page under `/admin` requires an admin login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation takes effect immediately. | Only authorised adults see full names and student IDs. |
+| **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
+| **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
 | **Timesheet changes are audited in the database** (`time_entry_audit`): before/after times, required reason, admin, timestamp. Audit rows are never edited or deleted by the app, and survive deletion of the entry. | Education records must be accurate, and every change accountable. |

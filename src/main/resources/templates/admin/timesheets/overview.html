@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- Timesheets overview (TimesheetAdminController.overview): entries needing review, and who is
-     signed in right now. Full names are fine here - only signed-in admins can see this page. -->
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+     signed in right now. Full names are fine here - only signed-in admins and mentors can see this page (mentors read-only). -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{admin/fragments :: head('Timesheets')}"></head>
 <body>
 <header th:replace="~{admin/fragments :: nav}"></header>
@@ -13,8 +14,10 @@
 
     <h2>Needs review <span class="badge" th:text="${#lists.size(needsReview)}">0</span></h2>
     <p class="hint">These students were still signed in at midnight, so they were signed out
-        automatically and the real time they left is unknown. <strong>Fix</strong> sets the real
-        sign-out time; <strong>Confirm</strong> accepts the entry as it is.</p>
+        automatically and the real time they left is unknown.
+        <span sec:authorize="hasRole('ADMIN')"><strong>Fix</strong> sets the real sign-out time;
+            <strong>Confirm</strong> accepts the entry as it is.</span>
+        <span sec:authorize="!hasRole('ADMIN')">If you know when they left, tell an admin so they can fix it.</span></p>
 
     <p th:if="${#lists.isEmpty(needsReview)}" class="empty">Nothing to review. 🎉</p>
 
@@ -24,7 +27,7 @@
             <th>Student</th>
             <th>Signed in</th>
             <th>Auto signed out</th>
-            <th></th>
+            <th sec:authorize="hasRole('ADMIN')"></th>
         </tr>
         </thead>
         <tbody>
@@ -35,7 +38,7 @@
             </td>
             <td th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 27, 2026 3:00 PM</td>
             <td th:text="${@adminFormat.dateTime(e.signedOutAt)}">Nov 28, 2026 12:00 AM</td>
-            <td class="row-actions">
+            <td class="row-actions" sec:authorize="hasRole('ADMIN')">
                 <a class="button primary" th:href="@{/admin/timesheets/entries/{id}(id=${e.id})}">Fix</a>
                 <form th:action="@{/admin/timesheets/entries/{id}/confirm(id=${e.id})}" method="post" class="inline confirm">
                     <input type="text" name="note" maxlength="500" placeholder="Note (optional)" aria-label="Note">

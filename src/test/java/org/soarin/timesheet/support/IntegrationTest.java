@@ -72,6 +72,11 @@ public abstract class IntegrationTest {
         return accountService.createAccount(username, "Test " + username, TEST_PASSWORD, AccountRole.ADMIN, "test");
     }
 
+    /** Creates an active read-only MENTOR account (act as it with {@code user(name).roles("MENTOR")}). */
+    protected AdminAccount createMentor(String username) {
+        return accountService.createAccount(username, "Test " + username, TEST_PASSWORD, AccountRole.MENTOR, "test");
+    }
+
     /** Converts a New York wall-clock time to an instant (not for the ambiguous fall-back hour). */
     protected static Instant newYork(String localDateTime) {
         return LocalDateTime.parse(localDateTime).atZone(NEW_YORK).toInstant();

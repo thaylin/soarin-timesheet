@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- Admin accounts list (AccountAdminController.list). -->
+<!-- Accounts list - admins and mentors (AccountAdminController.list). Admin-only page. -->
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{admin/fragments :: head('Accounts')}"></head>
 <body>
@@ -7,10 +7,12 @@
 <main>
     <div th:replace="~{admin/fragments :: flash}"></div>
     <div class="title-row">
-        <h1>Admin accounts</h1>
-        <div class="actions"><a class="button primary" th:href="@{/admin/accounts/new}">Add admin</a></div>
+        <h1>Accounts</h1>
+        <div class="actions"><a class="button primary" th:href="@{/admin/accounts/new}">Add account</a></div>
     </div>
-    <p class="hint">Everyone gets their own account - please don't share passwords.</p>
+    <p class="hint">Everyone gets their own account - please don't share passwords.
+        <strong>Admins</strong> can do everything; <strong>mentors</strong> can look at students,
+        timesheets and reports but not change anything or download CSV files.</p>
 
     <table>
         <thead>
@@ -27,7 +29,7 @@
         <tr th:each="a : ${accounts}" th:classappend="${a.active} ? '' : 'inactive'">
             <td class="mono" th:text="${a.username}">chris</td>
             <td th:text="${a.displayName}">Chris</td>
-            <td th:text="${a.role}">ADMIN</td>
+            <td th:text="${a.role.label()}">Admin</td>
             <td th:text="${a.active} ? 'Active' : 'Inactive'">Active</td>
             <td th:text="${@adminFormat.dateTime(a.lastLoginAt)}">-</td>
             <td class="row-actions">
@@ -35,6 +37,12 @@
                 <a th:if="${a.username == me}" th:href="@{/admin/account/password}">Change password</a>
                 <th:block th:if="${a.username != me}">
                     <a th:href="@{/admin/accounts/{id}/password(id=${a.id})}">Set password</a>
+                    <!-- Switch role: one small form, sending the *other* role. -->
+                    <form th:action="@{/admin/accounts/{id}/role(id=${a.id})}" method="post" class="inline">
+                        <input type="hidden" name="role" th:value="${a.role.name() == 'ADMIN'} ? 'MENTOR' : 'ADMIN'">
+                        <button type="submit" class="link"
+                                th:text="${a.role.name() == 'ADMIN'} ? 'Make mentor' : 'Make admin'">Make mentor</button>
+                    </form>
                     <form th:if="${a.active}" th:action="@{/admin/accounts/{id}/deactivate(id=${a.id})}" method="post" class="inline">
                         <button type="submit" class="link danger">Deactivate</button>
                     </form>

@@ -33,10 +33,13 @@
         <a th:href="@{/admin/students}">Students</a>
         <a th:href="@{/admin/timesheets}">Timesheets</a>
         <a th:href="@{/admin/reports}">Reports</a>
-        <a th:href="@{/admin/accounts}">Accounts</a>
+        <!-- sec:authorize hides an element unless the signed-in user matches. This only tidies the
+             page - the real protection is in SecurityConfig, which refuses mentors server-side. -->
+        <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/accounts}">Accounts</a>
     </nav>
     <div class="who" sec:authorize="isAuthenticated()">
-        <span>Signed in as <strong sec:authentication="name">user</strong></span>
+        <span>Signed in as <strong sec:authentication="name">user</strong>
+            <span sec:authorize="hasRole('MENTOR')" class="badge">mentor · read-only</span></span>
         <a th:href="@{/admin/account/password}">Change password</a>
         <!-- Signing out must be a POST with the CSRF token, so it's a tiny form, not a link. -->
         <form th:action="@{/admin/logout}" method="post" class="inline">
