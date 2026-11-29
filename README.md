@@ -87,6 +87,19 @@ Data lives in the Docker volume `pgdata`, so it survives restarts, rebuilds and
 Both containers have `restart: unless-stopped`, so they come back automatically after the Pi
 reboots.
 
+### Pi with only 1 GB of RAM
+
+If the server Pi has 1 GB of RAM (especially with its desktop in use), cap Java's memory:
+
+```bash
+cp docker-compose.override.example.yml docker-compose.override.yml
+docker compose up -d
+```
+
+`docker-compose.override.yml` is merged automatically by docker compose and is git-ignored,
+so it's per-machine and survives `git pull`. The example file explains each setting. Delete it
+and run `docker compose up -d` to undo. Not needed on a 4 GB+ Pi.
+
 ### Trying it with fake students
 
 Set `SPRING_PROFILES_ACTIVE=demo` in `.env` and run `docker compose up -d`. If the roster is
@@ -97,18 +110,31 @@ Don't use the demo profile on the real kiosk.
 
 ## Setting up the kiosk computer
 
-The kiosk can be the Pi itself (with a monitor) or any other computer on the network.
+The kiosk is usually a separate computer (e.g. a second Raspberry Pi with a monitor and a
+barcode scanner) that just shows the kiosk page from the server Pi. It can also be the server
+Pi itself.
 
 1. **Barcode scanner:** use a USB scanner in its default "keyboard" (HID) mode, configured to
    send **Enter** after each scan (most do by default). The page keeps the input box focused,
    so scans always land in the right place.
-2. **Browser in kiosk mode** (full screen, no address bar). On Raspberry Pi OS:
+2. **Open the kiosk full-screen automatically at login.** On the kiosk computer, logged in as
+   its normal desktop user (not root), run
+   [`scripts/setup-kiosk-autostart.sh`](scripts/setup-kiosk-autostart.sh) with the server's
+   address. No copy of the repository there? Download just the script:
    ```bash
-   chromium-browser --kiosk --incognito --noerrdialogs --disable-session-crashed-bubble http://localhost:8080/
+   curl -fsSL https://raw.githubusercontent.com/thaylin/soarin-timesheet/main/scripts/setup-kiosk-autostart.sh -o setup-kiosk.sh
+   bash setup-kiosk.sh --no-blank http://<server-pi-address>:8080/
    ```
-   `--incognito` stops the browser keeping history or autofill entries (which would contain
-   student IDs). To start it automatically at login, add that line to the desktop autostart
-   (for example `~/.config/labwc/autostart` on Raspberry Pi OS Bookworm with Wayland).
+   Then log out and back in (or reboot). What it does:
+   - Adds a standard login item (`~/.config/autostart/soarin-kiosk.desktop`) that works on
+     Raspberry Pi OS's Wayland (labwc) and X11 desktops. Don't use `~/.config/labwc/autostart`
+     yourself - creating it makes labwc skip the system one, so the taskbar disappears.
+   - At login, waits up to 3 minutes for the server to answer (handy after a power cut), then
+     opens Chromium in kiosk mode, **incognito**, with its own private profile. Nothing typed
+     at the kiosk (student IDs) is remembered.
+   - `--no-blank` also turns off screen blanking (asks for the sudo password once).
+   - **Alt+F4** closes the kiosk until the next login, if you need the desktop.
+   - **Undo:** `bash setup-kiosk.sh --remove`.
 3. Test: scan a badge, check the name and colour, scan again after a minute to sign out.
 
 ---
@@ -343,7 +369,9 @@ the image still builds for the Pi.
 ├── docker-compose.yml          app + PostgreSQL, persistent volume
 ├── Dockerfile                  multi-stage, multi-arch image build
 ├── pom.xml                     Maven build: dependencies and versions
-├── scripts/                    backup.sh, restore.sh, import-students.sh
+├── scripts/                    backup.sh, restore.sh, import-students.sh,
+│                               setup-kiosk-autostart.sh (run on the kiosk computer)
+├── docker-compose.override.example.yml   per-machine settings example (low-memory Pi)
 ├── docs/ARCHITECTURE.md        how the code fits together; how to add features
 └── src/
     ├── main/java/org/soarin/timesheet/
