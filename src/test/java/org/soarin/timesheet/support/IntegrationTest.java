@@ -66,7 +66,7 @@ public abstract class IntegrationTest {
         jdbc.execute("TRUNCATE student_notice, student_photo, time_entry_audit, time_entry, student_form, form_type, student_group_member, "
                 + "student_group, student, admin_account RESTART IDENTITY CASCADE");
         jdbc.execute("UPDATE shop_settings SET season_name = NULL, season_start = NULL, season_end = NULL, "
-                + "kiosk_shows_season_progress = FALSE");
+                + "kiosk_shows_season_progress = FALSE, kiosk_name_entry = TRUE");
         setNow("2026-01-15T15:00");
     }
 

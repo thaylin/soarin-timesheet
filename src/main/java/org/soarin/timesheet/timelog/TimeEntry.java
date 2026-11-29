@@ -69,6 +69,14 @@ public class TimeEntry {
     private CloseReason closeReason;
 
     /** Set when the entry needs an admin to look at it (e.g. it was auto-closed at midnight). */
+    /** Signed in by typing their name at the kiosk (not badge/ID) - shown as "by name" to admins. V10. */
+    @Column(name = "signed_in_by_name", nullable = false)
+    private boolean signedInByName;
+
+    /** Signed out by typing their name at the kiosk. Cleared if an admin later corrects the sign-out. */
+    @Column(name = "signed_out_by_name", nullable = false)
+    private boolean signedOutByName;
+
     @Column(name = "needs_review", nullable = false)
     private boolean needsReview;
 
@@ -108,6 +116,16 @@ public class TimeEntry {
         close(at, CloseReason.SCAN);
     }
 
+    /** Records that this sign-in was done by typing a name at the kiosk. */
+    public void markSignedInByName() {
+        this.signedInByName = true;
+    }
+
+    /** Records that this (kiosk) sign-out was done by typing a name. */
+    public void markSignedOutByName() {
+        this.signedOutByName = true;
+    }
+
     /** Closes this entry at the end of its shop day and flags it for admin review. */
     public void autoClose(Instant endOfShopDay) {
         close(endOfShopDay, CloseReason.AUTO_MIDNIGHT);
@@ -144,6 +162,9 @@ public class TimeEntry {
         this.signedInAt = newSignedInAt;
         this.signedOutAt = newSignedOutAt;
         this.closeReason = newSignedOutAt == null ? null : CloseReason.MANUAL;
+        // The sign-out time is now the admin's, not a kiosk entry. (The sign-in mark stays: it
+        // still tells admins how the person originally signed in.)
+        this.signedOutByName = false;
         this.needsReview = false;
     }
 
@@ -229,5 +250,13 @@ public class TimeEntry {
     @Override
     public String toString() {
         return "TimeEntry[id=" + id + "]";
+    }
+
+    public boolean isSignedInByName() {
+        return signedInByName;
+    }
+
+    public boolean isSignedOutByName() {
+        return signedOutByName;
     }
 }

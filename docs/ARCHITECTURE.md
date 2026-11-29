@@ -114,7 +114,7 @@ first_name       varchar(100)           └ signed_in_at   timestamptz  NOT NULL
 last_name        varchar(100)             signed_out_at  timestamptz  NULL = still signed in
 graduation_year  integer NULL             close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
 active           boolean                  needs_review   boolean
-kind             STUDENT | MENTOR (V7)
+kind             STUDENT | MENTOR (V7)    signed_in_by_name, signed_out_by_name  boolean (V10)
 version          integer (V3, optimistic lock)
 created_at/updated_at timestamptz         version        integer (optimistic lock)
                                           created_at/updated_at timestamptz
@@ -163,8 +163,10 @@ The full, commented schema is in
 [`V5__groups_and_season.sql`](../src/main/resources/db/migration/V5__groups_and_season.sql),
 [`V6__forms.sql`](../src/main/resources/db/migration/V6__forms.sql),
 [`V7__mentor_time.sql`](../src/main/resources/db/migration/V7__mentor_time.sql),
-[`V8__profile_photos.sql`](../src/main/resources/db/migration/V8__profile_photos.sql) and
-[`V9__kiosk_notices.sql`](../src/main/resources/db/migration/V9__kiosk_notices.sql).
+[`V8__profile_photos.sql`](../src/main/resources/db/migration/V8__profile_photos.sql),
+[`V9__kiosk_notices.sql`](../src/main/resources/db/migration/V9__kiosk_notices.sql) and
+[`V10__kiosk_name_entry.sql`](../src/main/resources/db/migration/V10__kiosk_name_entry.sql)
+(name-entry switch ~shop_settings.kiosk_name_entry~ and the "by name" marks on ~time_entry~).
 
 ```
 form_type (V6)                          student_form (V6) - a row = "turned in"
@@ -235,7 +237,10 @@ A student can be in several groups (`Student.groups`, `@ManyToMany`); their requ
 5. The kiosk shows only `Student.kioskDisplayName()` (first name + last initial), the
    outcome, and today's hours.
 6. The kiosk API (`/api/kiosk/**`) never gets endpoints that list, search or return student
-   records. Admin features go behind a login under `/admin`.
+   records. Admin features go behind a login under `/admin`. **Name entry** is the one place
+   the kiosk accepts a name: exact full name, exactly one active match, no suggestions, the same
+   `UNKNOWN_NAME` answer for "none" and "several", and a reply with only the outcome and
+   display name (`KioskService.scanByName`). Never add autocomplete or "did you mean".
 7. Never log student names or IDs. Log internal ids (`entry 42`) and counts. Don't add
    `toString()` methods that print personal data.
 8. No personal data in URLs - use POST bodies.
@@ -380,6 +385,7 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `photos/PhotoProcessingTest` | Unit | Shrinks big photos to 400 px (keeps small ones), transparency → white, EXIF/GPS removed, phone photos marked as rotated turned upright (both byte orders; broken EXIF ignored), GIF/text/empty/truncated files refused, a huge "decompression bomb" PNG refused before decoding. |
 | `admin/PhotoAdminTest` | Integration (HTTP) | Upload → JPEG ≤ 400 px + edit page, replace, remove, friendly error for non-photos, mentor photos return to the mentor page, unknown person 404, no photo box on Add pages, thumbnails for admins, mentor logins 403 and no photo links, kiosk (signed out) can't fetch. |
 | `notices/NoticeServiceTest` | Integration | Set/replace/remove, whitespace tidied, empty/too long/past date/unknown person refused, until-removed vs show-once, "show until" includes that whole New York day then the notice is cleaned up, an admin's change during a kiosk scan isn't lost, `toString` hides the message. |
+| `kiosk/KioskNameEntryTest` | Integration (HTTP) | Sign in/out by typed name (capitals/spaces ignored, 60 s rule, entries marked), reply has no hours/season/notice and a show-once notice isn't used up, badge scans unchanged, mentors too; none vs several matches give identical replies and record nothing, partial names and single words don't match, deactivated people refused, typed text never echoed; switch on by default, off → NAME_ENTRY_OFF, mentor logins can't change it; "by name" shown on the timesheet and who's-in list. |
 | `kiosk/KioskNoticeTest` | Integration (HTTP) | `notice` in the scan JSON only on SIGNED_IN (not repeat scans, sign-out or unknown IDs), show-once only at the next sign-in, markup stays plain text. |
 | `admin/NoticeAdminTest` | Integration (HTTP) | Add from the edit page (warning shown), untick/clear saves them off, friendly errors (empty, past or garbled date), remove, mentors' notices, no box on Add pages, 📌 badge for admins only, mentor logins 403, unknown person 404. |
 | `admin/AddAnotherStudentTest` | Integration (HTTP) | Add page focuses the badge box (edit page doesn't); "Save and add another" returns to an empty form keeping year + groups and makes itself the default button; "Save and finish" goes to the list; a duplicate badge shows the error and keeps the batch going. |

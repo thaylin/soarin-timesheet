@@ -63,6 +63,16 @@ public class SettingsAdminController {
         return "redirect:/admin/settings";
     }
 
+    /** Allows ({@code allowed=true}) or stops signing in by typing a full name at the kiosk. */
+    @PostMapping("/admin/settings/kiosk-names")
+    public String saveNameEntry(@RequestParam boolean allowed, Principal admin, RedirectAttributes redirect) {
+        season.setKioskNameEntry(allowed, admin.getName());
+        redirect.addFlashAttribute("message", allowed
+                ? "People can now sign in at the kiosk by typing their full name."
+                : "Signing in by name is now turned off - badge or ID only.");
+        return "redirect:/admin/settings";
+    }
+
     @ExceptionHandler(OptimisticLockingFailureException.class)
     public String concurrentChange(RedirectAttributes redirect) {
         redirect.addFlashAttribute("error", "Someone else changed the settings at the same moment. Please check and try again.");

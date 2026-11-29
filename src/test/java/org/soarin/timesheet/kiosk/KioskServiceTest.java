@@ -203,10 +203,23 @@ class KioskServiceTest extends IntegrationTest {
 
         @ParameterizedTest
         @NullAndEmptySource
-        @ValueSource(strings = {"   ", "12 34", "<script>", "123456; DROP TABLE student", "12345678901234567890123456789012345"})
+        @ValueSource(strings = {"   ", "<script>", "12345678901234567890123456789012345"})
         void inputThatIsNotAPlausibleIdIsUnknown(String input) {
             assertThat(kiosk.scan(input).outcome()).isEqualTo(ScanOutcome.UNKNOWN_ID);
             assertThat(entries.count()).isZero();
+        }
+
+        /**
+         * Junk with a space in it is treated as a typed name (name entry - see KioskNameEntryTest),
+         * so the answer is UNKNOWN_NAME rather than UNKNOWN_ID. Either way nothing is recorded, and
+         * the SQL-looking text is just a (harmless, parameterised) name lookup that matches nobody.
+         */
+        @ParameterizedTest
+        @ValueSource(strings = {"12 34", "123456; DROP TABLE student", "' OR '1'='1 x"})
+        void junkWithASpaceIsAnUnknownName(String input) {
+            assertThat(kiosk.scan(input).outcome()).isEqualTo(ScanOutcome.UNKNOWN_NAME);
+            assertThat(entries.count()).isZero();
+            assertThat(students.count()).isPositive(); // the student table is still there
         }
     }
 

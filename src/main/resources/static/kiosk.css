@@ -134,4 +134,6 @@ h1 {
 #result[data-status="ALREADY_SIGNED_IN"],
 #result[data-status="ALREADY_SIGNED_OUT"] { background: #8a6d00; }  /* amber */
 #result[data-status="UNKNOWN_ID"],
+#result[data-status="UNKNOWN_NAME"],
+#result[data-status="NAME_ENTRY_OFF"],
 #result[data-status="ERROR"]              { background: #a12828; }  /* red */

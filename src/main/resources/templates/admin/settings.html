@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<!-- Settings (SettingsAdminController): season dates and the kiosk season-progress switch. Admins only. -->
+<!-- Settings (SettingsAdminController): season dates, the kiosk season-progress switch and the
+     kiosk name-entry switch. Admins only. -->
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{admin/fragments :: head('Settings')}"></head>
 <body>
@@ -39,6 +40,23 @@
         </form>
         <p th:if="${settings.kioskShowsSeasonProgress and !settings.hasSeason()}" class="flash error">
             It's on, but nothing will show until the season dates are set.</p>
+    </div>
+
+    <div class="danger-zone">
+        <p><strong>Sign in by typing a full name:</strong>
+            <span th:text="${settings.kioskNameEntry} ? 'On' : 'Off'">On</span></p>
+        <p class="hint">For anyone without their badge: they type their first and last name (e.g.
+            "Ada Lovelace") instead of their ID. It only works if exactly one active person has that
+            name - there are no suggestions, so the kiosk never shows who else is on the team. The
+            kiosk then shows only "Signed IN / OUT" and "Ada L." (not their hours or notice), and the
+            timesheet marks the entry <strong>by name</strong>.
+            <strong>Watch for:</strong> it's easier to sign in a friend who isn't there - check
+            "by name" entries if that happens, or turn this off.</p>
+        <form th:action="@{/admin/settings/kiosk-names}" method="post" class="inline">
+            <input type="hidden" name="allowed" th:value="${!settings.kioskNameEntry}">
+            <button type="submit" th:classappend="${settings.kioskNameEntry} ? '' : 'primary'"
+                    th:text="${settings.kioskNameEntry} ? 'Turn off' : 'Turn on'">Turn off</button>
+        </form>
     </div>
 </main>
 </body>

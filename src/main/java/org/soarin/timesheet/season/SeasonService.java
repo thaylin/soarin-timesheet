@@ -156,6 +156,19 @@ public class SeasonService {
         log.info("Admin '{}' turned the kiosk season progress {}", actorUsername, show ? "on" : "off");
     }
 
+    /** Allows or stops signing in by typing a full name at the kiosk (see KioskService). */
+    @Transactional
+    public void setKioskNameEntry(boolean allowed, String actorUsername) {
+        load().setKioskNameEntry(allowed);
+        log.info("Admin '{}' turned kiosk name entry {}", actorUsername, allowed ? "on" : "off");
+    }
+
+    /** True if people may type their full name at the kiosk. */
+    @Transactional(readOnly = true)
+    public boolean kioskNameEntryAllowed() {
+        return load().isKioskNameEntry();
+    }
+
     // ---- requirements -----------------------------------------------------------------------
 
     /** The highest required time of the student's groups (zero = no requirement). */

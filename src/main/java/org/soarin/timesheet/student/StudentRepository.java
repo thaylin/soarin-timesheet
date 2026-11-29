@@ -50,6 +50,28 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @Query("select s from Student s where s.id = :id")
     Optional<Student> findByIdForUpdate(@Param("id") Long id);
 
+    /**
+     * Ids of ACTIVE people (students or mentors) whose "first last" name is exactly
+     * {@code fullName}, ignoring capitals and extra spaces. {@code fullName} must already be
+     * lower-case with single spaces (see {@code KioskService.normalizeFullName}).
+     * <p>
+     * The <em>stored</em> name gets the same treatment here (runs of spaces/tabs become one space,
+     * trimmed, lower-cased): names typed into the admin pages or a CSV can contain double spaces
+     * ("Mary&nbsp;&nbsp;Ann"). Without this, such a person could never sign in by name - and the
+     * "is the name unique?" check could miss them and sign in a different "Mary Ann Smith".
+     * It's plain SQL ({@code nativeQuery}) because {@code regexp_replace} is a PostgreSQL function;
+     * the {@code 'g'} flag means "replace every match", not just the first.
+     * <p>
+     * <b>FERPA:</b> used only by the kiosk's name entry, which acts only when there is exactly one
+     * match, and never says how many there were. Never use it to show or suggest names.
+     */
+    @Query(nativeQuery = true, value = """
+            select s.id from student s
+            where s.active
+              and lower(btrim(regexp_replace(s.first_name || ' ' || s.last_name, '\\s+', ' ', 'g'))) = :fullName
+            """)
+    List<Long> findActiveIdsByFullName(@Param("fullName") String fullName);
+
     /** Any student (active or not) with this normalized ID. Admin use only. */
     Optional<Student> findByStudentNumber(String studentNumber);
 

@@ -43,6 +43,10 @@ public class ShopSettings {
     @Column(name = "kiosk_shows_season_progress", nullable = false)
     private boolean kioskShowsSeasonProgress;
 
+    /** May people type their full name at the kiosk instead of their ID? (V10, on by default) */
+    @Column(name = "kiosk_name_entry", nullable = false)
+    private boolean kioskNameEntry = true;
+
     @Version
     @Column(nullable = false)
     private int version;
@@ -62,6 +66,10 @@ public class ShopSettings {
 
     void setKioskShowsSeasonProgress(boolean show) {
         this.kioskShowsSeasonProgress = show;
+    }
+
+    void setKioskNameEntry(boolean allowed) {
+        this.kioskNameEntry = allowed;
     }
 
     /** True once an admin has set the season dates. */
@@ -94,6 +102,10 @@ public class ShopSettings {
 
     public boolean isKioskShowsSeasonProgress() {
         return kioskShowsSeasonProgress;
+    }
+
+    public boolean isKioskNameEntry() {
+        return kioskNameEntry;
     }
 
     public int getVersion() {
