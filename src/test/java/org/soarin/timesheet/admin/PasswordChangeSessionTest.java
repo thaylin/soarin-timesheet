@@ -49,6 +49,22 @@ class PasswordChangeSessionTest extends IntegrationTest {
     }
 
     @Test
+    void aSessionThatHeldBackItsFirstRequestIsStillSignedOutByAReset() throws Exception {
+        // Review finding: sign in with the old password but DON'T follow the redirect to /admin...
+        createAdmin("chris");
+        AdminAccount pat = createAdmin("pat");
+        MockHttpSession held = (MockHttpSession) mvc.perform(formLogin("/admin/login").user("pat").password(TEST_PASSWORD))
+                .andExpect(redirectedUrl("/admin"))
+                .andReturn().getRequest().getSession(false);
+
+        // ...an admin resets the password meanwhile...
+        accountService.resetPassword(pat.getId(), NEW_PASSWORD, "chris");
+
+        // ...the held-back session must not adopt the new password's fingerprint.
+        mvc.perform(get("/admin").session(held)).andExpect(redirectedUrl("/admin/login?passwordChanged"));
+    }
+
+    @Test
     void changingYourOwnPasswordKeepsThisSessionButEndsYourOthers() throws Exception {
         createAdmin("chris");
         MockHttpSession laptop = signIn("chris", TEST_PASSWORD);

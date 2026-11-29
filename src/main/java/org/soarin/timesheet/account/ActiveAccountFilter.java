@@ -32,8 +32,10 @@ import org.springframework.web.util.UrlPathHelper;
  * usually because the account may have been misused - any session already signed in with the old
  * password must stop working, or whoever has it could carry on indefinitely just by staying
  * active. So each session remembers a fingerprint (a SHA-256 of the stored password hash - never
- * the password) on its first admin-area request; if the stored hash later differs, the session is
- * ended with "your password was changed". After changing your <em>own</em> password,
+ * the password), taken at the moment of signing in from the exact hash that was checked
+ * ({@link PasswordFingerprintLoginSuccessHandler}); if the stored hash later differs, the session
+ * is ended with "your password was changed". (A session that somehow has no fingerprint - only
+ * possible for sessions that didn't come through the login form - learns the current one.) After changing your <em>own</em> password,
  * {@link #rememberNewPassword} lets your current session pick up the new fingerprint, so you stay
  * signed in there.
  *
@@ -94,6 +96,13 @@ public class ActiveAccountFilter extends OncePerRequestFilter {
     public static void rememberNewPassword(HttpSession session) {
         if (session != null) {
             session.removeAttribute(PASSWORD_FINGERPRINT);
+        }
+    }
+
+    /** Records the password (hash) this session signed in with. Called while signing in. */
+    static void rememberPasswordUsed(HttpSession session, String passwordHash) {
+        if (session != null && passwordHash != null) {
+            session.setAttribute(PASSWORD_FINGERPRINT, fingerprint(passwordHash));
         }
     }
 

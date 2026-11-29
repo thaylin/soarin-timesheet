@@ -6,6 +6,7 @@ import org.soarin.timesheet.account.ActiveAccountFilter;
 import org.soarin.timesheet.account.AdminAccountRepository;
 import org.soarin.timesheet.account.LoginAttemptService;
 import org.soarin.timesheet.account.LoginThrottleFilter;
+import org.soarin.timesheet.account.PasswordFingerprintLoginSuccessHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -115,7 +116,9 @@ public class SecurityConfig {
                 .formLogin(form -> form
                         .loginPage("/admin/login")            // our page (AdminLoginController)
                         .loginProcessingUrl("/admin/login")   // where the form POSTs; handled by Spring Security
-                        .defaultSuccessUrl("/admin", true)
+                        // Goes to /admin, after noting which password this session signed in with
+                        // (so a later password reset signs it out - see ActiveAccountFilter).
+                        .successHandler(new PasswordFingerprintLoginSuccessHandler(accounts))
                         .failureUrl("/admin/login?error"))
                 .logout(logout -> logout
                         .logoutUrl("/admin/logout")           // must be a POST (with the CSRF token)

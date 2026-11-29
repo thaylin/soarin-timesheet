@@ -1,5 +1,7 @@
 package org.soarin.timesheet.account;
 
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -23,6 +25,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AccountUserDetailsService implements UserDetailsService {
 
+    /**
+     * Request attribute holding the password hash that is being checked during sign-in, so
+     * {@link PasswordFingerprintLoginSuccessHandler} can fingerprint exactly that password. Lives
+     * only for the one sign-in request, on the server; never sent to the browser.
+     */
+    static final String AUTHENTICATED_PASSWORD_HASH = "soarin.authenticatedPasswordHash";
+
     private final AdminAccountRepository accounts;
 
     public AccountUserDetailsService(AdminAccountRepository accounts) {
@@ -34,6 +43,10 @@ public class AccountUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         AdminAccount account = accounts.findByUsername(AdminAccount.normalizeUsername(username))
                 .orElseThrow(() -> new UsernameNotFoundException("No such account"));
+        RequestAttributes request = RequestContextHolder.getRequestAttributes();
+        if (request != null) {
+            request.setAttribute(AUTHENTICATED_PASSWORD_HASH, account.getPasswordHash(), RequestAttributes.SCOPE_REQUEST);
+        }
         return User.withUsername(account.getUsername())
                 .password(account.getPasswordHash())
                 .authorities(account.getRole().authority())
