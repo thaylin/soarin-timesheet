@@ -31,6 +31,7 @@
     <a class="brand" th:href="@{/admin}">Soarin Admin</a>
     <nav sec:authorize="isAuthenticated()">
         <a th:href="@{/admin/students}">Students</a>
+        <a th:href="@{/admin/mentors}">Mentors</a>
         <a th:href="@{/admin/groups}">Groups</a>
         <a th:href="@{/admin/forms}">Forms</a>
         <a th:href="@{/admin/timesheets}">Timesheets</a>

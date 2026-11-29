@@ -75,6 +75,7 @@ public class SecurityConfig {
             "/admin",
             "/admin/students",
             "/admin/students/*/timesheet",
+            "/admin/mentors",
             "/admin/groups",
             "/admin/groups/*/members",
             "/admin/forms",
@@ -84,6 +85,7 @@ public class SecurityConfig {
             "/admin/reports/daily",
             "/admin/reports/roster",
             "/admin/reports/requirements",
+            "/admin/reports/mentors",
     };
 
     @Bean

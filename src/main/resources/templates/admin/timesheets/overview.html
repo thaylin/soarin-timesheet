@@ -35,6 +35,7 @@
             <td>
                 <a th:href="@{/admin/students/{id}/timesheet(id=${e.student.id})}"
                    th:text="${e.student.firstName} + ' ' + ${e.student.lastName}">Ada Lovelace</a>
+                <span th:if="${e.student.mentor}" class="badge">mentor</span>
             </td>
             <td th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 27, 2026 3:00 PM</td>
             <td th:text="${@adminFormat.dateTime(e.signedOutAt)}">Nov 28, 2026 12:00 AM</td>
@@ -63,6 +64,7 @@
             <td>
                 <a th:href="@{/admin/students/{id}/timesheet(id=${e.student.id})}"
                    th:text="${e.student.firstName} + ' ' + ${e.student.lastName}">Ada Lovelace</a>
+                <span th:if="${e.student.mentor}" class="badge">mentor</span>
             </td>
             <td th:text="${@adminFormat.dateTime(e.signedInAt)}">Nov 28, 2026 3:00 PM</td>
         </tr>

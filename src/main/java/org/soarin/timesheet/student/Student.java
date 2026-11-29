@@ -2,6 +2,8 @@ package org.soarin.timesheet.student;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -66,6 +68,15 @@ public class Student {
     private boolean active = true;
 
     /**
+     * Student or mentor (added in {@code V7__mentor_time.sql}). Mentors who scan in live in this same
+     * table so they reuse the kiosk, timesheets and corrections - see {@link PersonKind}. Set when
+     * the row is created and never changed.
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private PersonKind kind = PersonKind.STUDENT;
+
+    /**
      * Optimistic lock (added in {@code V3__optimistic_locking.sql}). If two admins change the same
      * student at once - say one deactivates them while the other fixes their name - the slower
      * save fails instead of writing the stale {@code active} value back. Never set it yourself.
@@ -101,10 +112,26 @@ public class Student {
         // for JPA
     }
 
+    /** A new student (the usual case). */
     public Student(String studentNumber, String firstName, String lastName) {
+        this(studentNumber, firstName, lastName, PersonKind.STUDENT);
+    }
+
+    /** A new student or mentor. */
+    public Student(String studentNumber, String firstName, String lastName, PersonKind kind) {
         this.studentNumber = normalizeStudentNumber(studentNumber);
         this.firstName = firstName == null ? null : firstName.strip();
         this.lastName = lastName == null ? null : lastName.strip();
+        this.kind = Objects.requireNonNull(kind);
+    }
+
+    public PersonKind getKind() {
+        return kind;
+    }
+
+    /** True for mentor rows (see {@link PersonKind}). */
+    public boolean isMentor() {
+        return kind == PersonKind.MENTOR;
     }
 
     /**

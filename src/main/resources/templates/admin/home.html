@@ -14,6 +14,10 @@
             <span class="number" th:text="${activeStudents}">0</span>
             <span class="label">active students</span>
         </a>
+        <a class="card" th:href="@{/admin/mentors}">
+            <span class="number" th:text="${activeMentors}">0</span>
+            <span class="label">active mentors</span>
+        </a>
         <a class="card" th:href="@{/admin/timesheets}">
             <span class="number" th:text="${signedInNow}">0</span>
             <span class="label">signed in right now</span>

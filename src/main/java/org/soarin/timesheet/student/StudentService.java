@@ -56,14 +56,21 @@ public class StudentService {
     }
 
     /**
-     * Finds students whose first name, last name, full name or student ID contains the search
-     * text (case-insensitive). Blank search text lists everyone matching the filter.
+     * Finds <b>students</b> (not mentors) whose first name, last name, full name or student ID
+     * contains the search text (case-insensitive). Blank search text lists everyone matching the
+     * filter. Every student-only page (students list, forms grid, reports) uses this.
      */
     @Transactional(readOnly = true)
     public List<Student> search(String text, Filter filter) {
+        return search(text, filter, PersonKind.STUDENT);
+    }
+
+    /** Like {@link #search(String, Filter)} but for the given kind (the Mentors page asks for mentors). */
+    @Transactional(readOnly = true)
+    public List<Student> search(String text, Filter filter, PersonKind kind) {
         String term = text == null ? "" : text.strip();
         String escaped = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-        return students.search(filter.activeStates,
+        return students.search(kind, filter.activeStates,
                 "%" + escaped.toLowerCase(Locale.ROOT) + "%",
                 "%" + escaped.toUpperCase(Locale.ROOT) + "%");
     }
@@ -77,16 +84,25 @@ public class StudentService {
     /** Adds a new, active student (in the chosen groups, if any). */
     @Transactional
     public Student create(StudentDetails details, String actorUsername) {
+        return create(details, PersonKind.STUDENT, actorUsername);
+    }
+
+    /**
+     * Adds a new, active student or mentor. Badge IDs are unique across both. Mentors can't be in
+     * groups (groups are about students' required hours).
+     */
+    @Transactional
+    public Student create(StudentDetails details, PersonKind kind, String actorUsername) {
         validate(details);
         String number = details.normalizedStudentNumber();
         if (students.findByStudentNumber(number).isPresent()) {
             throw duplicateId();
         }
-        Student student = new Student(number, details.getFirstName(), details.getLastName());
-        student.setGraduationYear(details.getGraduationYear());
+        Student student = new Student(number, details.getFirstName(), details.getLastName(), kind);
+        student.setGraduationYear(kind == PersonKind.MENTOR ? null : details.getGraduationYear());
         applyGroups(student, details.getGroupIds());
         Student saved = students.save(student);
-        log.info("Admin '{}' added student id {}", actorUsername, saved.getId());
+        log.info("Admin '{}' added {} id {}", actorUsername, kind.word(), saved.getId());
         return saved;
     }
 
@@ -105,7 +121,7 @@ public class StudentService {
                 number, details.getFirstName(), details.getLastName(), details.getGraduationYear());
         boolean groupsChanged = applyGroups(student, details.getGroupIds());
         if (detailsChanged || groupsChanged) {
-            log.info("Admin '{}' edited student id {}", actorUsername, student.getId());
+            log.info("Admin '{}' edited {} id {}", actorUsername, student.getKind().word(), student.getId());
         }
         return student;
     }
@@ -119,6 +135,9 @@ public class StudentService {
     private boolean applyGroups(Student student, List<Long> groupIds) {
         if (groupIds == null) {
             return false;
+        }
+        if (student.isMentor() && !groupIds.isEmpty()) {
+            throw new StudentException("groupIds", "Mentors can't be put in groups (groups set students' required hours).");
         }
         Set<Long> wanted = new HashSet<>(groupIds);
         List<StudentGroup> found = groups.findAllById(wanted);
@@ -138,7 +157,7 @@ public class StudentService {
         Student student = get(id);
         if (student.isActive() != active) {
             student.setActive(active);
-            log.info("Admin '{}' {} student id {}", actorUsername, active ? "reactivated" : "deactivated", student.getId());
+            log.info("Admin '{}' {} {} id {}", actorUsername, active ? "reactivated" : "deactivated", student.getKind().word(), student.getId());
         }
     }
 
@@ -151,6 +170,6 @@ public class StudentService {
     }
 
     private static StudentException duplicateId() {
-        return new StudentException("studentNumber", "Another student already has that student ID.");
+        return new StudentException("studentNumber", "Another student or mentor already has that ID.");
     }
 }

@@ -18,7 +18,7 @@ no internet exposure and no external sign-in**.
 1. [What works today](#what-works-today)
 2. [Running it](#running-it)
 3. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-4. [The admin area](#the-admin-area) - first-time setup, students, groups & season, forms, timesheets, reports, accounts
+4. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, accounts
 5. [Backups and restore](#backups-and-restore)
 6. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 7. [Privacy and FERPA](#privacy-and-ferpa)
@@ -39,6 +39,7 @@ no internet exposure and no external sign-in**.
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
 | **Groups & required hours** | Groups (e.g. Build, Programming) with required shop hours for the season; students can be in several groups. **Required shop time** report shows met / on track / behind. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
 | **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
+| **Mentor time** | Mentors scan their own badge at the kiosk; their hours appear in **Reports → Mentor time**, kept separate from every student list and report. See [Mentors](#mentors-who-scan-in). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress). It resets for the next person after 5 seconds. |
 | **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
@@ -46,8 +47,8 @@ no internet exposure and no external sign-in**.
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
 
-**Not built yet** (planned, see [`key-features.md`](key-features.md)): mentor time tracking.
-Profile pictures (marked `+` there) are a future idea; the design leaves room for them.
+**Not built yet:** profile pictures (marked `+` in [`key-features.md`](key-features.md)) are a
+future idea; the design leaves room for them.
 
 ---
 
@@ -231,6 +232,7 @@ Rules, so the hours stay trustworthy:
 | **Team time** | Every active student (including those with no time) plus any inactive student with time in the range: hours, days attended, visits, last sign-in; team total, how many came, average per student who came. Warns if any entries in the range still need review. |
 | **Daily attendance** | Each day in the range: how many students came and total hours. |
 | **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
+| **Mentor time** | Like team time, for mentors who scan in: hours, days, visits, last sign-in, totals. Students are never included (and mentors never appear in the student reports). |
 | **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers the season set in **Settings** rather than a chosen range. |
 | **Individual time** | On a student's **Timesheet** page: **Download CSV** exports their entries for the range shown. |
 
@@ -289,6 +291,21 @@ Track the forms each student has turned in.
 Retiring a form: **Archive** hides it from the grid but keeps every record (you can **Restore** it).
 A form can only be **deleted** if nobody has it recorded. Mentors can view the grid but not change
 it or download the CSV. Form status is never shown on the kiosk.
+
+### Mentors who scan in
+
+**Mentors** (top bar) lists the mentors whose shop time is recorded. Admins can **Add mentor**
+(badge ID, first and last name), edit, and deactivate/reactivate - just like students. Badge IDs
+must be different from every student's ID.
+
+- Mentors scan at the kiosk exactly like students (first name + last initial and today's hours;
+  never the season-progress line).
+- Their hours appear in **Reports → Mentor time** and on their own **Timesheet** page, where the
+  midnight auto sign-out review, corrections and CSV download work the same as for students.
+- They're kept out of the students list, groups and required hours, the forms grid, team time,
+  daily attendance and the roster. The CSV roster import refuses a mentor's badge ID.
+- A mentor's **badge** (here) is separate from a mentor **login** (Accounts → role Mentor). One
+  person can have both, either, or neither.
 
 ### Accounts: admins and mentors
 

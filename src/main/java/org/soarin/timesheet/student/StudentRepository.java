@@ -72,16 +72,20 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
      * Every active student with their groups loaded in the same query ({@code left join fetch}
      * includes students in no group). {@code distinct} removes the duplicate rows the join creates.
      */
-    @Query("select distinct s from Student s left join fetch s.groups where s.active = true")
+    @Query("""
+            select distinct s from Student s left join fetch s.groups
+            where s.active = true and s.kind = org.soarin.timesheet.student.PersonKind.STUDENT
+            """)
     List<Student> findActiveWithGroups();
 
-    /** Number of students who can currently sign in (for the admin dashboard). */
-    long countByActiveTrue();
+    /** How many people of this kind can currently sign in (admin dashboard). */
+    long countByActiveTrueAndKind(PersonKind kind);
 
     /**
-     * Admin roster search, sorted by last name then first name.
+     * Admin search, sorted by last name then first name.
      *
-     * @param activeStates which students to include: {@code [true]} = active only,
+     * @param kind         students or mentors (they're listed separately everywhere)
+     * @param activeStates which to include: {@code [true]} = active only,
      *                     {@code [false]} = inactive only, {@code [true, false]} = everyone
      * @param namePattern  a lower-case SQL LIKE pattern for names, e.g. {@code %ada%}
      *                     ({@code %} matches anything); use {@code %} to match all
@@ -89,14 +93,16 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
      */
     @Query("""
             select s from Student s
-            where s.active in :activeStates
+            where s.kind = :kind
+              and s.active in :activeStates
               and (lower(s.firstName) like :namePattern escape '\\'
                    or lower(s.lastName) like :namePattern escape '\\'
                    or lower(concat(s.firstName, ' ', s.lastName)) like :namePattern escape '\\'
                    or s.studentNumber like :idPattern escape '\\')
             order by lower(s.lastName), lower(s.firstName)
             """)
-    List<Student> search(@Param("activeStates") Collection<Boolean> activeStates,
+    List<Student> search(@Param("kind") PersonKind kind,
+                         @Param("activeStates") Collection<Boolean> activeStates,
                          @Param("namePattern") String namePattern,
                          @Param("idPattern") String idPattern);
 }

@@ -224,12 +224,18 @@ public class StudentAdminController {
     // ---- helpers ---------------------------------------------------------------------------
 
     /** Loads a student or answers "404 Not Found". */
+    /** Loads a <em>student</em> or answers "404 Not Found" (mentors are edited on the Mentors pages). */
     private Student load(long id) {
+        Student student;
         try {
-            return students.get(id);
+            student = students.get(id);
         } catch (StudentException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
+        if (student.isMentor()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return student;
     }
 
     /** Shows a service error next to the right field, or at the top of the form. */
