@@ -18,17 +18,32 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 
-<head th:fragment="head(title)">
+<!-- Team branding (Admin > Settings > Team and banner; BrandingService). "@brandingService" is
+     the Spring bean, and th:with="b=..." stores its answer in a local variable "b" for this
+     element, so the database is asked once per fragment.
+     theme.css only sets colour variables (banner background/text, accent); it comes AFTER
+     admin.css so its values win. The colours can't be inline styles: the CSP forbids them. -->
+<head th:fragment="head(title)" th:with="b=${@brandingService.current()}">
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="${title} + ' · Soarin Admin'">Soarin Admin</title>
+    <title th:text="${title} + ' · ' + ${b.displayName()} + ' Admin'">SOARIN Admin</title>
     <link rel="stylesheet" th:href="@{/admin/admin.css}">
+    <link rel="stylesheet" th:href="@{/branding/theme.css(v=${b.themeVersion()})}">
 </head>
 
 <body>
 
-<header th:fragment="nav" class="topbar">
-    <a class="brand" th:href="@{/admin}">Soarin Admin</a>
+<!-- The top bar ("banner"). Built from the team settings: optional logo (40x40, alt="" because
+     the team name right next to it already says what it is), then "SOARIN · Team 1234", then
+     "Admin". The ?v=... on the logo changes when a new logo is uploaded, so browsers show it
+     straight away. -->
+<header th:fragment="nav" class="topbar" th:with="b=${@brandingService.current()}">
+    <a class="brand" th:href="@{/admin}">
+        <img th:if="${b.hasLogo()}" class="brand-logo" th:src="@{/branding/logo.png(v=${b.logoVersion()})}"
+             alt="" width="40" height="40">
+        <span class="brand-name" th:text="${b.banner()}">SOARIN · Team 1234</span>
+        <span class="brand-suffix">Admin</span>
+    </a>
     <nav sec:authorize="isAuthenticated()">
         <a th:href="@{/admin/students}">Students</a>
         <a th:href="@{/admin/mentors}">Mentors</a>

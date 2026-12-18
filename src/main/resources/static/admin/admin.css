@@ -17,6 +17,11 @@
     --err-bg: #fbe8e8;
     --err-text: #8a1c1c;
     --danger: #a12828;
+    /* Banner colours. These are only the defaults: /branding/theme.css (generated from
+       Admin > Settings > Banner colours, loaded after this file) replaces them, together with
+       --accent and --accent-dark above. */
+    --banner-bg: #17202b;
+    --banner-text: #ffffff;
 }
 
 * {
@@ -64,18 +69,40 @@ h2 {
     align-items: center;
     gap: 1.5rem;
     padding: 0.75rem 1.5rem;
-    background: #17202b;
-    color: #fff;
+    background: var(--banner-bg);
+    color: var(--banner-text);
 }
 
 .topbar a {
-    color: #fff;
+    color: var(--banner-text);
     text-decoration: none;
 }
 
+/* The team name, number and logo (built in fragments.html from the team settings). */
 .topbar .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
     font-weight: 700;
     font-size: 1.1rem;
+}
+
+/* The logo is stored at up to 80x80 px and shown at most 40 px tall and 80 px wide (sharp on
+   high-resolution screens). Only MAXIMUM sizes, with width and height both "auto", so the browser
+   scales it to fit inside that box while keeping its own shape: a square logo shows 40x40, a very
+   wide wordmark (say 80x20) stays 80x20 instead of being stretched to 40 px tall. (A fixed height
+   plus a max-width would distort anything wider than 2:1.) The width/height attributes in the HTML
+   only reserve space while it loads. */
+.brand-logo {
+    width: auto;
+    height: auto;
+    max-width: 80px;
+    max-height: 40px;
+}
+
+.topbar .brand-suffix {
+    font-weight: 400;
+    opacity: 0.85;
 }
 
 .topbar nav {
@@ -97,7 +124,34 @@ h2 {
 }
 
 .topbar .who button.link {
-    color: #fff;
+    color: var(--banner-text);
+}
+
+/* ---- Settings: team and banner ----------------------------------------------------- */
+
+/* The live preview of the banner on the Settings page (same colours as the top bar). */
+.banner-preview {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.4rem;
+    background: var(--banner-bg);
+    color: var(--banner-text);
+    font-weight: 700;
+}
+
+.colour-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.colour-row input[type="color"] {
+    display: block;
+    width: 5rem;
+    height: 2.5rem;
+    padding: 0.15rem;
 }
 
 /* ---- Messages -------------------------------------------------------------------- */

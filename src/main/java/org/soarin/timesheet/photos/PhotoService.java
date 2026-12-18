@@ -4,23 +4,17 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.Clock;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.Iterator;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
-import javax.imageio.ImageReadParam;
-import javax.imageio.ImageReader;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
-import javax.imageio.stream.ImageInputStream;
 import javax.imageio.stream.ImageOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -57,8 +51,8 @@ public class PhotoService {
     /** Longest side of a stored photo, in pixels. */
     public static final int MAX_SIDE = 400;
 
-    /** Largest image (width × height) we'll even try to read. */
-    public static final long MAX_PIXELS = 50_000_000L;
+    /** Largest image (width × height) we'll even try to read (see {@link SafeImageDecoder}). */
+    public static final long MAX_PIXELS = SafeImageDecoder.MAX_PIXELS;
 
     /** JPEG quality for stored photos (0-1). 0.85 looks good and keeps files small. */
     static final float JPEG_QUALITY = 0.85f;
@@ -141,9 +135,6 @@ public class PhotoService {
      * @throws PhotoException with an admin-friendly message for anything that isn't a usable JPEG/PNG
      */
     static Processed process(byte[] upload) {
-        if (upload == null || upload.length == 0) {
-            throw new PhotoException("Please choose a photo to upload.");
-        }
         BufferedImage decoded = decode(upload);
         int width = decoded.getWidth();
         int height = decoded.getHeight();
@@ -169,44 +160,12 @@ public class PhotoService {
         return new Processed(encodeJpeg(out), out.getWidth(), out.getHeight());
     }
 
-    /** Reads a JPEG or PNG, subsampling big images while decoding to save memory. */
+    /**
+     * Reads a JPEG or PNG, subsampling big images while decoding to save memory. The checks live in
+     * {@link SafeImageDecoder}, shared with the team logo.
+     */
     private static BufferedImage decode(byte[] upload) {
-        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(upload))) {
-            Iterator<ImageReader> readers = input == null ? null : ImageIO.getImageReaders(input);
-            if (readers == null || !readers.hasNext()) {
-                throw notAnImage();
-            }
-            ImageReader reader = readers.next();
-            try {
-                String format = reader.getFormatName().toLowerCase(Locale.ROOT);
-                if (!format.equals("jpeg") && !format.equals("jpg") && !format.equals("png")) {
-                    throw notAnImage();
-                }
-                reader.setInput(input, true, true);
-                int width = reader.getWidth(0);
-                int height = reader.getHeight(0);
-                if ((long) width * height > MAX_PIXELS) {
-                    throw new PhotoException("That photo is too large (over 50 megapixels). Please use a smaller one.");
-                }
-                // Read every Nth pixel so the decoded image is roughly 2x the final size (keeps
-                // quality when we shrink it smoothly afterwards).
-                int step = Math.max(1, Math.max(width, height) / (MAX_SIDE * 2));
-                ImageReadParam param = reader.getDefaultReadParam();
-                param.setSourceSubsampling(step, step, 0, 0);
-                BufferedImage image = reader.read(0, param);
-                if (image == null) {
-                    throw notAnImage();
-                }
-                return image;
-            } finally {
-                reader.dispose();
-            }
-        } catch (PhotoException e) {
-            throw e;
-        } catch (IOException | RuntimeException e) {
-            // Corrupt files, unsupported JPEG variants (e.g. CMYK), etc.
-            throw new PhotoException("That photo couldn't be read. Please save it as a normal JPEG or PNG and try again.");
-        }
+        return SafeImageDecoder.decode(upload, MAX_SIDE, "photo");
     }
 
     /** Writes a JPEG with no metadata (passing null metadata to the writer is what strips EXIF). */
@@ -225,10 +184,5 @@ public class PhotoService {
             writer.dispose();
         }
         return bytes.toByteArray();
-    }
-
-    private static PhotoException notAnImage() {
-        return new PhotoException("That file isn't a JPEG or PNG photo. (iPhone HEIC photos need to be "
-                + "converted to JPEG first.)");
     }
 }

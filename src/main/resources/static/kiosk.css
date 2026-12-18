@@ -26,6 +26,48 @@ main {
     gap: 1.5rem;
 }
 
+/* ---- Team banner (kiosk-banner.js fills it in from Admin > Settings) ----------------- */
+
+/* Default banner colours; /branding/theme.css (loaded after this file) replaces them with the
+   ones chosen in Admin > Settings > Banner colours. */
+:root {
+    --banner-bg: #17202b;
+    --banner-text: #ffffff;
+}
+
+.banner {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    border-radius: 0.75rem;
+    background: var(--banner-bg);
+    color: var(--banner-text);
+    font-size: 2rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+}
+
+/* kiosk-banner.js keeps the banner (and the logo) "hidden" until there is something to show.
+   Needed because "display: flex" above would otherwise override the hidden attribute. */
+.banner[hidden] {
+    display: none;
+}
+
+/* Stored at up to 80x80 px; shown inside a 80 px wide x 40 px tall box, keeping its own shape
+   (maximum sizes only, width and height "auto" - see .brand-logo in admin/admin.css for why). */
+.banner-logo {
+    width: auto;
+    height: auto;
+    max-width: 80px;
+    max-height: 40px;
+}
+
+.banner-logo[hidden] {
+    display: none;
+}
+
 h1 {
     margin: 0;
     font-size: 2.5rem;

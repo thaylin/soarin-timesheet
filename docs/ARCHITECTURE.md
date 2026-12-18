@@ -72,7 +72,8 @@ explaining what it does and why - read the code alongside this guide.
 | `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
 | `notices` | `StudentNotice`, `StudentNoticeRepository`, `NoticeService`, `NoticeException` | Kiosk notices: one short message per person, shown on the kiosk when they sign in. |
-| `photos` | `StudentPhoto`, `StudentPhotoRepository`, `PhotoService`, `ExifOrientation`, `PhotoException` | Profile pictures (admin-only): checks, shrinks and strips uploaded photos, stores them. |
+| `photos` | `StudentPhoto`, `StudentPhotoRepository`, `PhotoService`, `SafeImageDecoder`, `ExifOrientation`, `PhotoException` | Profile pictures (admin-only): checks, shrinks and strips uploaded photos, stores them. `SafeImageDecoder` (safe, memory-friendly JPEG/PNG decoding) is shared with the team logo. |
+| `branding` | `BrandingService`, `BrandingController`, `Branding`, `BannerColours`, `TeamLogo`, `TeamLogoRepository`, `TeamLogoProcessing`, `BrandingException` | Team name (shown in capitals), FIRST team number, logo and banner colours; the public `/branding/theme.css`, `/branding/logo.png` and `/branding/info` (kiosk banner). |
 
 > `student` also holds **mentors who scan in** (`PersonKind.MENTOR`, migration V7) - see
 > "Mentor time" in section 7 before writing anything that lists or counts students.
@@ -167,7 +168,9 @@ The full, commented schema is in
 [`V9__kiosk_notices.sql`](../src/main/resources/db/migration/V9__kiosk_notices.sql),
 [`V10__kiosk_name_entry.sql`](../src/main/resources/db/migration/V10__kiosk_name_entry.sql)
 (name-entry switch `shop_settings.kiosk_name_entry` and the "by name" marks on `time_entry`) and
-[`V11__remove_photos_of_inactive_people.sql`](../src/main/resources/db/migration/V11__remove_photos_of_inactive_people.sql).
+[`V11__remove_photos_of_inactive_people.sql`](../src/main/resources/db/migration/V11__remove_photos_of_inactive_people.sql) and
+[`V12__team_branding.sql`](../src/main/resources/db/migration/V12__team_branding.sql)
+(team name/number and banner colours on `shop_settings`, and the `team_logo` table).
 
 ```
 form_type (V6)                          student_form (V6) - a row = "turned in"
@@ -211,6 +214,19 @@ show_until   date NULL     last shop day to show it; NULL = until removed
 set_by       varchar(50)   admin username
 set_at       timestamptz
 version      integer       optimistic lock (see "Kiosk notices" below)
+```
+
+```
+team_logo (V12 - at most one row, id 1; PUBLIC - the kiosk shows it)
+───────────────────────────────────────────────
+id            smallint PK, CHECK (id = 1)
+content       bytea         a small PNG (fits 80x80, transparency kept, metadata stripped)
+width, height integer       of the stored PNG
+uploaded_by   varchar(50)   admin username
+uploaded_at   timestamptz   also the logo URL's ?v=... (new upload = new URL)
+
+shop_settings, added by V12: team_name varchar(30) (shown in capitals), team_number integer NULL
+(1-99999), banner_background / banner_text / accent_colour varchar(7) - "#rrggbb" only (CHECK)
 ```
 
 A student can be in several groups (`Student.groups`, `@ManyToMany`); their requirement is the
@@ -401,6 +417,9 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `admin/GroupsAndSettingsAdminTest` | Integration (HTTP) | Group CRUD, group checkboxes (incl. untick-all), CSV import keeps groups, season + kiosk settings, Required shop time page and exact CSV, mentor view-only. |
 | `admin/MentorAccessTest` | Integration (HTTP) | Mentors: every read-only page 200; edit pages, accounts and all CSVs 403; every change (POST) 403 and nothing changes; own password change works; admin-only buttons hidden. |
 | `photos/PhotoProcessingTest` | Unit | Shrinks big photos to 400 px (keeps small ones), transparency → white, EXIF/GPS removed, phone photos marked as rotated turned upright (both byte orders; broken EXIF ignored), GIF/text/empty/truncated files refused, a huge "decompression bomb" PNG refused before decoding. |
+| `branding/BannerColoursTest` | Unit | Only `#rrggbb` codes accepted (CSS-injection attempts refused), WCAG contrast maths, presets valid, darker accent shade, `theme.css` content, banner text "NAME · Team N", team number parsing. |
+| `branding/TeamLogoProcessingTest` | Unit | Logos fit 80×80 keeping their shape (small ones not enlarged), transparency kept, JPEG in → PNG out, PNG text chunks stripped, GIF/SVG/empty/truncated refused. |
+| `admin/BrandingSettingsAdminTest` | Integration (HTTP) | Name/number saved and shown in the top bar, tab titles, login page and kiosk JSON; bad values refused; name HTML-escaped; colours in `theme.css` and its versioned URL; unreadable/invalid colours refused; logo upload/replace/remove, public PNG with transparency; mentors and anonymous can't change anything; kiosk banner files public. |
 | `admin/PhotoAdminTest` | Integration (HTTP) | Upload → JPEG ≤ 400 px + edit page, replace, remove, friendly error for non-photos, mentor photos return to the mentor page, unknown person 404, no photo box on Add pages, thumbnails for admins, mentor logins 403 and no photo links, kiosk (signed out) can't fetch. |
 | `notices/NoticeServiceTest` | Integration | Set/replace/remove, whitespace tidied, empty/too long/past date/unknown person refused, until-removed vs show-once, "show until" includes that whole New York day then the notice is cleaned up, an admin's change during a kiosk scan isn't lost, `toString` hides the message. |
 | `kiosk/KioskNameEntryTest` | Integration (HTTP) | Sign in/out by typed name (capitals/spaces ignored, 60 s rule, entries marked), reply has no hours/season/notice and a show-once notice isn't used up, badge scans unchanged, mentors too; none vs several matches give identical replies and record nothing, partial names and single words don't match, deactivated people refused, typed text never echoed; switch on by default, off → NAME_ENTRY_OFF, mentor logins can't change it; "by name" shown on the timesheet and who's-in list. |
@@ -611,3 +630,27 @@ requirement. Anything else added to the kiosk must follow the same opt-in, minim
   a bigger file gets the friendly "413" message on `error.html`.
 - The `?v=<upload time>` on the edit page's `<img>` URL makes the browser fetch a new photo
   immediately after a replace.
+
+### Team name, logo and banner colours (already built - `branding` package)
+
+- **One place to read it:** `BrandingService.current()` returns a `Branding` record (plain
+  values). Admin templates call it as `${@brandingService.current()}` in the `head` and `nav`
+  fragments of `templates/admin/fragments.html` (`th:with` keeps one call per fragment). There is
+  no cache on purpose - it's a primary-key read, and nothing can go stale.
+- **The kiosk** is a static page, so `static/kiosk-banner.js` fetches `GET /branding/info` (JSON)
+  and fills in `<header id="banner">`, re-checking every minute so an open kiosk follows changes.
+  It's a separate file from `kiosk.js` so the scanning code isn't touched by branding work.
+- **Colours and the CSP:** the Content-Security-Policy forbids inline styles, so colours reach
+  pages through a generated stylesheet, `GET /branding/theme.css`, containing only CSS variables
+  (`--banner-bg`, `--banner-text`, `--accent`, `--accent-dark`) that `admin.css` and `kiosk.css`
+  use. Because this stylesheet is on every page (including the public kiosk), **only validated
+  `#rrggbb` codes** are ever stored (`BannerColours.normalise`, plus a database CHECK) - never let
+  free text into it. Contrast must be ≥ 4.5:1 (WCAG AA) for banner text/background and for white
+  on the accent. The kiosk result colours (green/blue/amber/red) are fixed in `kiosk.css` and must
+  stay that way.
+- **Logo:** `TeamLogoProcessing` reuses `photos.SafeImageDecoder` (content check, 50-megapixel
+  limit before decoding, subsampled decode for the 1 GB Pi), fits it into 80×80 on a transparent
+  canvas, and writes a fresh PNG (no metadata). Stored in the database like photos, so backups
+  include it.
+- **Public URLs:** `SecurityConfig.PUBLIC_BRANDING` allows GET only on the three `/branding/...`
+  URLs without sign-in. Changing anything is `POST /admin/settings/...` (admins only).

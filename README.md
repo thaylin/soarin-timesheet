@@ -21,7 +21,7 @@ no internet exposure and no external sign-in**.
 3. [HTTPS for the admin area](#https-for-the-admin-area) - encrypting passwords and student data on the network
 4. [Signing in by name](#signing-in-by-name) - for anyone without their badge
 5. [Setting up the kiosk computer](#setting-up-the-kiosk-computer)
-6. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, accounts
+6. [The admin area](#the-admin-area) - first-time setup, students, mentors, groups & season, forms, timesheets, reports, team name/logo/colours, accounts
 7. [Backups and restore](#backups-and-restore)
 8. [Keeping the Pi's clock right](#keeping-the-pis-clock-right)
 9. [Privacy and FERPA](#privacy-and-ferpa)
@@ -45,6 +45,7 @@ no internet exposure and no external sign-in**.
 | **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
 | **Mentor time** | Mentors scan their own badge at the kiosk; their hours appear in **Reports → Mentor time**, kept separate from every student list and report. See [Mentors](#mentors-who-scan-in). |
 | **Kiosk notices** | Leave a short message for one student or mentor ("Please see Mr. Lee before starting"); the kiosk shows it when they sign in. Optional *show once* and *show until* date. See [Kiosk notices](#kiosk-notices). |
+| **Team name, logo and colours** | **Admin → Settings → Team and banner**: the team name (always shown in capitals, e.g. "SOARIN"), FIRST team number, a small logo and the banner colours. Used in the kiosk heading, the admin top bar and browser tab titles, so the app can be handed to another team. See [Team name, logo and colours](#team-name-logo-and-colours). |
 | **Profile pictures** | Admins can add a photo to a student or mentor (edit page → Profile picture). Shown only to admins - in the lists, on the edit page and on the timesheet - to help put faces to names. Shrunk to 400 px with phone location data removed. Never on the kiosk or to mentor logins. See [Profile pictures](#profile-pictures). |
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **No badge? Type your name** | Type your first and last name ("Ada Lovelace") and press Enter. Works only for an exact, unique match, with no suggestions; shows just "Signed IN/OUT" and "Ada L."; marked **by name** on the timesheet. Admins can switch it off. See [Signing in by name](#signing-in-by-name). |
@@ -186,6 +187,44 @@ It appears as **"Caddy Local Authority"**.
 - **Android:** **Settings** → search for **"CA certificate"** (usually *Security → More security
   settings → Encryption & credentials → Install a certificate → CA certificate*) → **Install
   anyway** → choose the downloaded file. The menu names vary by phone maker.
+- **Raspberry Pi (Chromium)** - the server Pi itself, or a Pi used as an admin computer or kiosk.
+  Easiest: in the app folder, as the **normal desktop user (not with sudo)**:
+  `scripts/trust-https-on-this-pi.sh` on the server Pi, or
+  `scripts/trust-https-on-this-pi.sh <server-pi-address>` on another Pi (copy the `scripts` folder
+  over, or `git clone` the app there). It prints the fingerprint to compare, adds the certificate to
+  Chromium's list and the system list, and `--remove` undoes it. By hand, the same steps:
+
+  ```bash
+  # 1. Get the certificate. On the server Pi it's already in the app folder (setup-https.sh saved it).
+  curl -fsS -o soarin-https.crt http://<server-pi-address>/soarin-https.crt
+  openssl x509 -in soarin-https.crt -noout -fingerprint -sha256   # compare with setup-https.sh's output
+
+  # 2. Chromium - as the normal desktop user, NOT with sudo. Chromium on Linux uses its own
+  #    per-user certificate list in ~/.pki/nssdb, not the system one.
+  sudo apt install -y libnss3-tools
+  mkdir -p ~/.pki/nssdb
+  certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n "Soarin HTTPS" -i soarin-https.crt
+  certutil -d sql:$HOME/.pki/nssdb -L | grep "Soarin HTTPS"      # check it's there
+
+  # 3. Command-line tools (curl, scripts) - the system-wide list.
+  sudo cp soarin-https.crt /usr/local/share/ca-certificates/soarin-https.crt
+  sudo update-ca-certificates
+  ```
+
+  Then close **all** Chromium windows and reopen it. (Point-and-click alternative for step 2:
+  Chromium → **Settings → Privacy and security → Security → Manage certificates → Authorities →
+  Import** → pick the file → tick *Trust this certificate for identifying websites*.) Firefox, if
+  installed, keeps its own list - see the Firefox entry below.
+  **On the server Pi itself**, test with its network address (`https://192.168.x.x/admin`), not
+  `localhost`: the certificate is made for the address in `HTTPS_ADDRESS`.
+  **A kiosk-only Pi doesn't need this** - the kiosk stays on plain `http://<pi>:8080/`. It's only
+  needed if someone opens the admin area in that Pi's browser (or the kiosk is moved to HTTPS). The
+  kiosk launcher (`setup-kiosk-autostart.sh`) uses its own Chromium profile folder, but Chromium
+  still reads trusted certificates from `~/.pki/nssdb`, so doing this as the kiosk's desktop user
+  covers the kiosk browser too.
+  **To remove it later:** `scripts/trust-https-on-this-pi.sh --remove`, or by hand
+  `certutil -d sql:$HOME/.pki/nssdb -D -n "Soarin HTTPS"` and
+  `sudo rm /usr/local/share/ca-certificates/soarin-https.crt && sudo update-ca-certificates --fresh`.
 - **Chromebook:** **Settings → Privacy and security → Security → Manage certificates →
   Authorities → Import** → choose the file → tick *Trust this certificate for identifying
   websites* → OK.
@@ -497,6 +536,34 @@ and the kiosk can't reach them.
 - Photos live in the database (table `student_photo`), so they're included in the nightly
   backups and come back with a restore.
 
+### Team name, logo and colours
+
+**Admin → Settings → Team and banner** (admins only). Everything here is shown on the kiosk and to
+anyone who opens the admin login page, so keep it to public team information.
+
+- **Team name and FIRST team number** - two separate fields. The banner is built from them:
+  **"SOARIN · Team 1234"**, or just **"SOARIN"** with no number. The name is always shown in
+  capitals (type "Soarin" or "SOARIN", it looks the same). It appears in the kiosk heading, the
+  admin top bar and browser tab titles ("Students · SOARIN Admin").
+- **Logo** - JPEG or PNG up to 5 MB, ideally square. It's shrunk to 80×80 px (shown at 40×40 next to
+  the name, sharp on high-resolution screens), hidden metadata is removed, and a **transparent PNG
+  background stays transparent** so it looks right on the dark kiosk and the coloured top bar.
+  **Remove logo** goes back to just the name/number. The logo is public (the kiosk shows it).
+- **Banner colours** - banner background, banner text, and the accent colour for buttons and
+  links. Pick from the suggested team colours or any other colour; only plain colour codes are
+  accepted (never free-form CSS), and combinations that would be hard to read are refused with an
+  explanation (WCAG contrast of at least 4.5:1 for the banner text and for white text on the
+  accent). **Reset to the original colours** undoes it. The kiosk's green / blue / amber / red
+  result colours never change - students rely on them.
+
+Changes show on the next admin page load; a kiosk that's already open picks them up within a
+minute (no need to touch it). They're stored in the database (`shop_settings`, `team_logo`), so
+backups include them.
+
+Things that keep the name "Soarin" regardless: the certificate file `soarin-https.crt`, the
+Docker/database names and this documentation - renaming those would break existing Pis and
+scripts for no visible benefit.
+
 ### Accounts: admins and mentors
 
 **Accounts** (admins only) lists everyone who can sign in. Each account has a role:
@@ -715,7 +782,8 @@ dump and restore). See the comments in that file.
 ├── Dockerfile                  multi-stage, multi-arch image build
 ├── pom.xml                     Maven build: dependencies and versions
 ├── scripts/                    backup.sh, restore.sh, import-students.sh, setup-https.sh,
-│                               setup-kiosk-autostart.sh (run on the kiosk computer)
+│                               setup-kiosk-autostart.sh (run on the kiosk computer),
+│                               trust-https-on-this-pi.sh (trust the HTTPS certificate on a Pi)
 ├── docker-compose.override.example.yml   per-machine settings example (low-memory Pi)
 ├── proxy/Caddyfile             HTTPS proxy rules (Caddy)
 ├── docs/ARCHITECTURE.md        how the code fits together; how to add features
@@ -731,6 +799,7 @@ dump and restore). See the comments in that file.
     │   ├── forms/      kinds of form and which students have turned them in
     │   ├── season/     season settings, required shop time, kiosk season progress
     │   ├── photos/     profile pictures: resize, strip metadata, store (admin-only)
+    │   ├── branding/   team name/number, logo, banner colours; public theme.css, logo, kiosk info
     │   ├── notices/    kiosk notices: a message shown to one person when they sign in
     │   ├── account/    admin accounts, passwords, sign-in lock-out
     │   ├── admin/      admin web pages (controllers)
@@ -739,7 +808,8 @@ dump and restore). See the comments in that file.
     │   ├── application.yml             configuration
     │   ├── db/migration/               Flyway SQL migrations (database schema)
     │   ├── templates/                  admin page HTML (Thymeleaf) + error page
-    │   └── static/                     kiosk page (index.html, kiosk.js, kiosk.css), admin/admin.css
+    │   └── static/                     kiosk page (index.html, kiosk.js, kiosk-banner.js, kiosk.css),
+    │                                   admin/admin.css
     └── test/java/...                   tests (same package layout)
 ```
 

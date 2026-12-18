@@ -16,10 +16,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Shop Sign In / Sign Out</title>
     <link rel="stylesheet" href="kiosk.css">
+    <!-- Banner colours from Admin > Settings (generated, see BrandingService.themeCss). After
+         kiosk.css so its colour variables win. kiosk-banner.js swaps the URL when they change. -->
+    <link id="theme-css" rel="stylesheet" href="branding/theme.css">
     <script src="kiosk.js" defer></script>
+    <!-- Fills in the team banner below (name, number, logo) and keeps it up to date. -->
+    <script src="kiosk-banner.js" defer></script>
 </head>
 <body>
 <main>
+    <!-- Team banner: "SOARIN · Team 1234" and the logo, from Admin > Settings > Team and banner.
+         Hidden until kiosk-banner.js has loaded the team settings.
+         The logo's alt="" is deliberate: the team name next to it already says what it is. -->
+    <header id="banner" class="banner" hidden>
+        <img id="banner-logo" class="banner-logo" alt="" width="40" height="40" hidden>
+        <span id="banner-name"></span>
+    </header>
     <h1>Shop Sign In / Sign Out</h1>
 
     <!-- The barcode scanner acts like a keyboard: it "types" the ID and presses Enter,
