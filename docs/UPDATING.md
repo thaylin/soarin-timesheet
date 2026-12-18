@@ -7,7 +7,7 @@ and stop with a plain message if something isn't right.
 **Short version:**
 
 ```bash
-cd ~/soarin-timesheet
+cd /opt/soarin-timesheet
 scripts/update.sh v1.2.0      # update to version v1.2.0 (use the number from the release)
 scripts/rollback.sh           # if something is wrong afterwards: go back
 ```
@@ -58,9 +58,13 @@ scripts/rollback.sh           # if something is wrong afterwards: go back
 - [ ] Open a terminal on the Pi (keyboard and screen, or `ssh` from another computer), then go
       to the app's folder:
       ```bash
-      cd ~/soarin-timesheet
+      cd /opt/soarin-timesheet
       ```
-      (If it was put somewhere else, use that folder. It's the one with `docker-compose.yml` in it.)
+      New installs live in `/opt/soarin-timesheet` ([GO-LIVE step 2](GO-LIVE.md)). A Pi set up
+      before that may have it in `~/soarin-timesheet` (`cd ~/soarin-timesheet`), or somewhere
+      else: it's the folder with `docker-compose.yml` **and your `.env`** in it. Use that folder
+      for every command on this page. Don't clone a second copy: the `.env` and `backups/` are
+      in the existing one.
 - [ ] **Which version is running now?** Sign in to the admin pages: the version is at the
       bottom of every page, and under **Settings → About this install**. Or on the Pi:
       `git describe --tags --always`.
@@ -76,6 +80,11 @@ scripts/update.sh --dry-run v1.2.0
 
 The first time, the Pi still has the old code, which doesn't include `update.sh` yet. So this
 once, you switch the code to the release by hand, and the script does the rest.
+
+**Only for a Pi that was installed before releases existed.** A Pi set up from scratch with
+[GO-LIVE.md](GO-LIVE.md) (clone into `/opt/soarin-timesheet`, create `.env`, check out a
+release) already has `update.sh`: skip this section and use [section 4](#4-updating) from its
+first update on. This section never creates or changes `.env`: the existing one keeps working.
 
 1. Send the owner the output of this command, so they know exactly what the Pi ran before:
    ```bash
@@ -100,7 +109,7 @@ From now on, every update is just [section 4](#4-updating).
 ## 4. Updating
 
 ```bash
-cd ~/soarin-timesheet
+cd /opt/soarin-timesheet
 scripts/update.sh v1.2.0
 ```
 
@@ -148,7 +157,7 @@ going as usual.
 If something isn't right after an update, go back to the version you had before:
 
 ```bash
-cd ~/soarin-timesheet
+cd /opt/soarin-timesheet
 scripts/rollback.sh
 ```
 
@@ -213,7 +222,8 @@ The app holds student records, which are protected by law (FERPA). When you ask 
 ## 9. Doing it by hand (without the scripts)
 
 The scripts only run these commands, plus a lot of checking. If a script can't be used, these
-are the steps it takes. Always work in the app's folder (`cd ~/soarin-timesheet`).
+are the steps it takes. Always work in the app's folder (`cd /opt/soarin-timesheet`, or `~/soarin-timesheet` on older
+installs).
 
 **Update by hand** to `v1.2.0`:
 

@@ -89,6 +89,11 @@ git clone https://github.com/thaylin/soarin-timesheet.git /opt/soarin-timesheet
 cd /opt/soarin-timesheet                                  # every command from here on runs in this folder
 ```
 
+On the **live Pi**, switch to the newest release (the number at the top of
+[`CHANGELOG.md`](CHANGELOG.md), e.g. `v1.0.0`) with `git checkout --detach v1.0.0`; later
+updates use `scripts/update.sh` ([`docs/UPDATING.md`](docs/UPDATING.md)). A test Pi can stay on
+`main`.
+
 **3. Create the settings file `.env`** from the example that came with the code:
 
 ```bash
