@@ -288,6 +288,19 @@ END $$;
 SQL
 )"
 
+# Keeps psql quiet while it restores a backup or wipes the schema (GitHub issue #69). Without it,
+# the person running rollback.sh/restore.sh sees dozens of lines like "NOTICE: drop cascades to
+# ..." and "DETAIL: ..." from the wipe, which look like errors at the worst possible moment.
+# - PGOPTIONS is read by psql and passed to the database server for this one connection.
+#   "client_min_messages=warning" makes the server send only warnings and errors, not NOTICEs.
+#   (pg_dump's own SQL already sets this, but only from its first line on - the wipe runs before.)
+# - The psql calls also use "-o /dev/null", which throws away query RESULTS such as the
+#   "setval" rows a restore prints for every id counter.
+# Real errors still appear: they go to stderr (not affected by -o) and are always at least
+# "warning" level, and ON_ERROR_STOP=1 still stops at the first one.
+# Passed into the database container with "docker compose exec -e".
+QUIET_PSQL_ENV="PGOPTIONS=-c client_min_messages=warning"
+
 # Replace the whole database with a backup file, then start the app version currently built.
 # Used by scripts/restore.sh, and by rollback.sh AFTER it has switched the code to the previous
 # version. That's safe because this file was loaded into memory before the switch - rollback.sh
@@ -308,6 +321,8 @@ restore_backup() {
     #      is damaged, it fails HERE and nothing has been touched yet.
     #   2. psql runs "wipe the schema" + that SQL as ONE transaction (--single-transaction,
     #      stop at the first error). If anything fails, the database is left exactly as it was.
+    #      It runs quietly (QUIET_PSQL_ENV and "-o /dev/null", explained above this function): only
+    #      real errors are printed.
     #   3. The temporary folder (a full copy of the data) is deleted, whatever happened.
     # Single quotes: $POSTGRES_USER, $POSTGRES_DB, $d and $SOARIN_WIPE_SQL are expanded inside the
     # container, not here.
@@ -316,13 +331,13 @@ restore_backup() {
     # shellcheck disable=SC2016
     docker compose up -d --wait db \
         && docker compose stop app \
-        && docker compose exec -T -e SOARIN_WIPE_SQL="$WIPE_SCHEMA_SQL" db sh -c '
+        && docker compose exec -T -e "$QUIET_PSQL_ENV" -e SOARIN_WIPE_SQL="$WIPE_SCHEMA_SQL" db sh -c '
             set -e
             d="$(mktemp -d)"
             trap "rm -rf \"$d\"" EXIT
             printf "%s\n" "$SOARIN_WIPE_SQL" > "$d/wipe.sql"
             pg_restore --clean --if-exists --no-owner -f "$d/restore.sql"
-            psql -X -q -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+            psql -X -q -o /dev/null -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
                 -f "$d/wipe.sql" -f "$d/restore.sql"' \
             < "$file" \
         && docker compose up -d

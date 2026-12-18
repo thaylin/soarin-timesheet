@@ -207,15 +207,31 @@ jobs:
       - name: Roll back (restores the pre-update backup)
         run: |
           set -x
+          # pipefail: "script | tee file" fails if the SCRIPT fails, not only if tee does.
+          set -o pipefail
+          # Restores must print only the scripts' own messages (issue #69): no raw psql
+          # "NOTICE: drop cascades to ...", "DETAIL: ..." or "setval" lines. 2>&1 checks both
+          # output streams, like the person at the terminal sees them.
+          no_psql_noise() {
+            if grep -E 'NOTICE:|DETAIL:|setval' "$1"; then echo "psql noise reached the terminal (issue #69)"; exit 1; fi
+          }
           scripts/rollback.sh --dry-run | grep 'CHANGED THE DATABASE' > /dev/null
           # KEEP=1: rollback's own safety backup must not delete the pre-update backup it needs.
-          KEEP=1 scripts/rollback.sh --yes
+          KEEP=1 scripts/rollback.sh --yes 2>&1 | tee "$RUNNER_TEMP/rollback1.txt"
+          no_psql_noise "$RUNNER_TEMP/rollback1.txt"
           test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.0^{commit}')"
           docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null
           # The table v900.0.1 created is gone again: the database was restored.
           test -z "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_update_test')")"
           # ...and so is Flyway's record of it, so v900.0.1 could be installed again later.
           test "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT count(*) FROM flyway_schema_history WHERE version = '9000'")" = 0
+          # restore.sh uses the same restore code: restoring that same backup again by hand is
+          # just as quiet, and leaves the data as it is now (so the steps below are unaffected).
+          scripts/restore.sh --yes backups/pre-update-v900.0.1-*.dump 2>&1 | tee "$RUNNER_TEMP/restore.txt"
+          no_psql_noise "$RUNNER_TEMP/restore.txt"
+          grep -q 'Restore complete.' "$RUNNER_TEMP/restore.txt"
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8080/ && break; sleep 3; done
+          curl -fsS -o /dev/null http://localhost:8080/
           # A second rollback is refused (it only undoes one update).
           if scripts/rollback.sh --yes; then echo "expected this to fail"; exit 1; fi
       - name: Update to v900.0.2 and roll back (no database change, data kept)
@@ -247,8 +263,11 @@ jobs:
           git checkout -q --detach v900.0.1 && docker compose up -d --build
           docker compose exec -T db psql -U soarin -d soarin -c 'CREATE TABLE ci_staging_only (id INT)'
 
-          # 1. With the saved release data.
-          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 | tee "$RUNNER_TEMP/rehearse1.txt"
+          # 1. With the saved release data. Restoring it must not show raw psql output (issue #69);
+          # pipefail so a failing script isn't hidden by tee.
+          set -o pipefail
+          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 2>&1 | tee "$RUNNER_TEMP/rehearse1.txt"
+          if grep -E 'NOTICE:|DETAIL:|setval' "$RUNNER_TEMP/rehearse1.txt"; then echo "psql noise reached the terminal (issue #69)"; exit 1; fi
           grep -F 'Starting data: ./backups/release-v900.0.0.dump' "$RUNNER_TEMP/rehearse1.txt" > /dev/null
           test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.1^{commit}')"
           docker compose logs app | grep 'Soarin Timesheet version 900.0.1 is ready' > /dev/null
@@ -266,7 +285,9 @@ jobs:
 
           # 2. No release data yet (like the first release): empty database + demo students.
           rm backups/release-v900.0.0.dump
-          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 | tee "$RUNNER_TEMP/rehearse2.txt"
+          # The empty-database path wipes the schema with psql: also quiet (issue #69).
+          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 2>&1 | tee "$RUNNER_TEMP/rehearse2.txt"
+          if grep -E 'NOTICE:|DETAIL:|setval' "$RUNNER_TEMP/rehearse2.txt"; then echo "psql noise reached the terminal (issue #69)"; exit 1; fi
           grep 'Starting data: an empty database with the demo profile' "$RUNNER_TEMP/rehearse2.txt" > /dev/null
           test -z "$(q "SELECT to_regclass('ci_marker')")"
           test "$(q "SELECT count(*) FROM student WHERE student_number LIKE 'DEMO-%'")" = 3
