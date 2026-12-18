@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.config.AppVersion;
 import org.soarin.timesheet.support.IntegrationTest;
@@ -42,6 +43,17 @@ class AppVersionPageTest extends IntegrationTest {
      */
     @Autowired
     private BuildProperties buildProperties;
+
+    /**
+     * With no accounts at all, the app sends every admin page (even the login page) to first-run
+     * setup. Create one admin and one mentor so the pages render normally. ({@code user(...)} above
+     * only fakes who is signed in; it doesn't create accounts.)
+     */
+    @BeforeEach
+    void createAccounts() {
+        createAdmin("chris");
+        createMentor("mona");
+    }
 
     private String expected() {
         return "v" + buildProperties.getVersion();
