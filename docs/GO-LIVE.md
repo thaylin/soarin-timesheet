@@ -122,11 +122,12 @@ Details: [HTTPS for the admin area](../README.md#https-for-the-admin-area).
 
 ## 7. Set up the season and roster
 
-- [ ] **Groups → Add group** for each group (e.g. Build, Programming) with its required hours
-      ([Groups and the season](../README.md#groups-and-the-season)).
+- [ ] **Groups → Add group** for each group (e.g. Build, Programming). Groups have no hours.
 - [ ] **Settings → Team and banner:** team name, FIRST team number, and optionally the logo and
       banner colours ([details](../README.md#team-name-logo-and-colours)). Check the kiosk shows them.
-- [ ] **Settings:** set the **season** name and dates.
+- [ ] **Settings → Seasons:** add the current season (and the next, if you know it): name, type
+      (Off-season or Competition), dates and **required hours by years of service**
+      ([Groups and the season](../README.md#groups-and-the-season)).
 - [ ] **Settings:** decide the two kiosk switches -
   - [ ] *Show season progress on the kiosk* (off by default; anyone nearby can see it).
   - [ ] *Sign in by typing a full name* (on by default; turn off if badges are always available -
