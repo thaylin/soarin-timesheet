@@ -225,16 +225,26 @@ WIPE_SCHEMA_SQL="$(cat <<'SQL'
 DO $$
 DECLARE r record;
 BEGIN
+  -- 1. Tables, views and materialized views. CASCADE also removes their indexes, constraints
+  --    and the sequences their id columns own.
   FOR r IN SELECT c.relname, c.relkind
              FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm')
   LOOP
     EXECUTE format('DROP %s IF EXISTS public.%I CASCADE',
                    CASE r.relkind WHEN 'v' THEN 'VIEW'
                                   WHEN 'm' THEN 'MATERIALIZED VIEW'
-                                  WHEN 'S' THEN 'SEQUENCE'
                                   ELSE 'TABLE' END,
                    r.relname);
+  END LOOP;
+  -- 2. Then any sequences that are left (ones no table owned). This is a separate query on
+  --    purpose: a sequence that belongs to an "id" column can't be dropped on its own
+  --    ("column id of table student requires it"), but by now step 1 has removed those.
+  FOR r IN SELECT c.relname
+             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind = 'S'
+  LOOP
+    EXECUTE format('DROP SEQUENCE IF EXISTS public.%I CASCADE', r.relname);
   END LOOP;
 END $$;
 SQL
