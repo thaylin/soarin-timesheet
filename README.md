@@ -62,20 +62,49 @@ profile pictures.
 
 ## Running it
 
-You need **Docker** with the **Compose plugin** on the Pi (or any computer).
-On Raspberry Pi OS (64-bit):
+> **Setting up the real shop Pi? Start here: [`docs/GO-LIVE.md`](docs/GO-LIVE.md).** It's a
+> tick-box checklist with every step in order. This section is the short version.
+
+Everything below is typed in a terminal **on the Pi** (keyboard and screen, or `ssh` from
+another computer).
+
+**1. Install Docker** with the Compose plugin. On Raspberry Pi OS (64-bit):
 
 ```bash
 curl -fsSL https://get.docker.com | sh
 sudo usermod -aG docker $USER    # then log out and back in
 ```
 
-Then, in a copy of this repository:
+**2. Download the app (clone this repository).** The Pi needs its own copy of the code from
+GitHub: nothing else installs it. We keep it in `/opt/soarin-timesheet` (the staging Pi uses
+the same place):
+
+```bash
+sudo apt install -y git                                   # if git isn't installed yet
+sudo mkdir -p /opt/soarin-timesheet
+sudo chown "$USER":"$USER" /opt/soarin-timesheet          # so your normal user owns the folder
+git clone https://github.com/thaylin/soarin-timesheet.git /opt/soarin-timesheet
+cd /opt/soarin-timesheet                                  # every command from here on runs in this folder
+```
+
+**3. Create the settings file `.env`** from the example that came with the code:
 
 ```bash
 cp .env.example .env
 nano .env                         # set POSTGRES_PASSWORD to something long and random
-docker compose up -d --build      # first build takes a few minutes on a Pi
+chmod 600 .env                    # only your user can read it
+```
+
+> **About `.env`:** it is **not downloaded from anywhere**. You make it on the Pi by copying
+> `.env.example` (which is in the folder you just cloned) and filling in your own values. It
+> holds **secrets**, above all the database password, so it is **never committed to GitHub and
+> never sent by email or chat**. Keep a copy **together with your backups**: restoring a backup
+> on a new Pi needs the same `.env` (see [Moving to a new Pi](#moving-to-a-new-pi)).
+
+**4. Start it:**
+
+```bash
+docker compose up -d --build      # first build takes 10-15 minutes on a Pi
 ```
 
 Open **http://&lt;pi-address&gt;:8080/** in a browser. That's the kiosk.
@@ -647,7 +676,7 @@ Run `crontab -e` on the Pi and add (adjust the path to where the repository is):
 
 ```cron
 # 2:30 AM every night. Log goes to backups/backup.log.
-30 2 * * * cd /home/pi/soarin-timesheet && scripts/backup.sh >> backups/backup.log 2>&1
+30 2 * * * cd /opt/soarin-timesheet && scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
 **Copy backups off the Pi regularly** - an SD card can fail and take the backups with it.
@@ -655,6 +684,7 @@ A USB drive kept by a mentor works well, for example:
 
 ```bash
 rsync -a backups/ /media/pi/SOARIN-BACKUP/soarin/
+cp .env /media/pi/SOARIN-BACKUP/soarin/env-copy      # the database password; needed to restore on a new Pi
 ```
 
 ### Restore a backup
@@ -669,7 +699,8 @@ the backup in a single transaction (if it fails, nothing changes), and starts th
 
 ### Moving to a new Pi
 
-1. On the old Pi: `scripts/backup.sh`, then copy the newest `.dump` file and your `.env`.
+1. On the old Pi: `scripts/backup.sh`, then copy the newest `.dump` file **and your `.env`**
+   (it holds the database password, and isn't in GitHub, so this is the only copy).
 2. On the new Pi: clone the repository, put `.env` in place, run `docker compose up -d --build`.
 3. `scripts/restore.sh --yes path/to/the.dump`.
 4. `scripts/setup-https.sh`, and re-install the new certificate on admin devices (see
@@ -844,6 +875,7 @@ dump and restore). See the comments in that file.
 
 | Problem | What to check |
 |---|---|
+| Where do I get `.env`? | You don't download it: you **make** it. In the app's folder (`cd /opt/soarin-timesheet`, the folder you cloned from GitHub) run `cp .env.example .env`, then `nano .env` and set `POSTGRES_PASSWORD`. If there's no `.env.example` there, you're not in the cloned folder, or haven't cloned it yet: see [Running it](#running-it) step 2. Moving to a new Pi? Copy the old Pi's `.env` instead, because the backup needs the same password. |
 | `docker compose up` says `Set POSTGRES_PASSWORD in .env` | You haven't created `.env` - `cp .env.example .env` and edit it. |
 | Browser says "This site can't provide a secure connection" / `ERR_SSL_PROTOCOL_ERROR` | The address has `https://` **and** `:8080`. Use `https://<pi-address>/admin` (no port). Port 8080 is plain HTTP for the kiosk. |
 | Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). On Windows, check it went into **Trusted Root** (not *Intermediate*) Certification Authorities, and restart the browser. If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
