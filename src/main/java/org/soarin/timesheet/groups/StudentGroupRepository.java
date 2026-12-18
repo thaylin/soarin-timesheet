@@ -19,11 +19,12 @@ public interface StudentGroupRepository extends JpaRepository<StudentGroup, Long
 
     /**
      * How many <em>active</em> students are in each group, as rows of {@code [groupId, count]}.
-     * Groups with no active members don't appear.
+     * Groups with no active members don't appear. Only students are counted: mentors in a group
+     * (issue #46) are listed separately and never count as members.
      */
     @Query("""
             select g.id, count(s) from Student s join s.groups g
-            where s.active = true
+            where s.active = true and s.kind = org.soarin.timesheet.student.PersonKind.STUDENT
             group by g.id
             """)
     List<Object[]> countActiveMembers();

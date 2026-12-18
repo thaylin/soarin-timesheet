@@ -30,7 +30,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *   <tr><td>POST /admin/groups/{id}/delete</td><td>Delete a group (students stay)</td><td>admins</td></tr>
  * </table>
  *
- * <p>Putting students into groups is done on each student's edit page (checkboxes).
+ * <p>Putting students into groups is done on each student's edit page (checkboxes). Mentors are
+ * assigned to groups the same way, on each mentor's edit page (issue #46); a group's mentors are
+ * listed separately from its members and have no required hours.
  */
 @Controller
 public class GroupAdminController {
@@ -51,6 +53,7 @@ public class GroupAdminController {
     public String members(@PathVariable long id, Model model) {
         model.addAttribute("group", load(id));
         model.addAttribute("members", groups.members(id));
+        model.addAttribute("mentors", groups.mentors(id)); // group mentors (issue #46), shown separately
         return "admin/groups/members";
     }
 

@@ -23,7 +23,10 @@ import java.util.Objects;
  * Spring Security's {@code PasswordEncoder}. The plain password is never stored or logged. To
  * check or change a password, go through {@link AccountService}.
  *
- * <p>Accounts are deactivated, never deleted, so we can always tell who did something.
+ * <p>Accounts are normally deactivated rather than deleted. An admin <em>can</em> delete an account
+ * that is already deactivated ({@code AccountService.deleteAccount}, issue #37); history still says
+ * who did something because it stores the username as text, and the deleted username is "retired"
+ * ({@code V13__retired_usernames.sql}) so it can never be given to someone else.
  */
 @Entity
 @Table(name = "admin_account")

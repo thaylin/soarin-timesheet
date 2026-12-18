@@ -15,7 +15,9 @@
     </div>
     <p class="hint">Mentors scan their badge at the kiosk just like students, and their hours appear in
         <a th:href="@{/admin/reports/mentors}">Reports → Mentor time</a>. They're kept out of student lists,
-        groups, forms and student reports. (A mentor's badge here is separate from a mentor's admin-area
+        forms and student reports. A mentor can be assigned to groups as a <em>group mentor</em> (tick
+        the groups on their edit page): that only lists them on the group - their time never counts
+        toward a group requirement. (A mentor's badge here is separate from a mentor's admin-area
         login on the Accounts page.)</p>
 
     <form th:action="@{/admin/mentors}" method="get" class="search">
@@ -36,6 +38,7 @@
             <th>Last name</th>
             <th>First name</th>
             <th>Badge ID</th>
+            <th>Groups</th>
             <th>Status</th>
             <th></th>
         </tr>
@@ -46,6 +49,9 @@
             <td th:text="${m.lastName}">Smith</td>
             <td th:text="${m.firstName}">Sam</td>
             <td class="mono" th:text="${m.studentNumber}">M-100</td>
+            <!-- Groups they mentor (issues #36, #46). groupNames is a map: person id -> group names, built in one query by
+                 GroupService.groupNamesFor. #strings.listJoin turns ["Build","Programming"] into "Build, Programming". -->
+            <td th:text="${groupNames.containsKey(m.id)} ? ${#strings.listJoin(groupNames.get(m.id), ', ')} : '-'">Build, Programming</td>
             <td><span th:text="${m.active} ? 'Active' : 'Inactive'">Active</span>
                 <span sec:authorize="hasRole('ADMIN')" th:if="${withNotice.contains(m.id)}" class="badge"
                       title="Has a kiosk notice (see Edit)">📌 notice</span></td>

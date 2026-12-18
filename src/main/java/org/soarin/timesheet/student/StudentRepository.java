@@ -82,13 +82,59 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     @EntityGraph(attributePaths = "groups")
     Optional<Student> findWithGroupsById(Long id);
 
-    /** Members of a group: active students first, then by last name, first name. */
+    /**
+     * The <b>students</b> in a group: active first, then by last name, first name.
+     *
+     * <p>Since issue #46 mentors can be in groups too (as "group mentors"), so this query filters
+     * to {@code PersonKind.STUDENT}. Everything that means "the group's members" - the Members table,
+     * the forms grid's group filter - wants students only. Mentors come from {@link #findMentorsOfGroup}.
+     * (In JPQL an enum constant is written with its full class name, as below.)
+     */
     @Query("""
             select s from Student s join s.groups g
-            where g.id = :groupId
+            where g.id = :groupId and s.kind = org.soarin.timesheet.student.PersonKind.STUDENT
             order by s.active desc, lower(s.lastName), lower(s.firstName)
             """)
     List<Student> findMembersOfGroup(@Param("groupId") Long groupId);
+
+    /**
+     * The <b>mentors</b> assigned to a group (issue #46): active first, then by last name, first name.
+     * Group mentors are shown on the group pages only; they never get a requirement.
+     */
+    @Query("""
+            select s from Student s join s.groups g
+            where g.id = :groupId and s.kind = org.soarin.timesheet.student.PersonKind.MENTOR
+            order by s.active desc, lower(s.lastName), lower(s.firstName)
+            """)
+    List<Student> findMentorsOfGroup(@Param("groupId") Long groupId);
+
+    /**
+     * Every <em>active</em> mentor who is in at least one group, as rows of {@code [groupId, Student]},
+     * sorted by mentor name. Used to print a "Mentors: ..." line per group on the Groups list in
+     * one query (instead of one query per group).
+     */
+    @Query("""
+            select g.id, s from Student s join s.groups g
+            where s.active = true and s.kind = org.soarin.timesheet.student.PersonKind.MENTOR
+            order by lower(s.lastName), lower(s.firstName)
+            """)
+    List<Object[]> findActiveMentorsByGroup();
+
+    /**
+     * The group names of the given people, as rows of {@code [personId, groupName]} sorted by group
+     * name. Used by list pages (Students, Mentors) to show a "Groups" column (issue #36).
+     *
+     * <p>Why not just call {@code student.getGroups()} in the page? {@code groups} is loaded lazily,
+     * and this app turns "open session in view" off ({@code spring.jpa.open-in-view: false}), so the
+     * database session is already closed when the HTML is drawn - reading a lazy collection there
+     * would fail. One extra query for the whole page is also much cheaper than one per row.
+     */
+    @Query("""
+            select s.id, g.name from Student s join s.groups g
+            where s.id in :ids
+            order by lower(g.name)
+            """)
+    List<Object[]> findGroupNamesOf(@Param("ids") Collection<Long> ids);
 
     /**
      * Every active student with their groups loaded in the same query ({@code left join fetch}

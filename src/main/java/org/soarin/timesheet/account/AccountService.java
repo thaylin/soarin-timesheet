@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Everything to do with admin accounts: the one-time first-run setup, creating accounts,
- * passwords, and activating/deactivating.
+ * passwords, activating/deactivating, and deleting.
  *
  * <h2>Safety rules enforced here (not just in the web pages)</h2>
  * <ul>
@@ -21,6 +21,10 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Passwords must pass {@link PasswordPolicy} and are stored only as hashes.</li>
  *   <li>You can't deactivate your own account, and the last active admin can't be deactivated
  *       (otherwise nobody could sign in to fix things).</li>
+ *   <li>Deleting is a deliberate two-step: only an account that is <em>already deactivated</em> can
+ *       be deleted, never your own, and never in a way that leaves no active admin. See
+ *       {@link #deleteAccount} for why history is never orphaned.</li>
+ *   <li>A deleted account's username is "retired" and can never be used again.</li>
  * </ul>
  *
  * <p>Every change is written to the application log with <em>who</em> did it (the admin's
@@ -92,6 +96,14 @@ public class AccountService {
     @Transactional(readOnly = true)
     public AdminAccount get(long accountId) {
         return find(accountId);
+    }
+
+    /**
+     * An account that was deleted: its username is retired (see {@code V13__retired_usernames.sql}).
+     * Shown on the Accounts page so "who was 'jsmith' in this old history entry?" still has an answer.
+     */
+    public record RetiredAccount(String username, String displayName, AccountRole role,
+                                 String deletedBy, java.time.Instant deletedAt) {
     }
 
     /** Lists all accounts, active ones first. */
@@ -174,6 +186,96 @@ public class AccountService {
     }
 
     /**
+     * Permanently deletes an account (issue #37). Deactivating stays the normal way to stop
+     * someone signing in; deleting is for tidying up accounts that will never be needed again.
+     *
+     * <h2>Rules</h2>
+     * <ul>
+     *   <li><b>Deactivate first.</b> Only an inactive account can be deleted. This makes deletion a
+     *       deliberate two-step, and it means the existing last-admin lock on deactivation already
+     *       guarantees the last active admin can never get here. We still re-check below, in case a
+     *       future change ever relaxes the first rule.</li>
+     *   <li><b>Not yourself.</b> Same as deactivating.</li>
+     * </ul>
+     *
+     * <h2>Why history is never orphaned</h2>
+     * No table has a foreign key to {@code admin_account}: history stores the admin's
+     * <em>username as text</em> ({@code time_entry_audit.admin_username}, {@code student_form.recorded_by}).
+     * So deleting the row can't fail on, cascade into or blank out any history - those rows keep
+     * showing the username exactly as before. The remaining risk is a <em>new</em> account later
+     * reusing that username and "inheriting" the old history, so the username (with its display
+     * name) is written to {@code retired_username} in the same transaction, and
+     * {@link #createAccount} refuses retired usernames.
+     *
+     * <h2>Locking</h2>
+     * Takes the same {@code LOCK TABLE admin_account IN EXCLUSIVE MODE} as {@link #setActive}, so a
+     * delete can't race with a reactivation, role change or another delete.
+     *
+     * <p>Anyone still signed in with the deleted account is signed out on their next click:
+     * {@link ActiveAccountFilter} finds no account for their username.
+     *
+     * @return the deleted account's details (for the confirmation message)
+     * @throws AccountException if any rule above is broken
+     */
+    @Transactional
+    public AdminAccount deleteAccount(long accountId, String actorUsername) {
+        jdbc.execute("LOCK TABLE admin_account IN EXCLUSIVE MODE");
+        AdminAccount account = find(accountId);
+        requireDeletable(account, actorUsername);
+        // JdbcTemplate.update runs one SQL statement inside the current transaction (it shares the
+        // same database connection), so the retirement and the delete commit - or fail - together.
+        jdbc.update("INSERT INTO retired_username (username, display_name, role, deleted_by, deleted_at) "
+                        + "VALUES (?, ?, ?, ?, ?)",
+                account.getUsername(), account.getDisplayName(), account.getRole().name(),
+                AdminAccount.normalizeUsername(actorUsername), java.sql.Timestamp.from(clock.instant()));
+        // delete() checks the @Version column too: if someone changed the account a moment ago,
+        // this fails with OptimisticLockingFailureException and nothing is deleted or retired.
+        accounts.delete(account);
+        log.info("Admin '{}' deleted account '{}' (id {}); the username is retired", actorUsername,
+                account.getUsername(), account.getId());
+        return account;
+    }
+
+    /**
+     * Checks the {@link #deleteAccount} rules without deleting anything, so the confirmation page
+     * can refuse early with a clear message. (The delete itself checks again, under the lock.)
+     *
+     * @throws AccountException if the account can't be deleted
+     */
+    @Transactional(readOnly = true)
+    public AdminAccount checkDeletable(long accountId, String actorUsername) {
+        AdminAccount account = find(accountId);
+        requireDeletable(account, actorUsername);
+        return account;
+    }
+
+    /** Deleted accounts, most recently deleted first (see {@link RetiredAccount}). */
+    @Transactional(readOnly = true)
+    public List<RetiredAccount> listRetired() {
+        // A RowMapper turns each result row into a Java object; here a lambda builds the record.
+        return jdbc.query("SELECT username, display_name, role, deleted_by, deleted_at FROM retired_username "
+                        + "ORDER BY deleted_at DESC, username",
+                (rs, rowNum) -> new RetiredAccount(rs.getString("username"), rs.getString("display_name"),
+                        AccountRole.valueOf(rs.getString("role")), rs.getString("deleted_by"),
+                        rs.getTimestamp("deleted_at").toInstant()));
+    }
+
+    private void requireDeletable(AdminAccount account, String actorUsername) {
+        if (isSelf(account, actorUsername)) {
+            throw new AccountException("You can't delete your own account.");
+        }
+        if (account.isActive()) {
+            throw new AccountException("Deactivate this account first, then delete it.");
+        }
+        // Defensive: unreachable while only inactive accounts can be deleted, but this keeps the
+        // "never zero active admins" promise true even if the rule above changes one day.
+        if (account.isActive() && account.getRole() == AccountRole.ADMIN
+                && accounts.countByRoleAndActiveTrue(AccountRole.ADMIN) <= 1) {
+            throw new AccountException("You can't delete the last active admin.");
+        }
+    }
+
+    /**
      * Changes what an account may do: {@link AccountRole#ADMIN} (everything) or
      * {@link AccountRole#MENTOR} (read-only). The person is signed out on their next click so the new
      * role takes effect immediately (see {@link ActiveAccountFilter}).
@@ -221,6 +323,13 @@ public class AccountService {
         return account.getUsername().equals(AdminAccount.normalizeUsername(actorUsername));
     }
 
+    /** True if {@code username} belonged to a deleted account (see {@link #deleteAccount}). */
+    private boolean isRetired(String username) {
+        Integer count = jdbc.queryForObject("SELECT count(*) FROM retired_username WHERE username = ?",
+                Integer.class, username);
+        return count != null && count > 0;
+    }
+
     private AdminAccount find(long accountId) {
         return accounts.findById(accountId).orElseThrow(() -> new AccountException("Account not found."));
     }
@@ -238,6 +347,10 @@ public class AccountService {
         requireAcceptablePassword(password, username);
         if (accounts.existsByUsername(username)) {
             throw new AccountException("That username is already taken.");
+        }
+        if (isRetired(username)) {
+            throw new AccountException("That username belonged to a deleted account, so it can't be used "
+                    + "again (old history still shows it). Please choose another.");
         }
         return accounts.save(new AdminAccount(username, displayName, passwordEncoder.encode(password), role));
     }

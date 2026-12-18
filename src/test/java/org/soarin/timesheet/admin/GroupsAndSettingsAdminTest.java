@@ -97,6 +97,26 @@ class GroupsAndSettingsAdminTest extends IntegrationTest {
                 .andExpect(content().string(containsString("already a group")));
     }
 
+    /** Issue #36: the Students list has a Groups column, for admins and for read-only mentor logins. */
+    @Test
+    void studentsListShowsEachStudentsGroups() throws Exception {
+        StudentGroup programming = createGroup("Programming", 20);
+        StudentGroup build = createGroup("Build", 60);
+        putInGroups(ada, programming, build);
+        createStudent("1002", "Grace", "Hopper"); // in no group: shown as "-"
+
+        for (RequestPostProcessor who : new RequestPostProcessor[] {CHRIS, MONA}) {
+            mvc.perform(get("/admin/students").with(who))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("<th>Groups</th>")))
+                    // Alphabetical, comma-separated.
+                    .andExpect(content().string(containsString("Build, Programming")));
+        }
+        assertThat(groupService.groupNamesFor(java.util.List.of(ada.getId())))
+                .containsEntry(ada.getId(), java.util.List.of("Build", "Programming"));
+        assertThat(groupService.groupNamesFor(java.util.List.of())).isEmpty();
+    }
+
     // ---- student form checkboxes ------------------------------------------------------------
 
     @Test

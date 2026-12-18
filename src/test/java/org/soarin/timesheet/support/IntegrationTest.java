@@ -67,7 +67,7 @@ public abstract class IntegrationTest {
     @BeforeEach
     protected void resetDatabaseAndClock() {
         jdbc.execute("TRUNCATE team_logo, student_notice, student_photo, time_entry_audit, time_entry, student_form, form_type, student_group_member, "
-                + "student_group, student, admin_account RESTART IDENTITY CASCADE");
+                + "student_group, student, admin_account, retired_username RESTART IDENTITY CASCADE");
         jdbc.execute("UPDATE shop_settings SET season_name = NULL, season_start = NULL, season_end = NULL, "
                 + "kiosk_shows_season_progress = FALSE, kiosk_name_entry = TRUE");
         // Team branding (V12) back to the defaults: "Soarin", no number, the original colours.

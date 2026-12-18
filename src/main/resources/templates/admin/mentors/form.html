@@ -31,6 +31,17 @@
             <input type="text" th:field="*{lastName}" th:errorclass="invalid" required maxlength="100">
             <span class="field-error" th:if="${#fields.hasErrors('lastName')}" th:errors="*{lastName}">Error</span>
         </label>
+        <!-- Group checkboxes (issue #46), same as on the student form. th:field on a checkbox bound to
+             a list also writes a hidden "_groupIds" marker, so unticking every box saves "no groups". -->
+        <fieldset class="roles" th:unless="${#lists.isEmpty(allGroups)}">
+            <legend>Group mentor for</legend>
+            <label class="choice" th:each="g : ${allGroups}">
+                <input type="checkbox" th:field="*{groupIds}" th:value="${g.id}">
+                <span th:text="${g.name}">Build</span>
+            </label>
+            <span class="hint">Shown on the Groups pages as one of the group's mentors. Mentors have no
+                required hours - their time stays in Reports &rarr; Mentor time.</span>
+        </fieldset>
         <button type="submit" class="primary" th:text="${existing} ? 'Save changes' : 'Add mentor'">Save</button>
     </form>
 

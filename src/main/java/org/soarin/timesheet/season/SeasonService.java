@@ -171,8 +171,17 @@ public class SeasonService {
 
     // ---- requirements -----------------------------------------------------------------------
 
-    /** The highest required time of the student's groups (zero = no requirement). */
+    /**
+     * The highest required time of the student's groups (zero = no requirement).
+     *
+     * <p>Mentors always get zero, even when they're assigned to groups as group mentors (issue #46):
+     * "their time doesn't count toward the group". Checking here, in the one place requirements are
+     * worked out, covers the kiosk's season line and the required shop time report alike.
+     */
     public static Duration requirementFor(Student student) {
+        if (student.isMentor()) {
+            return Duration.ZERO;
+        }
         return student.getGroups().stream()
                 .map(StudentGroup::requiredTime)
                 .max(Comparator.naturalOrder())

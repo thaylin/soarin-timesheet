@@ -278,6 +278,13 @@ class AdminSecurityTest extends IntegrationTest {
             TimeEntry entry = entries.save(new TimeEntry(ada, clock.instant()));
             StudentGroup group = createGroup("Build", 60);
             putInGroups(ada, group);
+            // A deactivated account, so its Delete confirmation page can be shown (issue #37).
+            AdminAccount gone = createAdmin("gone");
+            accountService.setActive(gone.getId(), false, "chris");
+            // A group mentor (issue #46), for the mentor edit page with group checkboxes.
+            Student sam = students.save(new Student("M-100", "Sam", "Smith",
+                    org.soarin.timesheet.student.PersonKind.MENTOR));
+            putInGroups(sam, group);
 
             String[] pages = {
                     "/admin",
@@ -289,6 +296,8 @@ class AdminSecurityTest extends IntegrationTest {
                     "/admin/accounts",
                     "/admin/accounts/new",
                     "/admin/accounts/" + pat.getId() + "/password",
+                    "/admin/accounts/" + gone.getId() + "/delete",
+                    "/admin/mentors/" + sam.getId() + "/edit",
                     "/admin/account/password",
                     "/admin/timesheets",
                     "/admin/students/" + ada.getId() + "/timesheet",

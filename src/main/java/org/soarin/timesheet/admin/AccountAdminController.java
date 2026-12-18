@@ -30,6 +30,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *   <tr><td>GET/POST /admin/accounts/{id}/password</td><td>Set a new password for someone who forgot theirs</td></tr>
  *   <tr><td>POST /admin/accounts/{id}/deactivate | /reactivate</td><td>Turn an account off / on</td></tr>
  *   <tr><td>POST /admin/accounts/{id}/role</td><td>Switch between Admin and Mentor (read-only)</td></tr>
+ *   <tr><td>GET/POST /admin/accounts/{id}/delete</td><td>Confirm, then permanently delete a deactivated account</td></tr>
  *   <tr><td>GET/POST /admin/account/password</td><td>Change your own password</td></tr>
  * </table>
  *
@@ -50,6 +51,7 @@ public class AccountAdminController {
     @GetMapping("/admin/accounts")
     public String list(Model model, Principal admin) {
         model.addAttribute("accounts", accounts.listAccounts());
+        model.addAttribute("retired", accounts.listRetired());
         model.addAttribute("me", admin.getName());
         return "admin/accounts/list";
     }
@@ -149,6 +151,47 @@ public class AccountAdminController {
         try {
             accounts.setActive(id, active, admin.getName());
             redirect.addFlashAttribute("message", active ? "Account reactivated." : "Account deactivated.");
+        } catch (AccountException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/admin/accounts";
+    }
+
+    // ---- delete ----------------------------------------------------------------------------
+
+    /**
+     * "Are you sure?" page for deleting an account (issue #37). If the account can't be deleted
+     * (it's yours, or still active) we go straight back to the list with the reason, rather than
+     * showing a confirmation that would only fail.
+     */
+    @GetMapping("/admin/accounts/{id}/delete")
+    public String deleteConfirm(@PathVariable long id, Principal admin, Model model, RedirectAttributes redirect) {
+        findForDisplay(id); // 404 if there's no such account
+        try {
+            model.addAttribute("account", accounts.checkDeletable(id, admin.getName()));
+            return "admin/accounts/delete";
+        } catch (AccountException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/admin/accounts";
+        }
+    }
+
+    /**
+     * Deletes the account. The page's "I understand" checkbox is {@code required} in the browser,
+     * and we check it here too ({@code confirm=yes}) so a stray or hand-made POST can't skip it.
+     * All the real safety rules live in {@link AccountService#deleteAccount}.
+     */
+    @PostMapping("/admin/accounts/{id}/delete")
+    public String delete(@PathVariable long id, @RequestParam(name = "confirm", required = false) String confirm,
+                         Principal admin, RedirectAttributes redirect) {
+        if (!"yes".equals(confirm)) {
+            redirect.addFlashAttribute("error", "Please tick the box to confirm the delete.");
+            return "redirect:/admin/accounts/" + id + "/delete";
+        }
+        try {
+            AdminAccount deleted = accounts.deleteAccount(id, admin.getName());
+            redirect.addFlashAttribute("message", "Account '" + deleted.getUsername() + "' was deleted. "
+                    + "History entries by it still show that username, and the username can't be reused.");
         } catch (AccountException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

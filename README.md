@@ -343,7 +343,7 @@ Forgot the only admin password and nobody else can reset it? See
 **Students** in the top bar lists the roster (active students by default). From there you can:
 
 - **Search** by first name, last name, full name or student ID; switch between Active,
-  Inactive and All.
+  Inactive and All. The list's **Groups** column shows which groups each student is in.
 - **Add student** - student ID (as printed on the badge), first and last name, optional
   graduation year. IDs are stored upper-case and must be unique. The cursor starts in the ID box,
   so you can just **scan the badge** with a barcode scanner (it jumps to First name by itself).
@@ -439,6 +439,11 @@ Rules, so the hours stay trustworthy:
 3. On each student's **edit page**, tick the groups they're in. A student can be in several;
    **their requirement is the highest of their groups' hours** (being in two groups never adds up).
    The CSV import leaves groups alone.
+4. **Group mentors (optional):** on a mentor's edit page (**Mentors** → Edit), tick **Group mentor
+   for** the groups they help with. They're shown on the Groups list ("Mentors: ...") and on the
+   group's Members page, on a separate line. Their time **never counts** toward the group: they
+   aren't members, have no required hours, aren't in the Required shop time report, and their
+   kiosk hours stay in **Reports → Mentor time**.
 
 The **Required shop time** report (under Reports) then shows each active student's status:
 
@@ -489,8 +494,9 @@ must be different from every student's ID.
   never the season-progress line).
 - Their hours appear in **Reports → Mentor time** and on their own **Timesheet** page, where the
   midnight auto sign-out review, corrections and CSV download work the same as for students.
-- They're kept out of the students list, groups and required hours, the forms grid, team time,
-  daily attendance and the roster. The CSV roster import refuses a mentor's badge ID.
+- They're kept out of the students list, required hours, the forms grid, team time,
+  daily attendance and the roster. They *can* be ticked into groups as **group mentors** (see
+  [Groups and the season](#groups-and-the-season)) - that only lists them on the group. The CSV roster import refuses a mentor's badge ID.
 - A mentor's **badge** (here) is separate from a mentor **login** (Accounts → role Mentor). One
   person can have both, either, or neither.
 
@@ -592,7 +598,12 @@ even if a mentor types the address directly.
   the new password). Changing your **own** password does the same to your *other* sessions, but
   keeps you signed in where you changed it.
 - **Deactivate** - they're signed out on their next click and can't sign in again. You can't
-  deactivate yourself or the last active admin.
+  deactivate yourself or the last active admin. This is the normal way to remove someone.
+- **Delete** - only appears for an account that's **already deactivated** (a deliberate two-step),
+  and asks you to confirm. It can't be undone. History stays readable: timesheet changes and form
+  records keep showing the username. The username is **retired** - it can't be used for a new
+  account, so old history can't be mistaken for someone else's - and it's listed under
+  **Deleted accounts** on the Accounts page. You can't delete yourself or the last active admin.
 
 Security behaviour worth knowing:
 

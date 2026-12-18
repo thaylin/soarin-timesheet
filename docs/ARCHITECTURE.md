@@ -495,6 +495,13 @@ These are suggestions to keep the code consistent - adapt as needed.
   deactivation, and `ActiveAccountFilter` signs the person out on their next click if their role
   in the database no longer matches their session.
 
+- **Deleting accounts (issue #37):** `AccountService.deleteAccount` only deletes an account that is
+  already deactivated and isn't yours, under the same table lock. Nothing has a foreign key to
+  `admin_account` - history stores the username as text (`time_entry_audit.admin_username`,
+  `student_form.recorded_by`) - so a delete can't orphan or cascade into history. To stop a new
+  account reusing the name and "inheriting" that history, the username is written to
+  `retired_username` (`V13`) in the same transaction, and `createAccount` refuses retired names.
+
 **Letting mentors see a new page:** add its URL to `MENTOR_READABLE_PAGES` (GET only, never a
 page that changes data), hide any edit buttons on it, and add it to `MentorAccessTest`
 (`mentorCanViewTheReadOnlyPages`). **A new admin-only page needs nothing extra** - it's
@@ -555,8 +562,12 @@ The rule that keeps it safe: **anything about students must ask for students.**
 - `StudentService.search(text, filter)` returns students only; pass a `PersonKind` to get mentors.
 - `ReportService.teamTime(range)` = students; `teamTime(range, MENTOR)` = Mentor time.
   `daily` and `roster` are students only. Inside, `forEachEntryDay` skips the other kind.
-- `StudentRepository.findActiveWithGroups` (requirements) and the forms grid are students only;
-  mentors can't be put in groups (`StudentService.applyGroups`).
+- `StudentRepository.findActiveWithGroups` (requirements) and the forms grid are students only.
+- **Group mentors (issue #46):** mentors *can* be in groups, sharing the `student_group_member`
+  table with students. So every "members of a group" query filters by kind
+  (`findMembersOfGroup` = students, `findMentorsOfGroup` = mentors, `countActiveMembers` = students),
+  and `SeasonService.requirementFor` returns zero for any mentor - that one check covers the kiosk
+  season line and the Required shop time report.
 - The roster CSV import refuses a mentor's badge ID.
 - `StudentAdminController` 404s for mentor ids and `MentorAdminController` 404s for student ids.
 
