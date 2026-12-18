@@ -43,6 +43,11 @@ use them again as season hours, write them down first (admin pages → **Groups*
    season), on their Edit page or by downloading the roster CSV, filling the `years_of_service`
    column and importing it again. **Don't press "Advance years of service" now**: type this
    season's numbers directly; Advance is for the start of the next season.
+   **Use a roster CSV downloaded after the update** (Reports → Roster → CSV): it has the new
+   columns `years_of_service,grade_level`. An older file with a `graduation_year` column is
+   **refused as a whole** (Students → Import CSV says "Graduation year is no longer used..." and
+   saves nothing; `scripts/import-students.sh` stops with a "missing data for column" error and
+   imports nothing), so no data is changed, but nothing is imported either.
 2. **Grade levels:** on the same list, check the grade levels the update filled in from the old
    graduation years (class of 2027 = Senior ... class of 2030 = Freshman; others are left
    blank) and correct any that are wrong.
@@ -61,9 +66,6 @@ use them again as season hours, write them down first (admin pages → **Groups*
 5. **Competition qualification:** **Reports → Competition qualification.** Record a decision
    (*may compete* or *not eligible*, with a reason from the list) for every row that says
    *New member: needs a decision*.
-6. **Roster CSV files** now use the columns `years_of_service,grade_level`. Download a fresh
-   roster CSV before importing again: old files with `graduation_year` are refused, and so are
-   old copies used with `scripts/import-students.sh`.
 
 ### New in this version
 - **Years of service and grade level** replace graduation year (#47). Years of service is
