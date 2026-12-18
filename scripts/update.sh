@@ -29,8 +29,21 @@
 # =====================================================================================
 set -euo pipefail
 
+# --help prints this and exits 0 (asking for help isn't an error); a wrong command line prints it
+# as an error (exit 2).
+usage_text() {
+    cat <<EOF
+Usage: scripts/update.sh [--dry-run] [--yes] <version, e.g. v1.2.0>
+
+  Updates this Pi to a released version: backup, download, build, start, check.
+  --dry-run   only show what would happen (and the release notes); change nothing
+  --yes       don't ask before changing anything (for automated tests)
+
+Step-by-step instructions: docs/UPDATING.md. To undo an update: scripts/rollback.sh
+EOF
+}
 usage() {
-    echo "Usage: $0 [--dry-run] [--yes] <version, e.g. v1.2.0>" >&2
+    usage_text >&2
     exit 2
 }
 
@@ -50,7 +63,7 @@ main() {
         case "$1" in
             --dry-run) DRY_RUN=true ;;
             --yes) ASSUME_YES=true ;;
-            -h|--help) usage ;;
+            -h|--help) usage_text; exit 0 ;;
             -*) echo "Unknown option: $1" >&2; usage ;;
             *) [ -z "$tag" ] || usage; tag="$1" ;;
         esac
@@ -78,14 +91,8 @@ main() {
     before_branch="$(git symbolic-ref --quiet --short HEAD || true)"
     info "This Pi is on: $before_desc${before_branch:+ (branch $before_branch)}"
 
-    # Download just this one tag. No "+" in the refspec: if a tag of the same name already exists
-    # here but points somewhere else, git refuses, instead of silently installing different code.
-    if ! git fetch --quiet --no-tags "$REMOTE" "refs/tags/$tag:refs/tags/$tag"; then
-        fail "Could not download version $tag." \
-             "- Check the version number (spelled like v1.2.0) on the GitHub Releases page." \
-             "- Check this Pi is connected to the internet." \
-             "Nothing was changed."
-    fi
+    # Download just this one tag (fetch_tag in update-common.sh explains the details).
+    fetch_tag "$tag" || fail_fetch "$tag"
     target_commit="$(git rev-parse "$tag^{commit}")"
 
     expected="${tag#v}"
@@ -131,7 +138,12 @@ main() {
     # the release was made by mistake - better to stop than to install something unexpected.
     pom_version="$(pom_version_at "$tag")"
     if [ "$pom_version" != "$expected" ]; then
+        # A "-dev" number means the tag was put on a commit from between releases (docs/RELEASING.md:
+        # the release pull request sets the plain number first). Say so, it's the likeliest mistake.
+        dev_hint=""
+        case "$pom_version" in *-*) dev_hint="That is a development version, not a release: the tag is on the wrong commit." ;; esac
         fail "Release $tag says it is version '${pom_version:-?}' inside (pom.xml)." \
+             ${dev_hint:+"$dev_hint"} \
              "The release was probably made by mistake. Don't install it; tell the team." \
              "Nothing was changed."
     fi

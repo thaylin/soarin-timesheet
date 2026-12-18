@@ -36,6 +36,9 @@ MIGRATIONS_DIR="src/main/resources/db/migration"
 # One line per update or rollback, tab-separated, so rollback.sh knows what to undo:
 #   update    <when>  <commit before>  <description before>  <tag installed>  <backup file>
 #   rollback  <when>  <commit before>  <description before>  <tag removed>    <backup file>
+#   reset     <when>  <commit>         <description>         -                <data used>
+# ("reset" lines come only from scripts/staging-rehearse.sh, on the staging Pi: it replaced all
+# data. A "reset" as the last line means there's no update to undo.)
 HISTORY_FILE="$BACKUP_DIR/update-history.tsv"
 
 DRY_RUN=false
@@ -105,6 +108,41 @@ require_unchanged_files() {
              "The update can't continue without losing those changes. Ask the team what they are" \
              "(docs/UPDATING.md -> 'If something goes wrong')."
     fi
+}
+
+# ---- downloading a release ---------------------------------------------------------------
+
+# Download ONE release tag from $REMOTE (GitHub, or "." for a staging-only tag). Returns non-zero
+# if that failed, with git's own message in FETCH_ERROR for the caller to explain.
+# git's message ("fatal: couldn't find remote ref refs/tags/v9.9.9") is captured instead of shown,
+# because it would appear just above our plain-language "STOPPED" message and confuse people.
+# No "+" in the refspec: if a tag of the same name already exists here but points somewhere else,
+# git refuses, instead of silently installing different code.
+FETCH_ERROR=""
+fetch_tag() {
+    local tag="$1"
+    if FETCH_ERROR="$(git fetch --quiet --no-tags "$REMOTE" "refs/tags/$tag:refs/tags/$tag" 2>&1)"; then
+        return 0
+    fi
+    return 1
+}
+
+# Stop with the right explanation after fetch_tag failed: "no such version" (git's
+# "couldn't find remote ref") or "couldn't download" (no internet, GitHub down, a clashing tag...),
+# with git's first line of explanation for the second case, so the team can tell what happened.
+fail_fetch() {
+    local tag="$1"
+    case "$FETCH_ERROR" in
+        *"couldn't find remote ref"*)
+            fail "There is no version $tag." \
+                 "Check the number on the GitHub Releases page or in CHANGELOG.md (spelled like v1.2.0)." \
+                 "Nothing was changed." ;;
+        *)
+            fail "Could not download version $tag." \
+                 "- Check this Pi is connected to the internet." \
+                 "- git said: $(printf '%s\n' "$FETCH_ERROR" | head -n 1)" \
+                 "Nothing was changed." ;;
+    esac
 }
 
 # ---- versions --------------------------------------------------------------------------
