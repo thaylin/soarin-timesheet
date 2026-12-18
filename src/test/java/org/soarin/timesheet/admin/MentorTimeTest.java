@@ -222,7 +222,7 @@ class MentorTimeTest extends IntegrationTest {
         String csv = new String(mvc.perform(get("/admin/reports/mentors.csv")
                         .param("from", "2026-11-16").param("to", "2026-11-20").with(CHRIS))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
-        assertThat(csv).contains("Smith,Sam,M-100,,active,3.00").doesNotContain("Lovelace");
+        assertThat(csv).contains("Smith,Sam,M-100,,,active,3.00").doesNotContain("Lovelace");
     }
 
     @Test

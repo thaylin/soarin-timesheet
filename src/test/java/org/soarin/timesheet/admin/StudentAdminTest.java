@@ -132,10 +132,10 @@ class StudentAdminTest extends IntegrationTest {
 
     @Test
     void mentorsCanViewTheListWithTheFilterButNotTheReminder() throws Exception {
-        createMentor("mo");
+        createMentor("mona");
         createStudent("1002", "Grace", "Hopper");
         String html = mvc.perform(get("/admin/students").param("yearsNotSet", "true")
-                        .with(user("mo").roles("MENTOR")))
+                        .with(user("mona").roles("MENTOR")))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertThat(html).contains("Hopper").doesNotContain("years of service not set.")
                 .doesNotContain("Advance years of service");

@@ -170,8 +170,8 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
 
     @Test
     void mentorsCannotSeeOrUseIt() throws Exception {
-        createMentor("mo");
-        RequestPostProcessor mo = user("mo").roles("MENTOR");
+        createMentor("mona");
+        RequestPostProcessor mo = user("mona").roles("MENTOR");
         mvc.perform(get(PAGE).with(mo)).andExpect(status().isForbidden());
         mvc.perform(post(PAGE).with(mo).with(csrf()).param("confirm", "true")).andExpect(status().isForbidden());
         mvc.perform(post(PAGE + "/undo").with(mo).with(csrf()).param("advanceId", "1")).andExpect(status().isForbidden());
