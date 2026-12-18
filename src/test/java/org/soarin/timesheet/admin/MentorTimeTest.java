@@ -147,6 +147,23 @@ class MentorTimeTest extends IntegrationTest {
                 .andExpect(content().string(not(containsString("M-100"))));
     }
 
+    /**
+     * A group with a mentor but no students: the Members page lists the mentor and says there are
+     * no STUDENTS yet. It used to say "Nobody is in this group yet." right under the Mentors line,
+     * which contradicted it (issue #64).
+     */
+    @Test
+    void mentorOnlyGroupSaysNoStudentsYet() throws Exception {
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build");
+        putInGroups(sam, build);
+
+        mvc.perform(get("/admin/groups/" + build.getId() + "/members").with(MONA))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Sam Smith")))
+                .andExpect(content().string(containsString("No students in this group yet.")))
+                .andExpect(content().string(not(containsString("Nobody"))));
+    }
+
     @Test
     void groupMentorsGetNoRequirementAndStayOutOfStudentFeatures() throws Exception {
         org.soarin.timesheet.groups.StudentGroup build = createGroup("Build");
