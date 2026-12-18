@@ -49,8 +49,8 @@
         <tr th:each="s : ${students}" th:classappend="${s.active} ? '' : 'inactive'">
             <!-- Both names link to the student's timesheet (issue #32). The roster has no date range,
                  so it opens with the timesheet's default (the last two weeks). -->
-            <td><a th:href="@{${@timesheetLinks.forPerson(s)}}" th:text="${s.lastName}">Lovelace</a></td>
-            <td><a th:href="@{${@timesheetLinks.forPerson(s)}}" th:text="${s.firstName}">Ada</a></td>
+            <td><a th:with="timesheetUrl=${@timesheetLinks.forPerson(s)}" th:href="@{${timesheetUrl}}" th:text="${s.lastName}">Lovelace</a></td>
+            <td><a th:with="timesheetUrl=${@timesheetLinks.forPerson(s)}" th:href="@{${timesheetUrl}}" th:text="${s.firstName}">Ada</a></td>
             <td class="mono" th:text="${s.studentNumber}">123456</td>
             <td th:text="${s.graduationYear} ?: '-'">2027</td>
             <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>

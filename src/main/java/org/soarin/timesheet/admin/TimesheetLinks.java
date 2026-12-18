@@ -9,13 +9,21 @@ import org.springframework.stereotype.Component;
 /**
  * Builds the link from a person's name in a report to their timesheet (GitHub issue #32).
  *
- * <p>Templates call it as a Spring bean, inside a Thymeleaf link expression so the app's context
- * path is added:
+ * <p>Templates call it as a Spring bean in {@code th:with}, then use the result in a Thymeleaf link
+ * expression so the app's context path is added:
  * <pre>{@code
- * <a th:href="@{${@timesheetLinks.forRange(r.student(), range.from(), range.to())}}">Lovelace, Ada</a>
+ * <a th:with="timesheetUrl=${@timesheetLinks.forRange(r.student(), range.from(), range.to())}"
+ *    th:href="@{${timesheetUrl}}">Lovelace, Ada</a>
  * }</pre>
  * ({@code @Component("timesheetLinks")} gives the bean that name; {@code ${@name.method(...)}} is
  * how Thymeleaf calls a Spring bean.)
+ *
+ * <p><b>Why the two steps?</b> Thymeleaf evaluates the expression inside a link's URL
+ * ({@code @{${...}}}) in "restricted" mode, a safety rule against URL injection that forbids
+ * bean calls, {@code new} and static classes there. Writing {@code @{${@timesheetLinks...}}} fails
+ * with "Instantiation of new objects and access to static classes or parameters is forbidden".
+ * {@code th:with} evaluates normally (and runs before {@code th:href}), so the bean is called there
+ * and the link only reads the finished string.
  *
  * <h2>Why the timesheet page, and who can open it</h2>
  * The link goes to {@code /admin/students/{id}/timesheet} - the page that shows entries by day - not

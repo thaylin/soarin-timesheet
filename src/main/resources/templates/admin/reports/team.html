@@ -60,7 +60,7 @@
             <td>
                 <!-- Name links to their timesheet for this range (issue #32). TimesheetLinks shortens
                      ranges longer than the timesheet page allows (92 days) to their last 92 days. -->
-                <a th:href="@{${@timesheetLinks.forRange(r.student(), range.from(), range.to())}}"
+                <a th:with="timesheetUrl=${@timesheetLinks.forRange(r.student(), range.from(), range.to())}" th:href="@{${timesheetUrl}}"
                    th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a>
                 <span th:unless="${r.student().active}" class="hint">(inactive)</span>
                 <span th:if="${r.needsReview() > 0}" class="badge warn" title="Entries needing review"

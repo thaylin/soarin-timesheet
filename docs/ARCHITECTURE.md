@@ -585,9 +585,11 @@ stay out. A mentor's badge row is unrelated to a mentor *login* (`admin_account`
    put `order.keeping(...)` in the model as `sort`. In the template, make each `<th>` sortable with
    `th:insert="~{admin/fragments :: sortLink('Label', 'key')}"` and pass `sort`/`dir` on the
    Download CSV link. `ReportSortingAndLinksTest` clicks every heading - add the new keys there.
-6. **Names:** link a person to their timesheet with `@{${@timesheetLinks.forRange(person, from, to)}}`
+6. **Names:** link a person to their timesheet with
+   `th:with="timesheetUrl=${@timesheetLinks.forRange(person, from, to)}" th:href="@{${timesheetUrl}}"`
    (`admin/TimesheetLinks`) - it only puts the internal id and dates in the URL, and fits the
-   timesheet page's 92-day limit.
+   timesheet page's 92-day limit. (Don't call the bean inside `@{...}` directly: Thymeleaf
+   evaluates link URLs in restricted mode, which forbids bean calls.)
 
 The **Required shop time** report is the exception to step 1: it covers the season rather than a
 chosen range, so it lives in `SeasonService.requirementReport` (with `season/RequirementCsv`).

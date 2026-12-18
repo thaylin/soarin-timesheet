@@ -57,7 +57,7 @@
             <tr th:each="r : ${report.rows()}" th:classappend="${r.required().isZero()} ? 'zero' : ''">
                 <!-- Links to the timesheet for the season so far (issue #32); TimesheetLinks shortens
                      it to the last 92 days when the season is longer than a timesheet page shows. -->
-                <td><a th:href="@{${@timesheetLinks.forRange(r.student(), season.seasonStart, report.asOf())}}"
+                <td><a th:with="timesheetUrl=${@timesheetLinks.forRange(r.student(), season.seasonStart, report.asOf())}" th:href="@{${timesheetUrl}}"
                        th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a></td>
                 <td th:text="${#lists.isEmpty(r.groupNames())} ? '-' : ${#strings.listJoin(r.groupNames(), ', ')}">Build</td>
                 <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.required())}">60h 00m</td>

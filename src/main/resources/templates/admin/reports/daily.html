@@ -46,7 +46,7 @@
                  the comma goes before every name except the first (iterStat.first). -->
             <td class="who-came"><th:block th:each="p, iterStat : ${d.present()}"><th:block
                     th:unless="${iterStat.first}">, </th:block><a
-                    th:href="@{${@timesheetLinks.forDay(p, d.date())}}"
+                    th:with="timesheetUrl=${@timesheetLinks.forDay(p, d.date())}" th:href="@{${timesheetUrl}}"
                     th:text="${p.lastName} + ', ' + ${p.firstName}">Lovelace, Ada</a></th:block><span
                     th:if="${#lists.isEmpty(d.present())}">-</span></td>
         </tr>
