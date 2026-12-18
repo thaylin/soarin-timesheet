@@ -15,6 +15,7 @@ import org.soarin.timesheet.student.StudentAddedEvent;
 import org.soarin.timesheet.student.StudentRepository;
 import org.soarin.timesheet.time.ShopCalendar;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,6 +41,14 @@ import org.springframework.transaction.annotation.Transactional;
  *       "Years of service" page.</li>
  * </ol>
  *
+ * <h2>Two at once</h2>
+ * Recording can be started from several places at the same moment (two admins opening the season's
+ * pages on its first day, or someone opening the report while the nightly job runs). Without care
+ * both would see "no row yet" for a student and both insert one, and the second insert fails on the
+ * one-row-per-student rule ({@code uq_season_student_years}) with an error page. So everything that
+ * adds or changes a season's rows first takes a database lock for that season ({@link #lockSeason}):
+ * the second caller waits until the first one has saved, then sees its rows and has nothing to add.
+ *
  * <p>FERPA logging: counts and internal ids only.
  */
 @Service
@@ -52,9 +61,19 @@ public class SeasonYearsService {
     private final StudentRepository students;
     private final ShopCalendar calendar;
     private final Clock clock;
+    private final JdbcTemplate jdbc;
+
+    /**
+     * Any fixed number: the first half of the PostgreSQL "advisory lock" id used by
+     * {@link #lockSeason} (the second half is the season id). Different from the Advance page's
+     * lock, which uses the one-number form.
+     */
+    static final int SEASON_LOCK_KEY = 48_001;
 
     public SeasonYearsService(SeasonRepository seasons, SeasonStudentYearsRepository frozen,
-                              StudentRepository students, ShopCalendar calendar, Clock clock) {
+                              StudentRepository students, ShopCalendar calendar, Clock clock,
+                              JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.seasons = seasons;
         this.frozen = frozen;
         this.students = students;
@@ -78,6 +97,7 @@ public class SeasonYearsService {
         if (!season.contains(today())) {
             return 0;
         }
+        lockSeason(season); // before reading the rows: see "Two at once" above
         Map<Long, SeasonStudentYears> existing = new HashMap<>();
         for (SeasonStudentYears row : frozen.findBySeasonId(season.getId())) {
             existing.put(row.getStudentId(), row);
@@ -105,6 +125,7 @@ public class SeasonYearsService {
         if (active.isEmpty()) {
             return;
         }
+        lockSeason(active.get());
         students.findById(event.studentId()).ifPresent(s -> freezeOne(active.get(), s,
                 frozen.findBySeasonIdAndStudentId(active.get().getId(), s.getId()).orElse(null)));
     }
@@ -178,6 +199,7 @@ public class SeasonYearsService {
                 throw new SeasonException("Years of service must be between 1 and 12 (or Not set).");
             }
         }
+        lockSeason(season); // a freeze running now could otherwise add the same student's row
         Map<Long, SeasonStudentYears> existing = frozenRows(season);
         List<Student> known = students.findAllById(yearsByStudentId.keySet());
         int changed = 0;
@@ -234,6 +256,17 @@ public class SeasonYearsService {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Waits until no other transaction is recording or correcting this season's years of service,
+     * and keeps that lock until this transaction commits or rolls back (PostgreSQL releases
+     * {@code pg_advisory_xact_lock} by itself then). Must run inside a transaction and before the
+     * season's rows are read, so the reads see what the previous holder saved.
+     */
+    private void lockSeason(Season season) {
+        jdbc.queryForObject("SELECT 1 FROM pg_advisory_xact_lock(?, ?)", Integer.class,
+                SEASON_LOCK_KEY, Math.toIntExact(season.getId()));
     }
 
     private LocalDate today() {

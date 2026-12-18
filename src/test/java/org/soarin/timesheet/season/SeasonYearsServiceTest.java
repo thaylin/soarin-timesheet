@@ -2,8 +2,15 @@ package org.soarin.timesheet.season;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentDetails;
@@ -26,6 +33,9 @@ class SeasonYearsServiceTest extends IntegrationTest {
 
     @Autowired
     private StudentService studentService;
+
+    @Autowired
+    private SeasonStudentYearsRepository frozenRows;
 
     private Integer yearsIn(Season season, Student student) {
         return years.yearsFor(season, students.findById(student.getId()).orElseThrow());
@@ -124,5 +134,43 @@ class SeasonYearsServiceTest extends IntegrationTest {
         assertThat(yearsIn(past, ada)).isEqualTo(1);
         assertThat(years.frozenRows(past).get(ada.getId()).getCorrectedBy()).isEqualTo("chris");
         assertThat(years.frozenRows(past)).doesNotContainKey(bob.getId());
+    }
+
+    /**
+     * Two admins open the season's pages on its first day, or the report is opened while the nightly
+     * job runs: several recordings at the same moment must not fail on the one-row-per-student rule,
+     * and must leave exactly one row per student.
+     */
+    @Test
+    void simultaneousRecordingsLeaveOneRowPerStudent() throws Exception {
+        setNow("2026-04-01T12:00");                    // before the season: creating it records nothing
+        Season off = createSeason("2026 Off", SeasonType.OFF_SEASON, "2026-05-01", "2026-12-31", 1, 20);
+        int count = 25;
+        for (int i = 0; i < count; i++) {
+            createStudent(String.valueOf(100 + i), "Test", "Student" + i, 1 + i % 4);
+        }
+        setNow("2026-05-01T08:00");                    // the season's first day: nothing recorded yet
+        assertThat(frozenRows.findBySeasonId(off.getId())).isEmpty();
+
+        int threads = 6;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<?>> results = new ArrayList<>();
+            for (int i = 0; i < threads; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    years.freezeActiveSeason();
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> r : results) {
+                r.get(30, TimeUnit.SECONDS);           // throws if any of them failed
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(frozenRows.findBySeasonId(off.getId())).hasSize(count);
     }
 }
