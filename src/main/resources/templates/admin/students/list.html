@@ -68,5 +68,6 @@
     </table>
     <p class="hint" th:unless="${#lists.isEmpty(students)}" th:text="${#lists.size(students)} + ' shown'">3 shown</p>
 </main>
+<footer th:replace="~{admin/fragments :: footer}"></footer>
 </body>
 </html>

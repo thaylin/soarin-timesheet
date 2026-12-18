@@ -56,6 +56,9 @@ docker compose exec -T db pg_restore --list < "$file" > /dev/null
 echo "Backup OK ($(du -h "$file" | cut -f1))."
 
 # Keep only the newest $KEEP backups.
+# "ls -t" sorts newest first. shellcheck prefers "find", but backup names are made above from
+# letters, digits and dashes only, so ls is safe here and much simpler.
+# shellcheck disable=SC2012
 old_backups="$(ls -1t "$BACKUP_DIR"/soarin-*.dump 2>/dev/null | tail -n +"$((KEEP + 1))")"
 if [ -n "$old_backups" ]; then
     echo "Removing old backups beyond the newest $KEEP:"

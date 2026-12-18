@@ -754,3 +754,12 @@ th .sort-arrow {
 .idle-warning[hidden] {
     display: none;
 }
+
+/* Footer on every signed-in admin page: the running version (admin/fragments.html :: footer). */
+.admin-footer {
+    margin: 2rem auto 1rem;
+    padding: 0 1rem;
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--muted);
+}

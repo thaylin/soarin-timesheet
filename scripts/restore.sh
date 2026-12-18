@@ -12,9 +12,10 @@
 # What it does:
 #   1. Makes sure the database container is running.
 #   2. Stops the app container so nobody scans while the restore runs.
-#   3. Runs pg_restore --clean inside the database container, in a single transaction
-#      (if anything goes wrong, the database is left exactly as it was).
-#   4. Starts the app again. On start-up the app runs any newer Flyway migrations, so
+#   3. Removes the app's tables and loads the backup inside the database container, in a single
+#      transaction (if anything goes wrong, the database is left exactly as it was). Removing
+#      first matters when the backup is from an older version with fewer tables.
+#   4. Starts the app again (the version currently built). On start-up the app runs any newer Flyway migrations, so
 #      restoring an older backup into a newer version of the app is fine.
 # =====================================================================================
 set -euo pipefail
@@ -48,17 +49,13 @@ if [ "$assume_yes" != true ]; then
     fi
 fi
 
-echo "Starting database (if needed) ..."
-docker compose up -d --wait db
-
-echo "Stopping app ..."
-docker compose stop app
-
-echo "Restoring ..."
-docker compose exec -T db sh -c \
-    'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction' \
-    < "$backup"
-
-echo "Starting app ..."
-docker compose start app
+# The restore itself is restore_backup in update-common.sh (shared with scripts/rollback.sh, so
+# there is only one copy of these careful steps): stop the app, wipe the app's tables and load
+# the backup in ONE transaction (if anything fails, the database is left exactly as it was), then
+# start the app with "docker compose up -d" (if the app was rebuilt since its container was
+# made, that starts the rebuilt version).
+# shellcheck source=scripts/update-common.sh
+source scripts/update-common.sh
+echo "Restoring (the app is stopped meanwhile) ..."
+restore_backup "$backup"
 echo "Restore complete."

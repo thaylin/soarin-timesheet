@@ -87,3 +87,146 @@ jobs:
       - name: Container logs (if something failed)
         if: failure()
         run: docker compose logs --tail 150
+
+  # Static checks of every shell script (shellcheck is preinstalled on GitHub's Ubuntu runners).
+  # -x follows "source scripts/update-common.sh" so the shared helpers are checked in context.
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: shellcheck scripts/*.sh
+        run: shellcheck -x scripts/*.sh
+
+  # End-to-end check of scripts/update.sh and scripts/rollback.sh (GitHub issue #51) against the
+  # real stack. It makes THROWAWAY releases v900.0.x on top of this commit - local tags in this
+  # CI runner only, served from a temporary local "remote", never pushed to GitHub:
+  #   v900.0.0  this commit, with pom.xml saying 900.0.0
+  #   v900.0.1  + a database change (a new Flyway migration that adds a table)
+  #   v900.0.2  v900.0.0 + only a version bump (no database change)
+  # Then: install v900.0.0, update to v900.0.1, roll back (the database is restored, so the new
+  # table is gone), update to v900.0.2, roll back (no restore, so data made after the update stays).
+  update-rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Make throwaway releases (local tags only)
+        run: |
+          set -x
+          git config user.name "CI" && git config user.email "ci@example.invalid"
+          git checkout -q -B ci-releases
+          set_version() {
+            # Replace our <version> (the one after <artifactId>soarin-timesheet</artifactId>).
+            perl -0pi -e "s|(<artifactId>soarin-timesheet</artifactId>.*?<version>)[^<]*|\${1}$1|s" pom.xml
+            grep -q "<version>$1</version>" pom.xml
+            printf '\n## v%s - CI test release\n\nDatabase change: %s\n' "$1" "$2" >> CHANGELOG.md
+          }
+          set_version 900.0.0 no
+          git commit -qam "ci: v900.0.0" && git tag v900.0.0
+          set_version 900.0.1 yes
+          printf 'CREATE TABLE ci_update_test (id INT);\n' > src/main/resources/db/migration/V9000__ci_update_test.sql
+          git add -A && git commit -qm "ci: v900.0.1" && git tag v900.0.1
+          git checkout -q v900.0.0
+          set_version 900.0.2 no
+          git commit -qam "ci: v900.0.2" && git tag v900.0.2
+          # A local "remote" to download releases from, like GitHub would serve them. Then delete
+          # the local tags of the newer releases so update.sh really has to fetch them.
+          git init -q --bare "$RUNNER_TEMP/remote.git"
+          git push -q "$RUNNER_TEMP/remote.git" v900.0.0 v900.0.1 v900.0.2
+          git tag -d v900.0.1 v900.0.2
+          git checkout -q --detach v900.0.0
+      - name: Install v900.0.0
+        run: |
+          cp .env.example .env
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-only-password/' .env
+          # GitHub's runners have twice had port 443 briefly in use when this job starts ("address
+          # already in use"), before any of our scripts ran. Show what holds it and retry a few
+          # times instead of failing the whole job on a runner hiccup.
+          for attempt in 1 2 3 4 5; do
+            docker compose up -d --build && break
+            sudo ss -ltnp | grep -E ':(80|443|8080) ' || true
+            [ "$attempt" = 5 ] && exit 1
+            sleep 15
+          done
+          for i in $(seq 1 100); do
+            docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null && exit 0
+            sleep 3
+          done
+          exit 1
+      - name: Dry runs change nothing
+        env:
+          SOARIN_UPDATE_REMOTE: ${{ runner.temp }}/remote.git
+        run: |
+          set -x
+          before="$(git rev-parse HEAD)"
+          scripts/update.sh --dry-run v900.0.1 | tee "$RUNNER_TEMP/dry.txt"
+          grep -q '\[dry run\] would run: scripts/backup.sh' "$RUNNER_TEMP/dry.txt"
+          grep -q 'Database change: YES' "$RUNNER_TEMP/dry.txt"
+          grep -q 'CI test release' "$RUNNER_TEMP/dry.txt"   # the release notes were shown
+          test "$(git rev-parse HEAD)" = "$before"
+          test ! -e backups/update-history.tsv
+          # rollback.sh with no recorded update refuses.
+          if scripts/rollback.sh --dry-run; then echo "expected this to fail"; exit 1; fi
+          # Not a version / a version that doesn't exist.
+          if scripts/update.sh --yes banana; then echo "expected this to fail"; exit 1; fi
+          if scripts/update.sh --yes v999.9.9; then echo "expected this to fail"; exit 1; fi
+          test "$(git rev-parse HEAD)" = "$before"
+      - name: Update to v900.0.1 (database change)
+        env:
+          SOARIN_UPDATE_REMOTE: ${{ runner.temp }}/remote.git
+        run: |
+          set -x
+          scripts/update.sh --yes v900.0.1
+          test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.1^{commit}')"
+          docker compose logs app | grep 'Soarin Timesheet version 900.0.1 is ready' > /dev/null
+          docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_update_test')" | grep -x ci_update_test > /dev/null
+          # The pre-update backup is kept out of backup.sh's rotation under its own name.
+          ls backups/pre-update-v900.0.1-*.dump
+          grep -P '^update\t' backups/update-history.tsv
+          # Going "forwards" to an older release is refused.
+          if scripts/update.sh --yes v900.0.0; then echo "expected this to fail"; exit 1; fi
+          # "Try again" after the app stopped (as if step 5 had failed) is refused, and must NOT take
+          # a new "pre-update" backup (it would hold the already-updated database) or add history.
+          docker compose rm -sf app
+          before_lines="$(wc -l < backups/update-history.tsv)"
+          before_dumps="$(ls backups/pre-update-*.dump | wc -l)"
+          if scripts/update.sh --yes v900.0.1 > "$RUNNER_TEMP/again.txt" 2>&1; then echo "expected this to fail"; exit 1; fi
+          cat "$RUNNER_TEMP/again.txt"
+          grep 'already installed on this Pi' "$RUNNER_TEMP/again.txt" > /dev/null
+          test "$(wc -l < backups/update-history.tsv)" = "$before_lines"
+          test "$(ls backups/pre-update-*.dump | wc -l)" = "$before_dumps"
+      - name: Roll back (restores the pre-update backup)
+        run: |
+          set -x
+          scripts/rollback.sh --dry-run | grep 'CHANGED THE DATABASE' > /dev/null
+          # KEEP=1: rollback's own safety backup must not delete the pre-update backup it needs.
+          KEEP=1 scripts/rollback.sh --yes
+          test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.0^{commit}')"
+          docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null
+          # The table v900.0.1 created is gone again: the database was restored.
+          test -z "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_update_test')")"
+          # ...and so is Flyway's record of it, so v900.0.1 could be installed again later.
+          test "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT count(*) FROM flyway_schema_history WHERE version = '9000'")" = 0
+          # A second rollback is refused (it only undoes one update).
+          if scripts/rollback.sh --yes; then echo "expected this to fail"; exit 1; fi
+      - name: Update to v900.0.2 and roll back (no database change, data kept)
+        env:
+          SOARIN_UPDATE_REMOTE: ${{ runner.temp }}/remote.git
+        run: |
+          set -x
+          scripts/update.sh --yes v900.0.2 | tee "$RUNNER_TEMP/update2.txt"
+          grep -q 'Database change: no' "$RUNNER_TEMP/update2.txt"
+          docker compose logs app | grep 'Soarin Timesheet version 900.0.2 is ready' > /dev/null
+          # Something recorded after the update...
+          docker compose exec -T db psql -U soarin -d soarin -c 'CREATE TABLE ci_marker (id INT)'
+          scripts/rollback.sh --yes | tee "$RUNNER_TEMP/rollback2.txt"
+          grep -q 'did not change the database' "$RUNNER_TEMP/rollback2.txt"
+          docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null
+          # ...is still there, because nothing was restored.
+          docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_marker')" | grep -x ci_marker > /dev/null
+      - name: Container logs and update history (if something failed)
+        if: failure()
+        run: |
+          docker compose logs --tail 150
+          cat backups/update-history.tsv || true

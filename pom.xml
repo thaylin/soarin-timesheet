@@ -13,7 +13,11 @@
 
     <groupId>org.soarin</groupId>
     <artifactId>soarin-timesheet</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <!-- The app's version number (Semantic Versioning: MAJOR.MINOR.PATCH, see docs/RELEASING.md).
+         This is the ONE place it is set: the build copies it into the jar (build-info below), the
+         admin footer and Settings page show it, and scripts/update.sh checks that a release tag
+         (e.g. v1.2.0) matches it. Change it only when preparing a release. -->
+    <version>1.0.0</version>
     <name>soarin-timesheet</name>
     <description>Local-network shop time log for the Soarin student team</description>
 
@@ -104,6 +108,16 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <executions>
+                    <!-- Writes META-INF/build-info.properties (version, build time) into the jar.
+                         Spring Boot turns it into a BuildProperties bean, which config/AppVersion
+                         reads to show the running version in the admin area. -->
+                    <execution>
+                        <goals>
+                            <goal>build-info</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
