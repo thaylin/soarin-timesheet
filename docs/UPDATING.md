@@ -246,7 +246,8 @@ docker compose build app                   # 2. build the old version (10-15 min
 # 3a. If the update you're undoing had NO database change:
 docker compose up -d
 # 3b. If it DID change the database: restore the backup taken just before that update
-#     (anything recorded since is lost). It asks you to type "restore".
+#     (anything recorded since is lost). It asks you to type "restore", and finishes with
+#     "Restore complete." once the app is running again (about a minute).
 scripts/restore.sh backups/soarin-20261217-213000.dump
 ```
 

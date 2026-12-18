@@ -292,8 +292,11 @@ jobs:
           scripts/restore.sh --yes backups/pre-update-v900.0.1-*.dump 2>&1 | tee "$RUNNER_TEMP/restore.txt"
           no_psql_noise "$RUNNER_TEMP/restore.txt"
           grep -q 'Restore complete.' "$RUNNER_TEMP/restore.txt"
-          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8080/ && break; sleep 3; done
-          curl -fsS -o /dev/null http://localhost:8080/
+          # restore.sh only finishes once the app is up (issue #76), so the kiosk must answer
+          # RIGHT AWAY - one try, no waiting. This is the hard case: the same app container is
+          # restarted (same image), so its log still has the previous start's "Started ..." line.
+          grep -q 'The kiosk page answers' "$RUNNER_TEMP/restore.txt"
+          curl -fsS -o /dev/null --max-time 10 http://localhost:8080/
           # A second rollback is refused (it only undoes one update).
           if scripts/rollback.sh --yes; then echo "expected this to fail"; exit 1; fi
       - name: Update to v900.0.2 and roll back (no database change, data kept)

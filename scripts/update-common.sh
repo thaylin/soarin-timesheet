@@ -204,11 +204,23 @@ running_version() {
 }
 
 # Wait until the app has started. With a version (e.g. "1.2.0"), waits for that version's
-# READY_MESSAGE; with "" waits for Spring Boot's own STARTED_MESSAGE (versions before v1.0.0).
+# READY_MESSAGE; with "" waits for Spring Boot's own STARTED_MESSAGE, which every version logs
+# (used for versions before v1.0.0, and by restore.sh, which doesn't know the built version).
 # Then checks the kiosk page answers through the proxy, if curl is installed.
 # Returns non-zero if the app hasn't started within READY_TIMEOUT seconds.
+#
+# Optional second argument: only look at log lines written AFTER this time (e.g.
+# "2026-12-18T17:00:00Z", from: date -u +%Y-%m-%dT%H:%M:%SZ). Why: "docker compose up -d" only
+# makes a NEW app container when the image or settings changed. When they didn't (restore.sh
+# restoring into the same version), it restarts the SAME container, whose log still holds the
+# "Started ..." line from its previous start - without this, the wait would end at once while the
+# app is still starting (and the kiosk shows an error).
 wait_until_ready() {
-    local version="$1" wanted waited=0 logs
+    local version="$1" since="${2:-}" wanted waited=0 logs
+    local log_cmd=(docker compose logs --no-log-prefix)
+    if [ -n "$since" ]; then
+        log_cmd+=(--since "$since")
+    fi
     if [ -n "$version" ]; then
         # The message is a printf pattern on purpose (%s = version).
         # shellcheck disable=SC2059
@@ -220,7 +232,7 @@ wait_until_ready() {
     while :; do
         # Read the logs into a variable first: piping straight into "grep -q" can make
         # "docker compose logs" fail when grep stops reading early.
-        logs="$(docker compose logs --no-log-prefix app 2>/dev/null || true)"
+        logs="$("${log_cmd[@]}" app 2>/dev/null || true)"
         if printf '%s\n' "$logs" | grep -qF -- "$wanted"; then
             break
         fi

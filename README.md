@@ -806,6 +806,9 @@ scripts/restore.sh backups/soarin-20261115-023000.dump
 
 The restore asks you to type `restore` to confirm, stops the app, replaces **all** data with
 the backup in a single transaction (if it fails, nothing changes), and starts the app again.
+It then waits until the app has started and the kiosk page answers (about a minute; until then
+the kiosk and admin pages show an error) before printing **Restore complete.** If the app
+doesn't start, it stops with a message pointing at `docker compose logs --tail 100 app`.
 
 ### Moving to a new Pi
 
