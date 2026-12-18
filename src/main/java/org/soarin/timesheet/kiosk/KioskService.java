@@ -48,6 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li><b>Toggle.</b> Open entry → close it (sign out). No open entry → open one (sign in).</li>
  *   <li><b>Today's total.</b> Add up the parts of all of the student's entries that fall inside
  *       today's shop day, counting an open entry up to "now".</li>
+ *   <li><b>Next scan.</b> Work out how long until this person's next scan will count again
+ *       (the duplicate window, measured from their last real scan), so the kiosk can say
+ *       "Your next scan counts in 45 seconds" (GitHub issue #40).</li>
  * </ol>
  *
  * <h2>Spring notes for maintainers</h2>
@@ -193,7 +196,9 @@ public class KioskService {
             TimeEntry last = latest.get();
             ScanOutcome outcome = last.isOpen() ? ScanOutcome.ALREADY_SIGNED_IN : ScanOutcome.ALREADY_SIGNED_OUT;
             log.debug("Kiosk scan ignored as duplicate (entry {})", last.getId());
-            return result(outcome, student, now, null, byName);
+            // The ignored scan doesn't restart the window: the next scan counts once the window
+            // has passed since the scan that WAS recorded.
+            return result(outcome, student, now, null, byName, nextScanIn(last.lastScanAt(), now));
         }
 
         // 5. Toggle.
@@ -204,7 +209,7 @@ public class KioskService {
                 open.markSignedOutByName();
             }
             log.debug("Kiosk sign-out recorded (entry {}{})", open.getId(), byName ? ", by name" : "");
-            return result(ScanOutcome.SIGNED_OUT, student, now, null, byName);
+            return result(ScanOutcome.SIGNED_OUT, student, now, null, byName, nextScanIn(now, now));
         }
         TimeEntry entry = new TimeEntry(student, now);
         if (byName) {
@@ -216,7 +221,7 @@ public class KioskService {
         // "show once" notice is only used up if the sign-in is actually saved. Never by name: the
         // person typing might not be them (and a show-once notice would be used up).
         String notice = byName ? null : notices.takeForSignIn(student.getId(), now).orElse(null);
-        return result(ScanOutcome.SIGNED_IN, student, now, notice, byName);
+        return result(ScanOutcome.SIGNED_IN, student, now, notice, byName, nextScanIn(now, now));
     }
 
     /**
@@ -229,15 +234,37 @@ public class KioskService {
         return Duration.between(lastScan, now).compareTo(properties.duplicateWindow()) < 0;
     }
 
-    /** Builds the kiosk result, including the student's total time for today (badge/ID only). */
-    private ScanResult result(ScanOutcome outcome, Student student, Instant now, String notice, boolean byName) {
+    /**
+     * How long until a scan will count again, given the time of the last scan that was actually
+     * recorded: {@code lastRecordedScan + duplicate window - now}, never below zero.
+     *
+     * <p>Examples with the default 60-second window: just signed in → 60 s; an ignored repeat scan
+     * 15 s after signing in → 45 s. (If the system clock was moved backwards the answer can be
+     * longer than the window - that matches {@link #isWithinDuplicateWindow}, which keeps ignoring
+     * scans until then.)
+     *
+     * @param lastRecordedScan when the last scan that changed something happened
+     * @param now              the current time (read once per scan - see {@code signInOrOut})
+     */
+    Duration nextScanIn(Instant lastRecordedScan, Instant now) {
+        Duration left = Duration.between(now, lastRecordedScan.plus(properties.duplicateWindow()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    /**
+     * Builds the kiosk result, including the student's total time for today (badge/ID only).
+     *
+     * @param nextScanIn see {@link ScanResult#nextScanIn()} and {@link #nextScanIn(Instant, Instant)}
+     */
+    private ScanResult result(ScanOutcome outcome, Student student, Instant now, String notice, boolean byName,
+                              Duration nextScanIn) {
         if (byName) {
-            // Name entry: just the outcome and "Ada L." - see ScanResult.
-            return new ScanResult(outcome, student.kioskDisplayName(), null, null, null);
+            // Name entry: just the outcome, "Ada L." and the next-scan countdown - see ScanResult.
+            return new ScanResult(outcome, student.kioskDisplayName(), null, null, null, nextScanIn);
         }
         // Season progress is only included if an admin turned it on (Settings) - see SeasonService.
         return new ScanResult(outcome, student.kioskDisplayName(), todayTotal(student, now),
-                season.kioskProgressFor(student).orElse(null), notice);
+                season.kioskProgressFor(student).orElse(null), notice, nextScanIn);
     }
 
     /** Longest full name we'll look up: first (100) + space + last (100). */

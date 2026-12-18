@@ -29,6 +29,22 @@
     <title th:text="${title} + ' · ' + ${b.displayName()} + ' Admin'">SOARIN Admin</title>
     <link rel="stylesheet" th:href="@{/admin/admin.css}">
     <link rel="stylesheet" th:href="@{/branding/theme.css(v=${b.themeVersion()})}">
+    <!-- Idle sign-out (GitHub issue #39): after a few minutes with no mouse/keyboard activity the
+         page signs out and opens the kiosk. The numbers come from the "adminIdle" Spring bean
+         (AdminIdleTimeout.java, set by soarin.admin-idle-timeout); admin-idle.js reads them from
+         these <meta> tags, because the Content-Security-Policy forbids inline scripts.
+         The "signed-in" tag only appears when someone is signed in (sec:authorize); the login and
+         setup pages still return to the kiosk when left alone, but don't send keep-alive pings.
+         Why one tag per value with th:content, instead of data-... attributes on one tag? Thymeleaf
+         evaluates generic th:data-* attributes in a "restricted" mode that refuses bean calls on
+         requests with parameters (e.g. a report with ?from=...), which broke those pages. -->
+    <meta name="soarin-admin-idle-seconds" th:content="${@adminIdle.seconds()}">
+    <meta name="soarin-admin-idle-warning-seconds" th:content="${@adminIdle.warningSeconds()}">
+    <meta name="soarin-admin-idle-keep-alive-seconds" th:content="${@adminIdle.keepAliveSeconds()}">
+    <meta name="soarin-admin-idle-keep-alive-url" th:content="@{/admin/keep-alive}">
+    <meta name="soarin-admin-idle-kiosk-url" th:content="@{/}">
+    <meta name="soarin-admin-idle-signed-in" content="true" sec:authorize="isAuthenticated()">
+    <script th:src="@{/admin/admin-idle.js}" defer></script>
 </head>
 
 <body>

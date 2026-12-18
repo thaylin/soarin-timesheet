@@ -76,6 +76,53 @@ class KioskControllerTest extends IntegrationTest {
                 .andExpect(jsonPath("$.message").value(containsString("already signed in")));
     }
 
+    /**
+     * GitHub issue #40: the kiosk tells the student when their next scan will count. Repeat scans
+     * within the 60-second window are ignored, and an ignored scan does NOT restart the window -
+     * the countdown keeps running from the scan that was recorded.
+     */
+    @Test
+    void responsesSayWhenTheNextScanWillCount() throws Exception {
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content(body("123456")))
+                .andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.nextScanInSeconds").value(60));
+
+        clock.advance(Duration.ofSeconds(15));
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content(body("123456")))
+                .andExpect(jsonPath("$.status").value("ALREADY_SIGNED_IN"))
+                .andExpect(jsonPath("$.nextScanInSeconds").value(45));
+
+        clock.advance(Duration.ofSeconds(20)); // 35 s after the sign-in; the ignored scan changed nothing
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content(body("123456")))
+                .andExpect(jsonPath("$.status").value("ALREADY_SIGNED_IN"))
+                .andExpect(jsonPath("$.nextScanInSeconds").value(25));
+
+        clock.advance(Duration.ofSeconds(25)); // exactly 60 s: this one counts, and a new window starts
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content(body("123456")))
+                .andExpect(jsonPath("$.status").value("SIGNED_OUT"))
+                .andExpect(jsonPath("$.nextScanInSeconds").value(60));
+
+        clock.advance(Duration.ofSeconds(59));
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content(body("123456")))
+                .andExpect(jsonPath("$.status").value("ALREADY_SIGNED_OUT"))
+                .andExpect(jsonPath("$.nextScanInSeconds").value(1));
+    }
+
+    @Test
+    void unknownIdsGetNoCountdown() throws Exception {
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content(body("000000")))
+                .andExpect(jsonPath("$.status").value("UNKNOWN_ID"))
+                .andExpect(jsonPath("$.nextScanInSeconds").value(nullValue()));
+    }
+
+    @Test
+    void countdownSecondsAreRoundedUp() {
+        assertThat(KioskController.wholeSecondsRoundedUp(Duration.ofSeconds(60))).isEqualTo(60);
+        assertThat(KioskController.wholeSecondsRoundedUp(Duration.ofMillis(44_200))).isEqualTo(45);
+        assertThat(KioskController.wholeSecondsRoundedUp(Duration.ofNanos(1))).isEqualTo(1);
+        assertThat(KioskController.wholeSecondsRoundedUp(Duration.ZERO)).isZero();
+    }
+
     @Test
     void formPostsAreRejectedSoOtherSitesCannotSubmitScans() throws Exception {
         mvc.perform(post("/api/kiosk/scan")

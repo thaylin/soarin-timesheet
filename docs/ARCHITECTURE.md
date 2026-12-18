@@ -50,7 +50,11 @@ If you only read one section, read [The rules that keep this app correct](#the-r
    5. closes their open entry (sign-out) **or** creates a new one (sign-in);
    6. adds up today's time.
 5. The controller turns the result into JSON with a friendly message.
-6. `kiosk.js` shows it in big coloured text and resets after 5 seconds.
+6. `kiosk.js` shows it in big coloured text and resets after 5 seconds. While it's showing, a
+   small line counts down `nextScanInSeconds` ("Your next scan counts in 45 seconds.") - the time
+   left in the repeat-scan window, measured from the last scan that was recorded. The kiosk page
+   uses no emoji: the Pi's Chromium has no colour-emoji font and draws them as black boxes
+   (`KioskPageTextTest` enforces this).
 
 ---
 
@@ -304,6 +308,12 @@ See the [Privacy and FERPA section of the README](../README.md#privacy-and-ferpa
     (`/` or `/index.html`) is opened while signed in, and the top bar's **Kiosk** link
     (`/admin/kiosk`, a confirm page) signs out with `to=kiosk`, which the logout handler in
     `SecurityConfig` turns into a redirect to `/` (only that fixed target - no open redirect).
+    **Idle sign-out** (`AdminIdleTimeout`, `static/admin/admin-idle.js`): an admin page with no
+    activity for `soarin.admin-idle-timeout` (5 min) shows a 30-second "Still there?" banner, then
+    opens `/`, which `KioskVisitSignOutFilter` turns into a sign-out. Activity pings
+    `GET /admin/keep-alive` at most once a minute so long form-filling doesn't time out on the
+    server; all admin tabs share one idle clock through `localStorage`. The server's own session
+    timeout is the idle timeout + 2 minutes, as a backstop for closed browsers.
 19. **Containers run with least privilege** (`docker-compose.yml`): `no-new-privileges` on all
     three, and the app drops every Linux capability. The proxy also caps request bodies at 8 MB.
 
@@ -398,7 +408,8 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `student/StudentTest` | Unit | Display name (first + last initial), ID normalisation, `toString` leaks nothing. |
 | `kiosk/KioskServiceTest` | Integration (real DB) | Toggle, today's hours, 60 s duplicate suppression, unknown/inactive/junk IDs, New York vs UTC day, stale entries, DST. |
 | `timelog/AutoCloseServiceTest` | Integration | Midnight auto-close, idempotency, Pi-off-for-days catch-up, all four DST midnights. |
-| `kiosk/KioskControllerTest` | Integration (HTTP) | JSON shape, privacy (no full name/ID in responses, no read endpoints), JSON-only, security headers. |
+| `kiosk/KioskControllerTest` | Integration (HTTP) | JSON shape, privacy (no full name/ID in responses, no read endpoints), JSON-only, security headers, `nextScanInSeconds` countdown (60 → 45 → ... and rounding up). |
+| `kiosk/KioskPageTextTest` | Unit (no Spring) | No emoji in `index.html`, `kiosk.js`, `kiosk.css` or the server's kiosk messages (issue #41). |
 | `account/PasswordPolicyTest` | Unit | Minimum/maximum length, password ≠ username. |
 | `account/LoginAttemptServiceTest` | Unit | Lock after 5 failures, unlock after 5 minutes, success resets, unknown usernames lock too, old failures forgotten, a flood of made-up usernames can't wipe a lock-out or a recent count, fails closed while flooded. |
 | `kiosk/KioskAbuseTest` | Integration (HTTP) | 15 unrecognized scans pause that computer (even valid badges refused, nothing recorded), other computers unaffected, resumes after the pause; typed names count; real scans never count; window resets; oversized requests → 413. |
@@ -407,6 +418,7 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `account/AccountServiceTest` | Integration | First-run setup only once, hashing, unique lower-case usernames, password changes/resets, can't deactivate yourself or the last admin. |
 | `config/ProxyHeadersTest` | Integration (real Tomcat) | Behind the proxy (`X-Forwarded-Proto: https`): redirects stay on https://, session cookie Secure, no HSTS; without the header nothing changes. |
 | CI job `https` | End-to-end (docker compose) | Caddyfile valid with HTTPS on/off; starts the whole stack, runs `scripts/setup-https.sh`, checks kiosk still on HTTP, admin redirects to HTTPS, HTTPS works with the saved certificate, Secure cookie, certificate download, and `--off`. |
+| `admin/AdminIdleSignOutTest` | Integration (HTTP, real login sessions) | Every admin page (and the login page) loads `admin-idle.js` with the 5-minute / 30-second settings; script is public; keep-alive works for admins and mentors and redirects when signed out; opening `/` ends the session; server session timeout = idle + 2 min; configurable with a 1-minute minimum. |
 | `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
 | `groups/GroupServiceTest` | Integration | Create/edit/list, unique names ignoring case, hours and name validation, active member counts, delete keeps students. |
 | `season/SeasonServiceTest` | Integration | Season validation, highest-group requirement, MET / ON_TRACK / BEHIND / NO_REQUIREMENT at an even pace, season clipping, before/after the season, inactive left out, kiosk progress on/off/hidden cases. |

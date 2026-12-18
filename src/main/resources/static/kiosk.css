@@ -141,6 +141,22 @@ h1 {
     font-weight: 600;
 }
 
+/* "Your next scan counts in 45 seconds." - helpful but secondary, so smaller and dimmer. */
+#result-next {
+    font-size: clamp(1rem, 2.2vw, 1.5rem);
+    color: rgba(255, 255, 255, 0.85);
+}
+
+/* On the amber "Already signed in/out" screen the countdown IS the answer the student needs
+   ("why didn't that count, and when will it?" - issue #40), and the screen only stays up for
+   5 seconds, so make it as big and bright as the name line. */
+#result[data-status="ALREADY_SIGNED_IN"] #result-next,
+#result[data-status="ALREADY_SIGNED_OUT"] #result-next {
+    font-size: clamp(1.75rem, 5vw, 3rem);
+    font-weight: 700;
+    color: #fff;
+}
+
 #result-message {
     font-size: clamp(1.25rem, 3vw, 2rem);
     color: rgba(255, 255, 255, 0.9);
@@ -161,8 +177,12 @@ h1 {
     overflow-wrap: anywhere;
 }
 
-#result-notice::before {
-    content: "📌 ";
+/* The notice's marker is a thick amber bar down its left edge, drawn by CSS.
+   Why not an emoji (it used to be a pin)? The kiosk's Chromium on the Pi has no colour-emoji font,
+   so emoji show up as a black symbol or an empty box (GitHub issue #41). Keep this page free of
+   emoji - KioskPageTextTest fails the build if one sneaks back in. */
+#result-notice {
+    border-left: 0.6rem solid #f0b400;
 }
 
 #result-notice:empty {

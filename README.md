@@ -50,7 +50,7 @@ no internet exposure and no external sign-in**.
 | **Scan to sign in/out** | Scan a badge (or type the ID and press Enter). The first scan signs you in, the next scan signs you out, and so on. |
 | **No badge? Type your name** | Type your first and last name ("Ada Lovelace") and press Enter. Works only for an exact, unique match, with no suggestions; shows just "Signed IN/OUT" and "Ada L."; marked **by name** on the timesheet. Admins can switch it off. See [Signing in by name](#signing-in-by-name). |
 | **Big, clear confirmation** | The screen turns green (signed in), blue (signed out), amber (repeat scan) or red (problem) and shows the first name + last initial and today's hours (plus, if an admin turned it on, their season progress, and on sign-in any notice an admin left for them). It resets for the next person after 5 seconds. |
-| **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. |
+| **Repeat-scan protection** | A second scan of the same badge within 60 seconds is ignored and shows "already signed in/out", so a double beep can't sign you straight back out. The result screen counts down when the next scan will count ("Your next scan counts in 45 seconds."). |
 | **Unknown IDs** | Clear "ID not recognized" message. Nothing is recorded. |
 | **Auto sign-out at midnight** | Anyone still signed in at midnight is signed out automatically at exactly midnight, and that entry is flagged `needs_review` so an admin can fix the real time later. |
 | **Shop day = midnight to midnight, New York time** | All "today" calculations use America/New_York and handle EST/EDT changes. Timestamps are stored as exact UTC instants. |
@@ -619,7 +619,11 @@ Security behaviour worth knowing:
 - Passwords are stored only as BCrypt hashes. Use a passphrase - length beats symbols.
 - **5 wrong passwords in a row lock that username for 5 minutes.** (Wrong passwords more than 15
   minutes apart don't add up.)
-- You're signed out after **30 minutes** without clicking anything.
+- An admin page left alone for **5 minutes** (no mouse, keyboard, scrolling or touch) signs you out
+  and goes back to the kiosk. A **"Still there?"** banner appears 30 seconds before - move the mouse,
+  press a key or click **Stay signed in** to carry on. Typing in a long form counts as activity.
+  Change the time with `SOARIN_ADMINIDLETIMEOUT` in `.env` (e.g. `SOARIN_ADMINIDLETIMEOUT=10m`, then
+  `docker compose up -d`).
 - Everyone has their own account - please don't share logins.
 
 ---
@@ -718,7 +722,7 @@ protect it. **Please keep them when adding features.**
 | **Minimal roster fields:** student number, first/last name, graduation year, active flag. | Less data = less to protect. Ask "do we really need it?" before adding a field. |
 | **Deactivate, don't delete.** Inactive students can't sign in; their history is kept. | Records may need to be produced or corrected later. |
 | **Backups are created owner-readable only** (`umask 077`) and are git-ignored, as are CSV imports. | Backups are full copies of the records. |
-| **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 30-minute idle sign-out, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
+| **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 5-minute idle sign-out back to the kiosk, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |
 | **Least privilege for mentors.** Mentors can look but not change, and can't download CSV exports; new accounts default to Mentor. | Fewer people able to alter records or carry copies of them out. |
 | **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
 | **Kiosk notices are reminders, written by admins, shown only to that person at sign-in.** The edit page warns that bystanders can read them and that they're never for grades, health, family or discipline. Shown only on a real sign-in (not sign-out, repeat scans or unknown IDs); never in logs (only internal ids); admin role only; who set each one is recorded. | The kiosk screen is public, so whatever is written there is effectively announced to the room. |
@@ -759,6 +763,7 @@ and can be overridden with environment variables (add them under `app: environme
 |---|---|---|
 | `soarin.zone` (`SOARIN_ZONE`) | `America/New_York` | Time zone that defines the shop day. |
 | `soarin.duplicate-window` (`SOARIN_DUPLICATEWINDOW`) | `60s` | Repeat scans within this time are ignored. |
+| `soarin.admin-idle-timeout` (`SOARIN_ADMINIDLETIMEOUT`) | `5m` | An admin page with no activity for this long signs out and opens the kiosk (minimum `1m`). Already passed through by `docker-compose.yml` - just set it in `.env`. |
 | `soarin.auto-close.cron` (`SOARIN_AUTOCLOSE_CRON`) | `5 0 * * * *` | When the auto sign-out job runs (every hour at :00:05; the midnight run does the real work). |
 
 ---
@@ -844,13 +849,13 @@ dump and restore). See the comments in that file.
 | Browser says "Your connection is not private" / "Not secure" on the admin area | The certificate isn't installed on that device - see [Installing the certificate](#installing-the-certificate-on-a-device). On Windows, check it went into **Trusted Root** (not *Intermediate*) Certification Authorities, and restart the browser. If it *was* installed, the Pi's address probably changed: run `scripts/setup-https.sh` again (and give the Pi a fixed address). |
 | `docker compose up` says "port is already allocated" for 80 or 443 | Something else on the Pi uses that port (another web server). Stop it, or ask for help changing the ports in `docker-compose.yml`. |
 | Kiosk says "Too many unrecognized scans. Please wait two minutes" | 15 unrecognized IDs or names were tried from that computer within 2 minutes, so it's paused for 2 minutes (this stops anyone using the kiosk to guess IDs). Wait, then carry on. If it keeps happening with real badges, check the scanner is reading correctly and the students are on the roster. `docker compose logs app` shows when it happened. |
-| I got signed out of the admin area | Opening the kiosk page (or the top bar's **Kiosk** link) signs you out on purpose, so shop computers aren't left signed in. So do 30 minutes without clicking anything, a password change, or an admin deactivating your account or changing its role. |
+| I got signed out of the admin area | Opening the kiosk page (or the top bar's **Kiosk** link) signs you out on purpose, so shop computers aren't left signed in. So does leaving an admin page alone for 5 minutes (it opens the kiosk; a "Still there?" banner warns you 30 seconds before), a password change, or an admin deactivating your account or changing its role. |
 | Login page says "Your password was changed" | An admin set a new password for the account (or you changed it on another computer). Sign in with the new password. |
 | Kiosk page shows "Cannot reach the server" | `docker compose ps` - is `app` running? `docker compose logs app` for errors. |
 | App keeps restarting, log mentions Flyway "checksum mismatch" | Someone edited an already-applied migration file. Undo that edit and put the change in a new `V<n>__...sql` file instead. |
 | App log says "Schema-validation: missing column" | An entity was changed without a matching migration. Add the migration. |
 | Every scan says "ID not recognized" | Is the student added and active (**Admin → Students**, try the "All" filter)? Does the scanner send extra characters? Try typing the ID by hand. |
-| A second scan right after signing in says "already signed in" | That's the 60-second repeat-scan protection. Wait a minute, then scan to sign out. |
+| A second scan right after signing in says "already signed in" | That's the 60-second repeat-scan protection. The screen shows how many seconds are left ("Your next scan counts in..."); scan again after that to sign out. |
 | Times are off by hours or days | The Pi's clock is wrong - see [Keeping the Pi's clock right](#keeping-the-pis-clock-right). |
 | Someone forgot to sign out | Midnight auto sign-out closes the entry at midnight and flags it for review. Go to **Admin → Timesheets** and **Fix** (set the real time) or **Confirm** it. |
 | Someone forgot their badge | **Admin → Students → Timesheet → Add missed entry** (with a reason). |

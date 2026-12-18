@@ -36,6 +36,9 @@ services:
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-soarin}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-}
+      # Idle admin pages sign out and return to the kiosk after this long (issue #39). Optional:
+      # put e.g. SOARIN_ADMINIDLETIMEOUT=10m in .env to change it; 5 minutes if not set.
+      SOARIN_ADMINIDLETIMEOUT: ${SOARIN_ADMINIDLETIMEOUT:-5m}
     # No "ports:" - the app is reached only through the proxy below, so nobody can skip its
     # HTTPS redirects by talking to the app directly.
 

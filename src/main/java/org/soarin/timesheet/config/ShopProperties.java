@@ -19,9 +19,14 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * @param zone            time zone that defines the shop day (midnight to midnight local time)
  * @param duplicateWindow repeat scans of the same ID within this window are ignored
+ * @param adminIdleTimeout an admin-area page left with no mouse/keyboard activity for this long
+ *                         signs out and goes back to the kiosk (GitHub issue #39; see
+ *                         {@code AdminIdleTimeout} and {@code static/admin/admin-idle.js}).
+ *                         Set {@code SOARIN_ADMINIDLETIMEOUT=10m} in {@code .env} to change it.
  */
 @ConfigurationProperties(prefix = "soarin")
 public record ShopProperties(
         @DefaultValue("America/New_York") ZoneId zone,
-        @DefaultValue("60s") Duration duplicateWindow) {
+        @DefaultValue("60s") Duration duplicateWindow,
+        @DefaultValue("5m") Duration adminIdleTimeout) {
 }
