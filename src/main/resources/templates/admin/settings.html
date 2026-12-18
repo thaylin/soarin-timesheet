@@ -132,6 +132,11 @@
          checks the internet for updates: the owner announces releases on GitHub instead. -->
     <h2>About this install</h2>
     <p><strong>Version:</strong> <span class="mono" th:text="${@appVersion.display()}">v1.0.0</span></p>
+    <!-- Between releases main says e.g. 2.0.0-dev (docs/RELEASING.md). Say plainly what that means,
+         so a test Pi is never mistaken for one running a release. -->
+    <p class="hint" th:unless="${@appVersion.isRelease()}" id="not-a-release">This is a development
+        build, not a numbered release: it's fine on a test Pi, but the live Pi should only run
+        releases (<code>scripts/update.sh</code>).</p>
     <p class="hint">Updating or going back to an earlier version is done on the Raspberry Pi itself,
         with <code>scripts/update.sh</code> and <code>scripts/rollback.sh</code>. The steps are in
         <code>docs/UPDATING.md</code>, and what changed in each version is in <code>CHANGELOG.md</code>

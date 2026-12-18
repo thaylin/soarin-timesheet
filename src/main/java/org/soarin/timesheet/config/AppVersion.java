@@ -1,5 +1,6 @@
 package org.soarin.timesheet.config;
 
+import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -27,6 +28,14 @@ import org.springframework.stereotype.Component;
  * {@code scripts/rollback.sh} wait for exactly that line (via {@code docker compose logs app}) to
  * know the update worked. <b>If you change the wording, change {@code READY_MESSAGE} in
  * {@code scripts/update-common.sh} too</b> (CI checks both together).
+ *
+ * <p><b>Releases vs. development builds:</b> a release commit has a plain {@code X.Y.Z} in
+ * {@code pom.xml} and is tagged {@code vX.Y.Z}. Right after tagging, {@code main} moves on to the
+ * <em>next</em> number with a {@code -dev} suffix, e.g. {@code 2.0.0-dev} (docs/RELEASING.md, step
+ * "Right after tagging"). So the staging Pi, which follows {@code main}, never looks like it runs a
+ * release it doesn't: the footer and Settings say {@code v2.0.0-dev (development build, not a
+ * release)}, and the log gets an extra warning line. {@link #isRelease()} decides which is which:
+ * anything that isn't exactly three numbers counts as a development build.
  */
 @Component("appVersion")
 public class AppVersion {
@@ -35,6 +44,12 @@ public class AppVersion {
 
     /** Shown when the jar has no build-info, e.g. when started from an IDE without Maven. */
     static final String UNKNOWN = "development build";
+
+    /** Added after a version like {@code 2.0.0-dev}, so nobody mistakes it for a release. */
+    static final String NOT_A_RELEASE = " (development build, not a release)";
+
+    /** What a release version looks like: exactly {@code X.Y.Z}, nothing after it. */
+    private static final Pattern RELEASE = Pattern.compile("\\d+\\.\\d+\\.\\d+");
 
     private final String version;
 
@@ -55,11 +70,23 @@ public class AppVersion {
     }
 
     /**
-     * The version as people see it: {@code "v1.2.0"} (matching the release tag and the CHANGELOG
-     * heading), or "development build".
+     * True for a release build ({@code pom.xml} says exactly {@code X.Y.Z}, like {@code 1.2.0}).
+     * False for {@code main} between releases ({@code 2.0.0-dev}) and for a jar without build-info.
+     */
+    public boolean isRelease() {
+        return RELEASE.matcher(version).matches();
+    }
+
+    /**
+     * The version as people see it: {@code "v1.2.0"} for a release (matching the release tag and
+     * the CHANGELOG heading), {@code "v2.0.0-dev (development build, not a release)"} between
+     * releases, or "development build" when the jar has no build-info at all.
      */
     public String display() {
-        return UNKNOWN.equals(version) ? UNKNOWN : "v" + version;
+        if (UNKNOWN.equals(version)) {
+            return UNKNOWN;
+        }
+        return isRelease() ? "v" + version : "v" + version + NOT_A_RELEASE;
     }
 
     /**
@@ -72,5 +99,11 @@ public class AppVersion {
     @EventListener(ApplicationReadyEvent.class)
     public void logReady() {
         log.info("Soarin Timesheet version {} is ready", version);
+        // A separate line on purpose: the "ready" line above must keep its exact wording, because
+        // the update scripts search the log for it.
+        if (!isRelease()) {
+            log.warn("This is a development build ({}), not a release. The live Pi should only run "
+                    + "releases (docs/UPDATING.md).", version);
+        }
     }
 }

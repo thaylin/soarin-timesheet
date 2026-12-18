@@ -63,7 +63,11 @@ class AppVersionPageTest extends IntegrationTest {
     void theVersionComesFromPomXml() {
         assertThat(buildProperties.getVersion()).matches("\\d+\\.\\d+\\.\\d+.*");
         assertThat(appVersion.version()).isEqualTo(buildProperties.getVersion());
-        assertThat(appVersion.display()).isEqualTo(expected());
+        // "v1.0.0" on a release commit; "v2.0.0-dev (development build, not a release)" on main
+        // between releases (docs/RELEASING.md). Either way it starts with "v" + the pom version.
+        assertThat(appVersion.display()).startsWith(expected());
+        assertThat(appVersion.display().endsWith("(development build, not a release)"))
+                .isEqualTo(!appVersion.isRelease());
     }
 
     @Test
@@ -94,6 +98,11 @@ class AppVersionPageTest extends IntegrationTest {
                 .andExpect(content().string(containsString("About this install")))
                 .andExpect(content().string(containsString(expected())))
                 .andExpect(content().string(containsString("docs/UPDATING.md")));
+        // The "not a release" note shows only between releases (AppVersionDevPageTest covers it).
+        if (appVersion.isRelease()) {
+            mvc.perform(get("/admin/settings").with(CHRIS))
+                    .andExpect(content().string(not(containsString("not-a-release"))));
+        }
         // Same page with a query parameter (Thymeleaf restricted mode, see the class comment).
         mvc.perform(get("/admin/settings").param("from", "x").with(CHRIS))
                 .andExpect(status().isOk())

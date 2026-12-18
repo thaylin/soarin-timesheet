@@ -39,6 +39,27 @@ class AppVersionTest {
         assertThat(version.display()).isEqualTo("v1.4.2");
     }
 
+    /**
+     * Between releases main's pom.xml says e.g. 2.0.0-dev (docs/RELEASING.md). That must never look
+     * like the release v2.0.0 in the footer or on Settings.
+     */
+    @Test
+    void marksADevVersionAsNotARelease() {
+        AppVersion version = withBuildVersion("2.0.0-dev");
+        assertThat(version.version()).isEqualTo("2.0.0-dev");
+        assertThat(version.isRelease()).isFalse();
+        assertThat(version.display()).isEqualTo("v2.0.0-dev (development build, not a release)");
+    }
+
+    @Test
+    void aPlainNumberIsARelease() {
+        assertThat(withBuildVersion("1.0.0").isRelease()).isTrue();
+        assertThat(withBuildVersion("10.20.30").isRelease()).isTrue();
+        assertThat(withBuildVersion("1.0").isRelease()).isFalse();
+        assertThat(withBuildVersion("1.0.0-SNAPSHOT").isRelease()).isFalse();
+        assertThat(withBuildVersion(null).isRelease()).isFalse();
+    }
+
     @Test
     void saysDevelopmentBuildWithoutBuildInfo() {
         AppVersion version = withBuildVersion(null);
@@ -50,6 +71,15 @@ class AppVersionTest {
     void logsTheReadyLineTheUpdateScriptWaitsFor(CapturedOutput output) {
         withBuildVersion("1.4.2").logReady();
         assertThat(output.getOut()).contains("Soarin Timesheet version 1.4.2 is ready");
+        assertThat(output.getOut()).doesNotContain("not a release");
+    }
+
+    /** A dev build keeps the exact ready line (the scripts need it) and adds a warning after it. */
+    @Test
+    void aDevBuildLogsTheSameReadyLinePlusAWarning(CapturedOutput output) {
+        withBuildVersion("2.0.0-dev").logReady();
+        assertThat(output.getOut()).contains("Soarin Timesheet version 2.0.0-dev is ready");
+        assertThat(output.getOut()).contains("This is a development build (2.0.0-dev), not a release");
     }
 
     /**
