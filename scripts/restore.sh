@@ -14,7 +14,7 @@
 #   2. Stops the app container so nobody scans while the restore runs.
 #   3. Runs pg_restore --clean inside the database container, in a single transaction
 #      (if anything goes wrong, the database is left exactly as it was).
-#   4. Starts the app again. On start-up the app runs any newer Flyway migrations, so
+#   4. Starts the app again (the version currently built). On start-up the app runs any newer Flyway migrations, so
 #      restoring an older backup into a newer version of the app is fine.
 # =====================================================================================
 set -euo pipefail
@@ -60,5 +60,8 @@ docker compose exec -T db sh -c \
     < "$backup"
 
 echo "Starting app ..."
-docker compose start app
+# "up -d" rather than "start": if the app was rebuilt since its container was made (as
+# scripts/rollback.sh does when going back across a database change), this replaces the container
+# with one running the rebuilt version. Otherwise it simply starts the existing container again.
+docker compose up -d app
 echo "Restore complete."

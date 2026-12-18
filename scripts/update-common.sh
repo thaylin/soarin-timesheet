@@ -1,0 +1,255 @@
+# shellcheck shell=bash disable=SC2034
+# (Line 1 is for shellcheck, applying to the whole file: some settings below, such as REMOTE, are
+# only used by the scripts that load this file, so checked on its own it would call them unused.)
+# =====================================================================================
+# update-common.sh - shared helpers for scripts/update.sh and scripts/rollback.sh.
+#
+# Not run on its own: the two scripts load it with "source". Everything here assumes the
+# current directory is the repository root (both scripts cd there first).
+#
+# Why a shared file? Both scripts need the same careful pieces - "stop with a clear message",
+# dry-run support, reading the version out of pom.xml, and waiting until the app is really up -
+# and having two copies would let them drift apart.
+#
+# Settings (optional environment variables):
+#     BACKUP_DIR            where backups and the update history go (default: ./backups)
+#     READY_TIMEOUT         seconds to wait for the app to start          (default: 600)
+#     SOARIN_UPDATE_REMOTE  git remote to download releases from          (default: origin)
+#
+# PRIVACY: the Pi never contacts the internet except for the "git fetch" of the release the
+# person asked for (GitHub). Nothing is sent anywhere.
+# =====================================================================================
+
+# The sentence the app logs once it has fully started (config/AppVersion.java, logReady()).
+# %s is replaced by the version, e.g. "Soarin Timesheet version 1.2.0 is ready".
+# If you change it here, change AppVersion.java too: AppVersionTest checks they match.
+READY_MESSAGE='Soarin Timesheet version %s is ready'
+# What Spring Boot itself logs when started. Used only when going back to a version from before
+# the READY_MESSAGE existed (anything older than v1.0.0).
+STARTED_MESSAGE='Started TimesheetApplication'
+
+BACKUP_DIR="${BACKUP_DIR:-./backups}"
+READY_TIMEOUT="${READY_TIMEOUT:-600}"
+REMOTE="${SOARIN_UPDATE_REMOTE:-origin}"
+MIGRATIONS_DIR="src/main/resources/db/migration"
+
+# One line per update or rollback, tab-separated, so rollback.sh knows what to undo:
+#   update    <when>  <commit before>  <description before>  <tag installed>  <backup file>
+#   rollback  <when>  <commit before>  <description before>  <tag removed>    <backup file>
+HISTORY_FILE="$BACKUP_DIR/update-history.tsv"
+
+DRY_RUN=false
+ASSUME_YES=false
+
+# ---- printing --------------------------------------------------------------------------
+
+# A step heading, e.g. "==> Step 1 of 5: Backing up the database".
+step() { printf '\n==> %s\n' "$*"; }
+
+# An indented detail line under a step.
+info() { printf '    %s\n' "$*"; }
+
+# Stop the script with a plain-language explanation. The first argument is the headline; each
+# further argument becomes one line of "what to do now".
+fail() {
+    printf '\n!!! STOPPED: %s\n' "$1" >&2
+    shift
+    local line
+    for line in "$@"; do
+        printf '    %s\n' "$line" >&2
+    done
+    printf '\n' >&2
+    exit 1
+}
+
+# Run a command that changes something - or, with --dry-run, only say what would be run.
+run() {
+    if [ "$DRY_RUN" = true ]; then
+        printf '    [dry run] would run: %s\n' "$*"
+    else
+        "$@"
+    fi
+}
+
+# Ask the person to type a word to continue (skipped with --yes and --dry-run).
+confirm() {
+    local question="$1" word="$2" answer
+    if [ "$ASSUME_YES" = true ] || [ "$DRY_RUN" = true ]; then
+        return 0
+    fi
+    printf '\n'
+    read -r -p "$question Type '$word' to continue (anything else cancels): " answer
+    if [ "$answer" != "$word" ]; then
+        printf 'Cancelled. Nothing was changed.\n'
+        exit 1
+    fi
+}
+
+# ---- checks ----------------------------------------------------------------------------
+
+# git, docker and "docker compose" must be installed.
+require_tools() {
+    command -v git >/dev/null 2>&1 || fail "git is not installed." "Install it with: sudo apt install git"
+    command -v docker >/dev/null 2>&1 || fail "Docker is not installed." "See README.md -> Running it."
+    docker compose version >/dev/null 2>&1 \
+        || fail "'docker compose' does not work for this user." \
+                "Try again with sudo, or add yourself to the docker group (README.md -> Running it)."
+}
+
+# Refuse to run if someone edited the app's files on the Pi (git would refuse to switch versions,
+# or the edits would be lost). Files git doesn't track, such as .env and backups/, are fine.
+require_unchanged_files() {
+    if ! git diff --quiet HEAD --; then
+        fail "Some of the app's files were changed by hand on this Pi:" \
+             "$(git status --short --untracked-files=no | head -20)" \
+             "The update can't continue without losing those changes. Ask the team what they are" \
+             "(docs/UPDATING.md -> 'If something goes wrong')."
+    fi
+}
+
+# ---- versions --------------------------------------------------------------------------
+
+# The app's version in pom.xml at a git commit or tag, e.g. "1.2.0".
+# pom.xml has two <version> lines near the top: Spring Boot's (inside <parent>) and ours, which
+# comes after <artifactId>soarin-timesheet</artifactId>. This prints the first one after that.
+pom_version_at() {
+    git show "$1:pom.xml" 2>/dev/null | awk '
+        /<artifactId>soarin-timesheet<\/artifactId>/ { found = 1; next }
+        found && /<version>/ { sub(/.*<version>/, ""); sub(/<\/version>.*/, ""); print; exit }'
+}
+
+# A short name for a commit: its release tag if it has one (v1.2.0), otherwise e.g. "c2a7de6".
+describe_commit() {
+    git describe --tags --exact-match "$1" 2>/dev/null || git rev-parse --short "$1"
+}
+
+# Prints the database migration files that differ between two commits (empty = no database change).
+# Flyway migrations are the only way this app changes its database structure, so if none were
+# added or changed, the database from one version works with the other.
+migration_changes() {
+    git diff --name-only "$1" "$2" -- "$MIGRATIONS_DIR"
+}
+
+# The release notes for one version from CHANGELOG.md at that version: from its "## v1.2.0"
+# heading up to the next "## " heading.
+release_notes() {
+    local tag="$1"
+    git show "$tag:CHANGELOG.md" 2>/dev/null | awk -v tag="$tag" '
+        $0 ~ "^## " && found { exit }
+        $1 == "##" && $2 == tag { found = 1 }
+        found { print }'
+}
+
+# READY_TIMEOUT for people: "10 minutes", or "45 seconds" when it's under two minutes.
+timeout_text() {
+    if [ "$READY_TIMEOUT" -ge 120 ]; then
+        printf '%s minutes' "$((READY_TIMEOUT / 60))"
+    else
+        printf '%s seconds' "$READY_TIMEOUT"
+    fi
+}
+
+# ---- docker ----------------------------------------------------------------------------
+
+# The newest backup file made by scripts/backup.sh.
+latest_backup() {
+    # ls -t sorts newest first. Backup names contain only letters, digits and dashes.
+    # shellcheck disable=SC2012
+    ls -1t "$BACKUP_DIR"/soarin-*.dump 2>/dev/null | head -n 1
+}
+
+# The version the running app reported in its log ("ready" line), or nothing.
+running_version() {
+    local logs
+    logs="$(docker compose logs --no-log-prefix app 2>/dev/null || true)"
+    printf '%s\n' "$logs" | sed -n 's/.*Soarin Timesheet version \([^ ]*\) is ready.*/\1/p' | tail -n 1
+}
+
+# Wait until the app has started. With a version (e.g. "1.2.0"), waits for that version's
+# READY_MESSAGE; with "" waits for Spring Boot's own STARTED_MESSAGE (versions before v1.0.0).
+# Then checks the kiosk page answers through the proxy, if curl is installed.
+# Returns non-zero if the app hasn't started within READY_TIMEOUT seconds.
+wait_until_ready() {
+    local version="$1" wanted waited=0 logs
+    if [ -n "$version" ]; then
+        # The message is a printf pattern on purpose (%s = version).
+        # shellcheck disable=SC2059
+        wanted="$(printf "$READY_MESSAGE" "$version")"
+    else
+        wanted="$STARTED_MESSAGE"
+    fi
+    info "Waiting for the app to say: \"$wanted\" (up to $(timeout_text)) ..."
+    while :; do
+        # Read the logs into a variable first: piping straight into "grep -q" can make
+        # "docker compose logs" fail when grep stops reading early.
+        logs="$(docker compose logs --no-log-prefix app 2>/dev/null || true)"
+        if printf '%s\n' "$logs" | grep -qF -- "$wanted"; then
+            break
+        fi
+        if [ "$waited" -ge "$READY_TIMEOUT" ]; then
+            return 1
+        fi
+        sleep 5
+        waited=$((waited + 5))
+        if [ $((waited % 60)) -eq 0 ]; then
+            info "... still starting ($((waited / 60)) min)"
+        fi
+    done
+    info "The app has started."
+
+    # Is the kiosk page reachable through the proxy (Caddy), like a browser would see it?
+    if command -v curl >/dev/null 2>&1; then
+        local port tries=0
+        # "docker compose port proxy 8080" prints e.g. "0.0.0.0:8080"; keep the part after ":".
+        port="$(docker compose port proxy 8080 2>/dev/null | head -n 1 | sed 's/.*://')"
+        port="${port:-8080}"
+        until curl -fsS -o /dev/null --max-time 10 "http://localhost:$port/"; do
+            tries=$((tries + 1))
+            if [ "$tries" -ge 12 ]; then
+                return 1
+            fi
+            sleep 5
+        done
+        info "The kiosk page answers on port $port."
+    fi
+}
+
+# Replace the whole database with a backup file, then start the app version currently built.
+# The same steps as scripts/restore.sh, repeated here on purpose: rollback.sh calls this AFTER
+# switching the code to the previous version, and that version's restore.sh may be older (before
+# v1.0.0 it restarted the old app container, which would have updated the restored database
+# straight back to the new version). This copy was loaded into memory before the switch.
+restore_backup() {
+    local file="$1"
+    if [ "$DRY_RUN" = true ]; then
+        info "[dry run] would stop the app, replace the database with $file, and start the app"
+        return 0
+    fi
+    # The steps are joined with "&&" so the first failure stops the rest and is returned to the
+    # caller. (Callers use "restore_backup ... || fail", and in that position bash ignores
+    # "set -e" inside the function, so a failure would otherwise be skipped over silently.)
+    # pg_restore runs as one transaction: if it fails, the database is left exactly as it was.
+    # "< $file" sends the backup into the database container (see scripts/restore.sh).
+    # The final "up -d" makes a new app container from the image just built (the previous
+    # version), and brings the database and proxy in line with that version's docker-compose.yml.
+    # Single quotes: $POSTGRES_USER / $POSTGRES_DB are expanded inside the container.
+    # shellcheck disable=SC2016
+    docker compose up -d --wait db \
+        && docker compose stop app \
+        && docker compose exec -T db sh -c \
+            'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction' \
+            < "$file" \
+        && docker compose up -d
+}
+
+# ---- history ---------------------------------------------------------------------------
+
+# Add one line to the update history (not in a dry run).
+record_history() {
+    if [ "$DRY_RUN" = true ]; then
+        return 0
+    fi
+    mkdir -p "$BACKUP_DIR"
+    # Tabs between fields; "date -Iseconds" is e.g. 2026-12-17T20:15:00-05:00.
+    printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$(date -Iseconds)" "$2" "$3" "$4" "$5" >> "$HISTORY_FILE"
+}
