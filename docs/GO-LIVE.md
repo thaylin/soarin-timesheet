@@ -4,6 +4,11 @@ Everything to do - in order - to put Soarin Timesheet into real use on the shop'
 Tick each box as you go (on GitHub you can't tick them, so print this page or copy it into a
 note). Each step links to the README section with the details.
 
+> **"Pi" in these docs** means whichever Linux computer runs the timesheet: a Raspberry Pi or
+> any other Linux server with Docker. The steps are the same; the few that only apply to a
+> Raspberry Pi say **Raspberry Pi only**. (The scripts' messages say "Pi" too, e.g. "This Pi
+> is on: ...".)
+
 **Time needed:** about 2 hours the first time, plus installing the certificate on each admin
 device (2 minutes each).
 
@@ -15,9 +20,11 @@ already done.
 
 ## 0. What you need
 
-- [ ] **Server:** Raspberry Pi 4 or 5 with a **64-bit** OS (Raspberry Pi OS 64-bit). 2 GB+ RAM
-      is comfortable; 1 GB works with the memory cap in step 3.
-- [ ] **Storage:** a good SD card (A1/A2 rated) or, better, a USB SSD. Everything lives on it.
+- [ ] **Server:** Raspberry Pi 4 or 5 with a **64-bit** OS (Raspberry Pi OS 64-bit), **or any
+      64-bit Linux server** (x86-64 or ARM64) that can run Docker. 2 GB+ RAM is comfortable;
+      1 GB works with the memory cap in step 3.
+- [ ] **Raspberry Pi only - storage:** a good SD card (A1/A2 rated) or, better, a USB SSD.
+      Everything lives on it. (Another server: its normal disk is fine.)
 - [ ] **Router access** (to give the Pi a fixed address), or someone from IT who can do it.
 - [ ] **Kiosk computer:** anything with a browser and a screen - often a second Pi. It can be
       the server Pi itself.
@@ -28,7 +35,8 @@ already done.
 
 ## 1. Prepare the server Pi
 
-- [ ] Install **Raspberry Pi OS (64-bit)** and boot it.
+- [ ] **Raspberry Pi only:** install **Raspberry Pi OS (64-bit)** and boot it. (Another server:
+      any up-to-date 64-bit Linux, e.g. Debian or Ubuntu Server.)
 - [ ] Set a **strong password** for the Pi user (or use SSH keys) - the Pi holds student records.
       If SSH is on, don't leave the default password.
 - [ ] Update it: `sudo apt update && sudo apt full-upgrade -y`, then reboot.

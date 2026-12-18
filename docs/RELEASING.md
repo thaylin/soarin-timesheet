@@ -4,6 +4,11 @@ A **release** is a numbered version (e.g. `v1.2.0`) that the **live Pi** may ins
 person who runs the live Pi installs it with `scripts/update.sh v1.2.0`
 ([docs/UPDATING.md](UPDATING.md)).
 
+> **"Pi" in these docs** means whichever Linux computer runs the timesheet: a Raspberry Pi or
+> any other Linux server with Docker. The steps are the same; the few that only apply to a
+> Raspberry Pi say **Raspberry Pi only**. (The scripts' messages say "Pi" too, e.g. "This Pi
+> is on: ...".)
+
 **The rules:**
 
 - **Staging follows `main`; the live Pi installs only releases.** Every merged pull request goes

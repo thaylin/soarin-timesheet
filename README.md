@@ -3,8 +3,13 @@
 A shop time log for the Soarin student robotics/shop team. Students scan their school ID
 badge at a kiosk to sign in and out; the app records when they were in the shop.
 
-It runs entirely on a Raspberry Pi on the shop's local network. There are **no cloud services,
-no internet exposure and no external sign-in**.
+It runs entirely on a Raspberry Pi (or any Linux server with Docker) on the shop's local
+network. There are **no cloud services, no internet exposure and no external sign-in**.
+
+> **"Pi" in these docs** means whichever Linux computer runs the timesheet: a Raspberry Pi or
+> any other Linux server with Docker. The steps are the same; the few that only apply to a
+> Raspberry Pi say **Raspberry Pi only**. (The scripts' messages say "Pi" too, e.g. "This Pi
+> is on: ...".)
 
 - **Stack:** Java 21, Spring Boot 3.5, PostgreSQL 16, Flyway migrations, Docker Compose
 - **Runs on:** Raspberry Pi 4/5 with a 64-bit OS (ARM64) and any x86-64 machine
@@ -71,7 +76,8 @@ profile pictures.
 Everything below is typed in a terminal **on the Pi** (keyboard and screen, or `ssh` from
 another computer).
 
-**1. Install Docker** with the Compose plugin. On Raspberry Pi OS (64-bit):
+**1. Install Docker** with the Compose plugin. On Raspberry Pi OS (64-bit), and also on Debian
+or Ubuntu servers:
 
 ```bash
 curl -fsSL https://get.docker.com | sh
@@ -787,7 +793,8 @@ Run `crontab -e` on the Pi and add (adjust the path to where the repository is):
 30 2 * * * cd /opt/soarin-timesheet && scripts/backup.sh >> backups/backup.log 2>&1
 ```
 
-**Copy backups off the Pi regularly** - an SD card can fail and take the backups with it.
+**Copy backups off the Pi regularly** - a disk (on a Raspberry Pi, usually an SD card) can fail
+and take the backups with it.
 A USB drive kept by a mentor works well, for example:
 
 ```bash
@@ -833,15 +840,17 @@ spare computer (steps above) and check that recent sign-ins are there.
 **This matters more than it sounds.** Every sign-in time comes from the Pi's clock. A
 Raspberry Pi has **no battery-backed clock**: after a power cut it guesses the time until it
 can reach a time server. If the shop network has no internet access, it may never correct
-itself, and every timestamp will be wrong.
+itself, and every timestamp will be wrong. (An ordinary Linux server has a battery-backed
+clock, so it keeps roughly the right time, but it should still sync with a time server, the
+first point below.)
 
 Do at least one of:
 
 - **Let the Pi reach a time server.** Raspberry Pi OS syncs automatically (`systemd-timesyncd`)
   if outbound NTP (UDP port 123) is allowed. Many school routers also act as a time server -
   set it in `/etc/systemd/timesyncd.conf` (`NTP=<router-ip>`).
-- **Add a real-time clock.** The Raspberry Pi 5 has an RTC connector (needs a small battery);
-  older Pis can use a cheap RTC HAT (e.g. DS3231).
+- **Raspberry Pi only: add a real-time clock.** The Raspberry Pi 5 has an RTC connector (needs
+  a small battery); older Pis can use a cheap RTC HAT (e.g. DS3231).
 
 Check the clock with `timedatectl` - it should say `System clock synchronized: yes`.
 The time zone of the Pi itself doesn't matter: the app always uses America/New_York.

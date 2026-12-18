@@ -24,16 +24,28 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
-## v2.2.0 - not released yet
+## v2.1.1 - 2026-12-18
 
-<!-- RELEASING: the release pull request writes the summary, the date and the "Database change"
-     / "Extra steps" lines (docs/RELEASING.md section 3). Changes so far: -->
+A small fix: restoring a backup now waits until the app is running again before it says it's
+done, and the guides make clear that "Pi" means any Linux server running the timesheet.
+
+**Database change:** no. Going back with `scripts/rollback.sh` just switches back to v2.1.0;
+no data is lost.
+
+**Extra steps:** none
 
 ### Fixed
 - `scripts/restore.sh` now waits until the app is running again and the kiosk page answers
   (about a minute) before it prints **Restore complete.** Before, it finished about a minute
   early, while the kiosk and admin pages still showed an error. If the app doesn't start, it
   stops with a message saying where to look. (#76)
+
+### Changed
+- The guides (README, GO-LIVE, UPDATING, RELEASING) now say at the top that **"Pi" means
+  whichever Linux computer runs the timesheet**: a Raspberry Pi or any other Linux server with
+  Docker; the steps are the same. The few Raspberry Pi-only steps (installing Raspberry Pi OS,
+  SD card storage, adding a real-time clock) are marked **Raspberry Pi only**. The scripts'
+  messages still say "Pi".
 
 ## v2.1.0 - 2026-12-18
 

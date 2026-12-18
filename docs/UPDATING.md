@@ -1,8 +1,13 @@
 # Updating the Pi (and going back)
 
-This page is for whoever looks after the shop's **live** Raspberry Pi. You don't need to know
-any programming: every step is a command to copy and paste, and the scripts check everything
-and stop with a plain message if something isn't right.
+This page is for whoever looks after the shop's **live** Pi (the server that runs the
+timesheet). You don't need to know any programming: every step is a command to copy and paste,
+and the scripts check everything and stop with a plain message if something isn't right.
+
+> **"Pi" in these docs** means whichever Linux computer runs the timesheet: a Raspberry Pi or
+> any other Linux server with Docker. The steps are the same; the few that only apply to a
+> Raspberry Pi say **Raspberry Pi only**. (The scripts' messages say "Pi" too, e.g. "This Pi
+> is on: ...".)
 
 **Short version:**
 
