@@ -9,6 +9,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.student.GradeLevel;
@@ -17,6 +24,7 @@ import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentDetails;
 import org.soarin.timesheet.student.StudentService;
 import org.soarin.timesheet.student.YearsOfServiceAdvanceRepository;
+import org.soarin.timesheet.student.YearsOfServiceService;
 import org.soarin.timesheet.support.IntegrationTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -38,6 +46,9 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
 
     @Autowired
     private YearsOfServiceAdvanceRepository advances;
+
+    @Autowired
+    private YearsOfServiceService service;
 
     private Student first;      // year 1
     private Student third;      // year 3, Junior
@@ -89,7 +100,7 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
 
     @Test
     void advancingAddsOneToActiveStudentsWithYearsSetOnly() throws Exception {
-        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("expectedLastId", ""))
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"))
                 .andExpect(redirectedUrl(PAGE))
                 .andExpect(flash().attribute("message", "Years of service advanced for 2 students."));
 
@@ -110,7 +121,7 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
 
     @Test
     void nothingHappensWithoutTheConfirmationTick() throws Exception {
-        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("expectedLastId", ""))
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("revision", "none"))
                 .andExpect(redirectedUrl(PAGE))
                 .andExpect(flash().attribute("error", "Tick the box to confirm first. Nothing was changed."));
         assertThat(yearsOf(first)).isEqualTo(1);
@@ -119,10 +130,10 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
 
     @Test
     void aSecondSubmitOfTheSamePageIsRefused() throws Exception {
-        // The page was opened when there had never been an advance ("expectedLastId" empty).
-        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("expectedLastId", ""));
+        // The page was opened when there had never been an advance (revision "none").
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"));
         // A double-click / refreshed form sends the same, now out-of-date, value.
-        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("expectedLastId", ""))
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"))
                 .andExpect(redirectedUrl(PAGE))
                 .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("nothing was changed")));
 
@@ -132,7 +143,7 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
 
     @Test
     void undoSubtractsOneFromExactlyTheStudentsThatAdvanceChanged() throws Exception {
-        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("expectedLastId", ""));
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"));
         long advanceId = advances.findFirstByOrderByIdDesc().orElseThrow().getId();
         // A newcomer added after the advance (starts at 2 here) must not be touched by Undo.
         Student newcomer = student("1006", "Barbara", 2, null, true);
@@ -159,9 +170,65 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
     }
 
     @Test
+    void anOldPageCannotReapplyAnAdvanceSomeoneUndid() throws Exception {
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"));
+        long advanceId = advances.findFirstByOrderByIdDesc().orElseThrow().getId();
+        // Two admins now have the page open; it shows revision "<id>".
+        assertThat(page()).contains("value=\"" + advanceId + "\"");
+        // One of them presses Undo...
+        mvc.perform(post(PAGE + "/undo").with(CHRIS).with(csrf()).param("advanceId", String.valueOf(advanceId)));
+        // ...so the other one's Advance (still saying "<id>") must be refused, not re-applied.
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", String.valueOf(advanceId)))
+                .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("nothing was changed")));
+        assertThat(yearsOf(first)).isEqualTo(1);
+
+        // A freshly loaded page knows about the undo and can advance again.
+        assertThat(page()).contains("value=\"" + advanceId + "-undone\"");
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", advanceId + "-undone"))
+                .andExpect(flash().attribute("message", "Years of service advanced for 2 students."));
+        assertThat(yearsOf(first)).isEqualTo(2);
+    }
+
+    /**
+     * Two Advance requests for the same page arriving at the same moment (a double-click, or two
+     * admins): the database lock makes them take turns, so exactly one succeeds.
+     */
+    @Test
+    void simultaneousAdvancesAddOnlyOneYear() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(4);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<Boolean>> results = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    try {
+                        service.advance("none", "chris");
+                        return true;
+                    } catch (org.soarin.timesheet.student.StudentException refused) {
+                        return false;
+                    }
+                }));
+            }
+            start.countDown();
+            int succeeded = 0;
+            for (Future<Boolean> r : results) {
+                if (r.get(30, TimeUnit.SECONDS)) {
+                    succeeded++;
+                }
+            }
+            assertThat(succeeded).isEqualTo(1);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(yearsOf(first)).isEqualTo(2);
+        assertThat(advances.count()).isEqualTo(1);
+    }
+
+    @Test
     void theRecentWarningGoesAwayAfterSixMonths() throws Exception {
         setNow("2026-01-15T15:00");
-        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("expectedLastId", ""));
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"));
         setNow("2026-07-14T15:00");
         assertThat(page()).contains("Careful:");
         setNow("2026-07-16T15:00");

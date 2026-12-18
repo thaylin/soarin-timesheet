@@ -57,7 +57,7 @@
     <form th:action="@{/admin/students/advance-years}" method="post" class="stack">
         <!-- Which press this page showed: if another press happens first, the server refuses this one,
              so a double-click or a refreshed form can't add two years. -->
-        <input type="hidden" name="expectedLastId" th:value="${status.lastId()}">
+        <input type="hidden" name="revision" th:value="${status.revision()}">
         <label class="choice">
             <input type="checkbox" name="confirm" value="true" required>
             <span>I understand this adds 1 to the years of service of

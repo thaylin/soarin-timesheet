@@ -54,20 +54,20 @@ public class YearsOfServiceAdminController {
     }
 
     /**
-     * @param expectedLastId the last press the page showed (a hidden field; empty if never pressed).
-     *                       If it's out of date, nothing happens - see {@link YearsOfServiceService}.
+     * @param revision  the history revision the page showed (a hidden field: "none", "12" or
+     *                  "12-undone"). If it's out of date, nothing happens - see {@link YearsOfServiceService}.
      * @param confirmed      the "I understand" tick box. A browser won't submit without it (the box is
      *                       {@code required}), but we check again here in case of a hand-made request.
      */
     @PostMapping
-    public String advance(@RequestParam(name = "expectedLastId", required = false) Long expectedLastId,
+    public String advance(@RequestParam(name = "revision", required = false) String revision,
                           @RequestParam(name = "confirm", defaultValue = "false") boolean confirmed,
                           Principal admin, RedirectAttributes redirect) {
         if (!confirmed) {
             redirect.addFlashAttribute("error", "Tick the box to confirm first. Nothing was changed.");
             return PAGE;
         }
-        YearsOfServiceService.Outcome outcome = years.advance(expectedLastId, admin.getName());
+        YearsOfServiceService.Outcome outcome = years.advance(revision, admin.getName());
         redirect.addFlashAttribute("message", outcome.changed() == 1
                 ? "Years of service advanced for 1 student."
                 : "Years of service advanced for " + outcome.changed() + " students.");
