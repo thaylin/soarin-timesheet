@@ -105,7 +105,7 @@ class StudentAdminTest extends IntegrationTest {
         String html = mvc.perform(get("/admin/students/" + id + "/edit").with(CHRIS))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         // No numbered option is pre-selected, so the browser shows the first one: "Not set".
-        assertThat(html).doesNotContainPattern("<option[^>]*value=\"\d+\"[^>]*selected");
+        assertThat(html).doesNotContainPattern("<option[^>]*value=\"\\d+\"[^>]*selected");
     }
 
     @Test
