@@ -76,7 +76,8 @@ already done.
       ```
 - [ ] **Keep a copy of `.env` with your backups** (e.g. on the backup USB drive, step 9).
       Restoring a backup on a new Pi needs this same file.
-      **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
+      **This drive now holds the database password (and backups hold student records): keep it
+      locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 - [ ] Make sure `.env` has **no** `SPRING_PROFILES_ACTIVE=demo` (that adds fake students).
 
 ## 3. Low-memory Pi only (1 GB RAM)
@@ -161,7 +162,8 @@ Details: [Backups and restore](../README.md#backups-and-restore).
 - [ ] Next morning: `tail backups/backup.log` shows last night's "Backup OK".
 - [ ] Decide who copies backups **off the Pi** to the USB drive, and how often (weekly is good):
       `rsync -a backups/ /media/<user>/<USB-NAME>/soarin/` (plus `cp .env` there, as above).
-      **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
+      **This drive now holds the database password (and backups hold student records): keep it
+      locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 - [ ] **Test a restore** once (on a spare computer if possible -
       [Testing your backups](../README.md#testing-your-backups)).
 

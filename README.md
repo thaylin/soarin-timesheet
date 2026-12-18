@@ -720,7 +720,8 @@ the backup in a single transaction (if it fails, nothing changes), and starts th
 
 1. On the old Pi: `scripts/backup.sh`, then copy the newest `.dump` file **and your `.env`**
    (it holds the database password, and isn't in GitHub, so this is the only copy).
-   **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
+   **This drive now holds the database password (and backups hold student records): keep it
+   locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 2. On the new Pi: clone the repository, put `.env` in place, run `docker compose up -d --build`.
 3. `scripts/restore.sh --yes path/to/the.dump`.
 4. `scripts/setup-https.sh`, and re-install the new certificate on admin devices (see
