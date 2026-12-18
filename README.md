@@ -44,6 +44,7 @@ no internet exposure and no external sign-in**.
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
 | **Seasons & required hours** | A list of seasons (Off-season / Competition) with required shop hours by years of service ("year 1: 20 h; year 2 and up: 40 h"); years of service is frozen per season. Groups (e.g. Build, Programming) describe the team. **Required shop time** report shows met / on track / behind / years of service not set. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
+| **Competition qualification** | Admin-only report: who did the off-season hours to take part in the competition season (Qualified / Not qualified / In progress / New member: needs a decision), with recorded "may compete" decisions. See [Competition qualification](#competition-qualification). |
 | **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
 | **Mentor time** | Mentors scan their own badge at the kiosk; their hours appear in **Reports → Mentor time**, kept separate from every student list and report. See [Mentors](#mentors-who-scan-in). |
 | **Kiosk notices** | Leave a short message for one student or mentor ("Please see Mr. Lee before starting"); the kiosk shows it when they sign in. Optional *show once* and *show until* date. See [Kiosk notices](#kiosk-notices). |
@@ -498,6 +499,7 @@ Rules, so the hours stay trustworthy:
 | **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
 | **Mentor time** | Like team time, for mentors who scan in: hours, days, visits, last sign-in, totals. Students are never included (and mentors never appear in the student reports). |
 | **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers one season (the active one, or pick another) rather than a chosen range. |
+| **Competition qualification** | **Admins only.** For a Competition season: whether each active student did the off-season hours to take part, and "may compete" decisions. See [Competition qualification](#competition-qualification). Covers a season rather than a chosen range. |
 | **Individual time** | On a student's **Timesheet** page: **Download CSV** exports their entries for the range shown. |
 
 - Hours are counted exactly like the kiosk and timesheets: a late session crossing midnight is
@@ -571,6 +573,41 @@ anything, open Seasons, or download the CSV.
 **Updating from before v2.0.0:** the single season from Settings became the first entry in the
 Seasons list, with type **Not set**, and groups lost their hours. After updating, open
 **Settings → Seasons**, give that season a type and enter its hours.
+
+### Competition qualification
+
+**Reports → Competition qualification** (**admins only** - mentor logins can't open it, and it
+never appears on the kiosk) answers: *did each student do the off-season hours needed to take part
+in the competition season?*
+
+- Pick a **Competition** season at the top (by default the active one, else the next one to
+  start, else the most recent). It is checked against the **most recent Off-season that ends
+  before it starts** - so the only setup is giving your seasons the right **type** in
+  **Settings → Seasons**. Seasons of type *Not set* are ignored.
+- Each student's requirement is the off-season's hours for their years of service **in that
+  off-season** (frozen - see [Groups and the season](#groups-and-the-season)), so pressing
+  **Advance years of service** afterwards doesn't change the result.
+
+| Result | Colour | Meaning |
+|---|---|---|
+| **Qualified** | green | Did the off-season hours (or the off-season had no hours for their year). |
+| **In progress** | amber | Hasn't done them yet, but the off-season isn't over. |
+| **Not qualified** | red | The off-season is over and they didn't do the hours. |
+| **New member: needs a decision** | grey | Added to the roster **after** the off-season ended, so never had the chance. Decide (below). |
+| **Years of service not set** | grey | Can't be worked out - fill in their years of service. |
+| **No off-season to check** | grey | No Off-season ends before this competition season. |
+
+Every result is written out as words, not just a colour, so the page also works printed in black
+and white.
+
+**"May compete" decisions.** In the **Decision** column you can record, for **any** student, one of:
+*May compete: joined during competition season*, *May compete: admin decision*, or *Not eligible:
+admin decision* (there's no free-text box on purpose - see Privacy). A decision replaces the result
+(green or red) and shows who decided and when, next to what the hours alone said. Choose
+*No decision* and **Save** to remove it. Decisions belong to one competition season.
+
+**Download CSV** gives the same table (admins only; each download is logged with who downloaded
+which season, never the results).
 
 ### Forms
 
@@ -833,6 +870,7 @@ protect it. **Please keep them when adding features.**
 | **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
 | **Kiosk notices are reminders, written by admins, shown only to that person at sign-in.** The edit page warns that bystanders can read them and that they're never for grades, health, family or discipline. Shown only on a real sign-in (not sign-out, repeat scans or unknown IDs); never in logs (only internal ids); admin role only; who set each one is recorded. | The kiosk screen is public, so whatever is written there is effectively announced to the room. |
 | **Profile pictures are admin-only and minimal.** Optional; only admins can view, upload or remove them (mentor logins get "403", the kiosk can't reach them). Stored as a small 400 px JPEG with all hidden metadata (GPS location, camera, date) stripped; the original upload is never saved. Image URLs use internal ids and are sent with `Cache-Control: no-store`. Who uploaded each photo is recorded. Deleted automatically when the person is deactivated; remove it sooner if a parent asks. | A photo is personally identifiable; phone photos can also reveal where a student lives. |
+| **Competition qualification is admins only.** The report, its CSV and the "may compete" decisions can't be opened by mentor logins and never appear on the kiosk. Decisions use a fixed list of reasons - no free-text box where someone might type health, family or discipline details. Each decision records who made it and when. Logs say who downloaded or changed what (internal ids only), never results. | Whether a student may compete is a judgement about them; fewer people seeing it, and no free text, means less to leak. |
 | **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only while a season is active, only if they have a requirement in it. It never says "years of service not set". The years of service frozen per season are student records, kept in the admin area only. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
@@ -939,6 +977,7 @@ dump and restore). See the comments in that file.
     │   ├── groups/     student groups (names only; hours are per season)
     │   ├── forms/      kinds of form and which students have turned them in
     │   ├── season/     seasons, hours by years of service, frozen years, required shop time, kiosk season progress
+    │   ├── qualification/  competition qualification report and "may compete" decisions (admins only)
     │   ├── photos/     profile pictures: resize, strip metadata, store (admin-only)
     │   ├── branding/   team name/number, logo, banner colours; public theme.css, logo, kiosk info
     │   ├── notices/    kiosk notices: a message shown to one person when they sign in

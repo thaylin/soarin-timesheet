@@ -44,6 +44,7 @@ for you) and keep it: it is also the only copy of the students' graduation years
    *Not set*. Give it a type (Off-season or Competition), enter its **required hours by years
    of service**, and add your other seasons. Groups no longer have hours: note the old group
    hours down before updating if you want to re-enter them as season hours.
+4. **Reports → Competition qualification:** record a decision for each *New member* row.
 
 ### New in this version
 - **Years of service and grade level** replace graduation year (#47). Years of service is
@@ -64,6 +65,12 @@ for you) and keep it: it is also the only copy of the students' graduation years
   a years-of-service column, and a separate "Years of service not set" status. The optional
   kiosk season-progress line uses the active season.
 - Groups no longer have required hours (names only).
+- **Competition qualification** (Reports, **admins only**, #49): whether each student did the
+  off-season hours needed for the following competition season: *Qualified*, *Not qualified*,
+  *In progress* or *New member: needs a decision*, always written out, not just coloured.
+  Admins can record "may compete" or "not eligible" for any student from a fixed list of
+  reasons; who decided and when is shown. Mentor logins can't open it and it never appears on
+  the kiosk.
 
 ## v1.0.0 - 2026-12-17
 

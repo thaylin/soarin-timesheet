@@ -260,6 +260,15 @@ public class Student {
         return active;
     }
 
+    /**
+     * When this person was added to the roster. The qualification report (issue #49) uses it to
+     * spot <em>new members</em>: students added after an off-season ended never had the chance to
+     * do its hours.
+     */
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
     /** The groups this student is in (read-only view; use {@link #setGroups} to change). */
     public Set<StudentGroup> getGroups() {
         return Collections.unmodifiableSet(groups);

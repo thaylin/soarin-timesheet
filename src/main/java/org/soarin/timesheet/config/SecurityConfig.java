@@ -89,6 +89,8 @@ public class SecurityConfig {
             "/admin/reports/roster",
             "/admin/reports/requirements",
             "/admin/reports/mentors",
+            // NOT "/admin/reports/qualification" (issue #49): competition qualification results
+            // are for admins only, by the owner's decision. Don't add it here.
     };
 
     /**

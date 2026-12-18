@@ -793,3 +793,10 @@ td.not-set {
 /* "Years of service not set" in the Required shop time report: amber, so it stands apart from
    "No requirement" (grey) and gets fixed. */
 .status.years-not-set { background: #fff4d6; color: #6b4a00; }
+
+/* ---- Competition qualification (issue #49) -----------------------------------------
+   Every result also has a text label; colour is a second cue, never the only one. */
+.status.qualified { background: var(--ok-bg); color: var(--ok-text); }
+.status.not-qualified { background: var(--err-bg); color: var(--err-text); }
+.status.in-progress { background: #fff4d6; color: #6b4a00; }
+.status.new-member { background: #e3e8ef; color: #3a4552; }

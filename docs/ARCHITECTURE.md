@@ -70,10 +70,11 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `NoticeAdminController`, `ReportAdminController`, `SettingsAdminController`, `SeasonAdminController`, `YearsOfServiceAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `NoticeAdminController`, `ReportAdminController`, `SettingsAdminController`, `SeasonAdminController`, `YearsOfServiceAdminController`, `QualificationAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
 | `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport`, `SortColumns`, `ReportSort` | Team time, daily attendance, roster and individual reports; safe CSV export; sortable columns. |
 | `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups (names only since V15 - no hours). |
 | `season` | `Season`, `HourRule`, `SeasonStudentYears`, `SeasonService`, `SeasonYearsService`, `SeasonYearsScheduler`, `ShopSettings`, `RequirementCsv` | The seasons list, hours by years of service, years of service frozen per season, kiosk switches, Required shop time report, kiosk season progress. |
+| `qualification` | `QualificationService`, `CompeteDecision`, `CompeteDecisionRepository`, `CompeteReason`, `QualificationCsv` | Competition qualification (admins only): pairs a Competition season with the latest Off-season ending before it, Qualified / Not qualified / In progress / New member results, and recorded "may compete" decisions. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
 | `notices` | `StudentNotice`, `StudentNoticeRepository`, `NoticeService`, `NoticeException` | Kiosk notices: one short message per person, shown on the kiosk when they sign in. |
 | `photos` | `StudentPhoto`, `StudentPhotoRepository`, `PhotoService`, `SafeImageDecoder`, `ExifOrientation`, `PhotoException` | Profile pictures (admin-only): checks, shrinks and strips uploaded photos, stores them. `SafeImageDecoder` (safe, memory-friendly JPEG/PNG decoding) is shared with the team logo. |
@@ -249,6 +250,20 @@ uploaded_at   timestamptz   also the logo URL's ?v=... (new upload = new URL)
 
 shop_settings, added by V12: team_name varchar(30) (shown in capitals), team_number integer NULL
 (1-99999), banner_background / banner_text / accent_colour varchar(7) - "#rrggbb" only (CHECK)
+```
+
+```
+compete_decision (V16 - admin "may compete" decisions; admins only)
+───────────────────────────────────────────────
+id           bigint PK
+season_id    FK → season (CASCADE)   a Competition season
+student_id   FK → student (CASCADE)
+may_compete  boolean
+reason       JOINED_DURING_COMPETITION | ADMIN_DECISION   (fixed list, no free text)
+decided_by   admin username
+decided_at   timestamptz
+version      integer   optimistic lock
+UNIQUE (season_id, student_id)
 ```
 
 A student can be in several groups (`Student.groups`, `@ManyToMany`). Since V15 groups carry no
@@ -444,6 +459,8 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `season/SeasonYearsServiceTest` | Integration | Years of service frozen per season: Advance later doesn't change it, newcomers frozen when added, "Not set" filled in later, inactive seasons use today's number, admin corrections. |
 | `season/SeasonMigrationTest` | Integration (Flyway) | V15 on old data: the old season becomes a "Not set" entry, group hours dropped; the database refuses overlapping seasons. |
 | `admin/SeasonAdminTest` | Integration (HTTP) | Seasons pages: add + hours, bad hours keep what was typed, overlap message, carried-over season must get a type, correct years (only rows the admin changed; an out-of-date page is refused), delete needs the tick box, report uses the active or picked season (with query parameters, also as a mentor), gaps, mentors refused. |
+| `qualification/QualificationServiceTest` | Integration | Qualification rules: in progress while the off-season runs, not qualified after, joined after the off-season = new member (joined on its last day isn't), frozen years survive Advance, pairing with the latest Off-season before the competition (Not set ignored), no off-season, zero hours = qualified, decisions replace the result and record who/when, clear, competition seasons only. |
+| `admin/QualificationAdminTest` | Integration (HTTP) | Qualification page with and without `?season=`, no competition season, mentors get 403 for page/CSV/decisions and don't see the card, decision form saves and clears, unknown choice refused, CSV columns and the download log (no results logged). |
 | `kiosk/KioskSeasonProgressTest` | Integration (HTTP) | No `season` in the scan JSON by default; exact season line when turned on; never for unknown IDs. |
 | `forms/FormServiceTest` | Integration | Column order and unique names, archive keeps records, delete only when unused, grid rows/missing/filters, tick/untick, two open pages don't undo each other, archived/missing rejected, strict cell parsing, per-student status. |
 | `admin/MentorTimeTest` | Integration (HTTP) | Mentors: add/list separately, unique badge IDs across kinds, student/mentor pages 404 across kinds, no groups, kiosk scan without season line, Mentor time report/CSV vs. team time/daily/roster/forms/requirements kept apart, import refuses mentor IDs, timesheet + dashboard, mentor logins read-only. |

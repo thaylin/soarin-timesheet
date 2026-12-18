@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!--
+  Competition qualification report (QualificationAdminController / QualificationService, issue #49).
+  ADMINS ONLY: this page is deliberately not in SecurityConfig.MENTOR_READABLE_PAGES. Never on the kiosk.
+
+  Model: "report" (QualificationService.Report, absent when there's no Competition season),
+  "noSeason" (message when absent), "seasons" (Competition seasons, newest first, for the picker),
+  "choices" (QualificationService.Choice values for the decision drop-down).
+
+  Every result has a TEXT label, not only a colour (green/red/amber/grey), so it reads the same
+  printed in black and white and for colour-blind admins.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Competition qualification')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/reports}">&larr; Reports</a></p>
+
+    <div th:if="${noSeason}">
+        <h1>Competition qualification</h1>
+        <p class="flash warning" th:text="${noSeason}">Add a Competition season first.</p>
+        <p><a class="button primary" th:href="@{/admin/seasons}">Set up seasons</a></p>
+    </div>
+
+    <!-- Season picker: a GET form, so the choice ends up in the URL (?season=12). -->
+    <form th:unless="${#lists.isEmpty(seasons)}" th:action="@{/admin/reports/qualification}" method="get" class="search">
+        <select name="season" aria-label="Competition season">
+            <option th:each="s : ${seasons}" th:value="${s.id}" th:text="${s.name}"
+                    th:selected="${report != null and report.competition().id == s.id}">2027 Competition</option>
+        </select>
+        <button type="submit">Show</button>
+    </form>
+
+    <th:block th:if="${report}" th:with="competition=${report.competition()}, off=${report.offSeason()}">
+        <div class="title-row">
+            <h1>Competition qualification: <span th:text="${competition.name}">2027 Competition</span></h1>
+            <div class="actions">
+                <a class="button primary" th:href="@{/admin/reports/qualification.csv(season=${competition.id})}">Download CSV</a>
+            </div>
+        </div>
+
+        <p class="total" th:if="${off}">
+            Checked against <strong th:text="${off.name}">2026 Off-season</strong>
+            (<span th:text="${@adminFormat.day(off.startDate)}">Jun 1</span> –
+            <span th:text="${@adminFormat.day(off.endDate)}">Dec 15</span><span th:if="${report.offSeasonRunning()}">, still running</span>) ·
+            <span class="status qualified" th:text="${report.qualifiedCount()} + ' qualified'">8 qualified</span>
+            <span class="status not-qualified" th:text="${report.notQualifiedCount()} + ' not qualified'">1 not qualified</span>
+            <span class="status in-progress" th:if="${report.inProgressCount() > 0}"
+                  th:text="${report.inProgressCount()} + ' in progress'">2 in progress</span>
+            <span class="status new-member" th:if="${report.newMemberCount() > 0}"
+                  th:text="${report.newMemberCount()} + ' new: need a decision'">1 new: need a decision</span>
+        </p>
+        <p class="flash warning" th:unless="${off}">
+            There's no Off-season that ends before this competition season starts, so there are no hours to check.
+            Give the off-season its type on the <a th:href="@{/admin/seasons}">Seasons</a> page.</p>
+
+        <p class="hint">A student qualifies by doing the off-season's required hours for their years of service
+            in that off-season (<span th:if="${off}" th:text="${off.rulesSummary()}">Year 1: 20 h</span>).
+            <strong>New members</strong> added after the off-season ended never had the chance, so they show grey until
+            you decide. You can record a decision for <em>any</em> student; it replaces the result from the hours,
+            and records who decided and when.</p>
+
+        <table th:unless="${#lists.isEmpty(report.rows())}">
+            <thead>
+            <tr>
+                <th>Student</th>
+                <th class="num">Years</th>
+                <th class="num">Required</th>
+                <th class="num">Done</th>
+                <th class="num">Still needed</th>
+                <th>Result</th>
+                <th>Decision</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${report.rows()}">
+                <td><a th:href="@{/admin/students/{id}/timesheet(id=${r.student().id})}"
+                       th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a></td>
+                <td class="num" th:text="${r.yearsOfService()} ?: 'Not set'">2</td>
+                <td class="num" th:text="${@adminFormat.duration(r.required())}">40h 00m</td>
+                <td class="num" th:text="${@adminFormat.duration(r.done())}">41h 00m</td>
+                <td class="num" th:text="${@adminFormat.duration(r.stillNeeded())}">0h 00m</td>
+                <td>
+                    <span class="status" th:classappend="${r.shown().css()}" th:text="${r.shown().label()}">Qualified</span>
+                    <span class="hint" th:if="${r.decision()}">
+                        (decided by <span th:text="${r.decision().decidedBy}">admin</span>,
+                        <span th:text="${@adminFormat.dateTime(r.decision().decidedAt)}">Dec 17, 3:00 PM</span>;
+                        from hours: <span th:text="${r.calculated().label()}">New member: needs a decision</span>)</span>
+                </td>
+                <td>
+                    <!-- POST form: season and student travel in the body, not the URL. -->
+                    <form th:action="@{/admin/reports/qualification/decision}" method="post" class="inline">
+                        <input type="hidden" name="seasonId" th:value="${competition.id}">
+                        <input type="hidden" name="studentId" th:value="${r.student().id}">
+                        <select name="choice" aria-label="Decision">
+                            <option value="">No decision (use the hours)</option>
+                            <option th:each="c : ${choices}" th:value="${c.name()}" th:text="${c.label()}"
+                                    th:selected="${r.choice() == c}">May compete: admin decision</option>
+                        </select>
+                        <button type="submit">Save</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${#lists.isEmpty(report.rows())}" class="empty">No active students.</p>
+    </th:block>
+
+    <p class="hint"><strong>Privacy:</strong> qualification results are part of students' education records.
+        This page is for admins only and never appears on the kiosk. Store downloaded files securely.</p>
+</main>
+</body>
+</html>
