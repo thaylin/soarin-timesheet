@@ -59,6 +59,17 @@ jobs:
           # Fresh database, so the admin area shows first-run setup.
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/admin/setup)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 200
+      - name: Out-of-date forms say "This page expired" (issue #70)
+        run: |
+          set -x
+          # curl sends no CSRF token, exactly like a form whose session has ended.
+          # The sign-in form goes back to the sign-in page with the "expired" message...
+          curl -s -o /dev/null -w '%{redirect_url}' -d 'username=x&password=y' http://localhost:8080/admin/login \
+            | grep '/admin/login?expired$'
+          # ...and any other form is still refused (403), with the real error page saying why.
+          test "$(curl -s -o "$RUNNER_TEMP/expired.html" -w '%{http_code}' -X POST http://localhost:8080/admin/setup)" = 403
+          grep 'This page expired. Reload it and try again.' "$RUNNER_TEMP/expired.html"
+          if grep "You don't have access" "$RUNNER_TEMP/expired.html"; then echo "expected the expired wording"; exit 1; fi
       - name: Turn HTTPS on with the setup script
         run: scripts/setup-https.sh localhost
       - name: What browsers see with HTTPS on

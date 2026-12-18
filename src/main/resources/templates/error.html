@@ -13,12 +13,22 @@
 </head>
 <body>
 <main class="narrow">
-    <h1 th:switch="${status}">
-        <span th:case="404">Page not found</span>
-        <span th:case="403">You don't have access to this page</span>
-        <span th:case="413">That file is too big (the limit is 5 MB) - go back and choose a smaller one</span>
-        <span th:case="*">Something went wrong</span>
-    </h1>
+    <!-- A form submitted with an out-of-date security token (issue #70): still refused (403), but
+         it's not about access rights, so say what actually happened. "expiredForm" is a request
+         attribute set by config/ExpiredFormAccessDeniedHandler. -->
+    <th:block th:if="${expiredForm}">
+        <h1>This page expired</h1>
+        <p>This page expired. Reload it and try again. Nothing was saved.</p>
+    </th:block>
+    <!-- Separate th:block: th:unless and th:switch shouldn't share one tag (same priority). -->
+    <th:block th:unless="${expiredForm}">
+        <h1 th:switch="${status}">
+            <span th:case="404">Page not found</span>
+            <span th:case="403">You don't have access to this page</span>
+            <span th:case="413">That file is too big (the limit is 5 MB) - go back and choose a smaller one</span>
+            <span th:case="*">Something went wrong</span>
+        </h1>
+    </th:block>
     <p th:text="'Error ' + ${status}">Error 500</p>
     <p><a th:href="@{/}">Kiosk</a> · <a th:href="@{/admin}">Admin</a></p>
 </main>
