@@ -505,6 +505,11 @@ These are suggestions to keep the code consistent - adapt as needed.
   to the templates: `admin/fragments.html :: footer` (signed-in pages only) and the "About this
   install" box on Settings. It's **not** on the kiosk, on purpose. Every signed-in admin template
   includes the footer just before `</body>`; add it to new pages too.
+- **Release vs. development numbers.** A release commit's `pom.xml` says `X.Y.Z`; straight after
+  tagging, `main` moves to the next `X.Y.Z-dev` (docs/RELEASING.md §6). `AppVersion.isRelease()`
+  is true only for a plain `X.Y.Z`; otherwise `display()` adds "(development build, not a
+  release)", Settings explains it, and `logReady()` logs a warning line *after* the unchanged
+  "ready" line. `update.sh` refuses a tag whose `pom.xml` has a `-dev` number.
 - **The "ready" log line.** When the app has started, `AppVersion.logReady()` logs
   `Soarin Timesheet version X is ready`. `scripts/update.sh` and `scripts/rollback.sh` wait for
   that exact line. `AppVersionTest` fails if it and `READY_MESSAGE` in `scripts/update-common.sh`
@@ -520,11 +525,19 @@ These are suggestions to keep the code consistent - adapt as needed.
   - "Did the database change?" = did any file under `db/migration` change between the two
     commits (`migration_changes`). No database-schema changes happen any other way.
   - `backups/update-history.tsv` records each update/rollback; `rollback.sh` undoes only the
-    last update, once.
+    last update, once. `staging-rehearse.sh` adds a `reset` line when it replaces all data.
+  - `staging-rehearse.sh <from> <to>` (staging only) exists because staging follows `main`: its
+    database is newer than any release. It puts the *data* back too (a saved
+    `backups/release-<from>.dump`, or an empty database + demo profile), then runs `<from>`'s own
+    `update.sh` (or UPDATING.md §3 when `<from>` predates `update.sh`), and saves
+    `backups/release-<to>.dump` for next time.
+  - `git fetch` errors are captured (`fetch_tag` / `fail_fetch`) and explained in plain words
+    instead of showing git's raw "fatal: couldn't find remote ref".
   - CI runs `shellcheck -x` and an end-to-end job (`update-rollback` in `ci.yml`) that makes
     throwaway local tags and really updates and rolls back a running stack. Run your change
     through it.
-- **The process** for people: [`docs/RELEASING.md`](RELEASING.md) (owner: number, notes, tag) and
+- **The process** for people: [`docs/RELEASING.md`](RELEASING.md) (owner: number, notes, staging
+  rehearsal, tag from the owner's own computer, then the `-dev` bump) and
   [`docs/UPDATING.md`](UPDATING.md) (whoever runs the live Pi). The Pi never contacts the internet
   except the `git fetch` of the one release someone asked for.
 
