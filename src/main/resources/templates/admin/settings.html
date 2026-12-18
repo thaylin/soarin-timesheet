@@ -126,6 +126,18 @@
                     th:text="${settings.kioskNameEntry} ? 'Turn off' : 'Turn on'">Turn off</button>
         </form>
     </div>
+
+    <!-- ===== About this install (GitHub issue #51) =====
+         The running version comes from config/AppVersion.java (pom.xml's <version>). The app never
+         checks the internet for updates: the owner announces releases on GitHub instead. -->
+    <h2>About this install</h2>
+    <p><strong>Version:</strong> <span class="mono" th:text="${@appVersion.display()}">v1.0.0</span></p>
+    <p class="hint">Updating or going back to an earlier version is done on the Raspberry Pi itself,
+        with <code>scripts/update.sh</code> and <code>scripts/rollback.sh</code>. The steps are in
+        <code>docs/UPDATING.md</code>, and what changed in each version is in <code>CHANGELOG.md</code>
+        (both are also in the project's folder on the Pi). This page never checks the internet for
+        new versions.</p>
 </main>
+<footer th:replace="~{admin/fragments :: footer}"></footer>
 </body>
 </html>

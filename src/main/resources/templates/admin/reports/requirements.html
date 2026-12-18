@@ -72,5 +72,6 @@
         <p th:if="${#lists.isEmpty(report.rows())}" class="empty">No active students.</p>
     </th:block>
 </main>
+<footer th:replace="~{admin/fragments :: footer}"></footer>
 </body>
 </html>

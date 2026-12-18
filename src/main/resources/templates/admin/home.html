@@ -38,5 +38,6 @@
         <li sec:authorize="hasRole('ADMIN')"><a th:href="@{/admin/accounts}">Manage accounts (admins and mentors)</a></li>
     </ul>
 </main>
+<footer th:replace="~{admin/fragments :: footer}"></footer>
 </body>
 </html>

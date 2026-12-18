@@ -214,6 +214,14 @@
     </form>
 </section>
 
+<!-- Admin footer: the running version (GitHub issue #51; config/AppVersion.java).
+     Usage, just before </body>: <footer th:replace="~{admin/fragments :: footer}"></footer>
+     Only shown when signed in (sec:authorize), so the login page doesn't tell strangers which
+     version runs here. Never put it on the kiosk. -->
+<footer th:fragment="footer" class="admin-footer" sec:authorize="isAuthenticated()">
+    Soarin Timesheet <span class="mono" th:text="${@appVersion.display()}">v1.0.0</span>
+</footer>
+
 <!-- One-off success/error messages (set by controllers as "message" / "error"). -->
 <div th:fragment="flash">
     <p class="flash success" th:if="${message}" th:text="${message}">Saved.</p>
