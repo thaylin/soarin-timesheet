@@ -140,7 +140,15 @@ jobs:
         run: |
           cp .env.example .env
           sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-only-password/' .env
-          docker compose up -d --build
+          # GitHub's runners have twice had port 443 briefly in use when this job starts ("address
+          # already in use"), before any of our scripts ran. Show what holds it and retry a few
+          # times instead of failing the whole job on a runner hiccup.
+          for attempt in 1 2 3 4 5; do
+            docker compose up -d --build && break
+            sudo ss -ltnp | grep -E ':(80|443|8080) ' || true
+            [ "$attempt" = 5 ] && exit 1
+            sleep 15
+          done
           for i in $(seq 1 100); do
             docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null && exit 0
             sleep 3

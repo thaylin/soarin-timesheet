@@ -12,6 +12,9 @@ scripts/update.sh v1.2.0      # update to version v1.2.0 (use the number from th
 scripts/rollback.sh           # if something is wrong afterwards: go back
 ```
 
+**If an update stops with an error, run `scripts/rollback.sh`. Never "try again" with
+`update.sh`.** See [section 4](#4-updating).
+
 ---
 
 ## Contents
@@ -121,6 +124,14 @@ What you'll see, step by step:
 If it says **STOPPED**, read the lines under it: they say what happened and what to do. See
 also [section 7](#7-if-something-goes-wrong).
 
+> ### ⚠️ If the update stops after building (the new version didn't start)
+> **Run `scripts/rollback.sh`. Do NOT run `scripts/update.sh` again.**
+>
+> By then the new version may already have changed the database. `rollback.sh` puts back the
+> backup taken **before** the update. Running `update.sh` again can't help, and the script
+> refuses to anyway, so it doesn't overwrite that backup with an already-changed one. Then tell
+> the owner what the message said.
+
 ## 5. Checking it worked
 
 - [ ] On the kiosk computer, the kiosk page shows **Ready** (refresh it if it was open).
@@ -175,7 +186,7 @@ with the update.
 | `STOPPED: v1.1.0 is older than what this Pi has` | You asked for an older version. To undo the last update use `scripts/rollback.sh`. |
 | `STOPPED: The backup did not work` | The app probably isn't running. Run `docker compose ps`; if things are stopped, `docker compose up -d`, wait a minute, then try again. |
 | `STOPPED: Building v1.2.0 failed` | Nothing was changed; the old version is still running. Tell the owner. |
-| `STOPPED: v1.2.0 did not start properly` | Run `scripts/rollback.sh` to go back, then tell the owner. |
+| `STOPPED: v1.2.0 did not start properly` | **Run `scripts/rollback.sh`** to go back, then tell the owner. **Don't run `update.sh` again.** |
 | `STOPPED: v1.2.0 was already installed on this Pi, but the app isn't reporting it as running` | You ran `update.sh` again after it stopped. That's refused on purpose: a second backup would already contain the updated database. Use `scripts/rollback.sh` to go back, or follow the "try starting it again" lines it prints. |
 | `docker: permission denied` | Run it again with `sudo` in front, e.g. `sudo scripts/update.sh v1.2.0`, or add yourself to the `docker` group (see the README). |
 | Anything else | Don't run more commands. Send the owner the last 20 lines of what the script printed. |
