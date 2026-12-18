@@ -24,6 +24,17 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
+## v2.2.0 - not released yet
+
+<!-- RELEASING: the release pull request writes the summary, the date and the "Database change"
+     / "Extra steps" lines (docs/RELEASING.md section 3). Changes so far: -->
+
+### Internal (no change on the Pi)
+- The automatic tests no longer fail at random with "port 443 already in use": some of GitHub's
+  test machines already use port 443 themselves, so the tests now run the proxy on free ports.
+  Real servers still use ports 80, 443 and 8080 exactly as before; the new `CI_HTTP_PORT` /
+  `CI_HTTPS_PORT` settings are for the tests only.
+
 ## v2.1.1 - 2026-12-18
 
 A small fix: restoring a backup now waits until the app is running again before it says it's
