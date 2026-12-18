@@ -24,27 +24,48 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
-## v2.0.0 - not released yet
+## v2.0.0 - 2026-12-18
 
-Years of service replaces graduation year, seasons get a list of their own with hours by years
-of service, and a competition qualification report for admins.
+Students get years of service and grade level instead of graduation year, seasons become a list
+with required hours by years of service, and admins get a competition qualification report.
 
 **Database change:** yes. **Rolling back means restoring the pre-update backup**: anything
-recorded after the update is lost. Take the backup before updating (`scripts/update.sh` does it
-for you) and keep it: it is also the only copy of the students' graduation years.
+recorded after the update is lost. `scripts/update.sh` takes that backup for you; keep it, because
+it is also the only remaining copy of the students' graduation years and the groups' required
+hours.
 
-**Extra steps** (after updating, signed in as an admin):
-1. **Students:** tick **Years of service not set** to list everyone without a number, and fill
-   in each active student's **years of service** (Edit page, or download the roster CSV, fill
-   the `years_of_service` column and import it again). Check the **grade levels** that were
-   filled in from graduation years (2027 = Senior ... 2030 = Freshman).
-2. Saved roster CSV files and `scripts/import-students.sh` use the new columns
-   `years_of_service,grade_level`; files with `graduation_year` are refused.
-3. **Settings → Seasons:** the old season is now the first entry in the list, with type
-   *Not set*. Give it a type (Off-season or Competition), enter its **required hours by years
-   of service**, and add your other seasons. Groups no longer have hours: note the old group
-   hours down before updating if you want to re-enter them as season hours.
-4. **Reports → Competition qualification:** record a decision for each *New member* row.
+**Before updating:** this update removes the **required hours of each group**. If you want to
+use them again as season hours, write them down first (admin pages → **Groups**).
+
+**Extra steps** (after updating, signed in as an **admin**; ask the owner if you're not one):
+1. **Years of service:** on **Students**, tick **Years of service not set** to list everyone
+   without a number, and fill in each active student's years of service (1 = in their first
+   season), on their Edit page or by downloading the roster CSV, filling the `years_of_service`
+   column and importing it again. **Don't press "Advance years of service" now**: type this
+   season's numbers directly; Advance is for the start of the next season.
+   **Use a roster CSV downloaded after the update** (Reports → Roster → CSV): it has the new
+   columns `years_of_service,grade_level`. An older file with a `graduation_year` column is
+   **refused as a whole** (Students → Import CSV says "Graduation year is no longer used..." and
+   saves nothing; `scripts/import-students.sh` stops with a "missing data for column" error and
+   imports nothing), so no data is changed, but nothing is imported either.
+2. **Grade levels:** on the same list, check the grade levels the update filled in from the old
+   graduation years (class of 2027 = Senior ... class of 2030 = Freshman; others are left
+   blank) and correct any that are wrong.
+3. **Seasons:** **Settings → Seasons and required hours.** The season you had before is now the
+   first one in the list, with type *Not set* and no hours. Edit it: choose **Off-season** or
+   **Competition**, and enter its **required hours by years of service** (e.g. from the group
+   hours you wrote down). Then add your other seasons (**copy from last season of the same
+   type** saves typing).
+4. **That first season's years of service:** in the same list, open **Years of service** for the
+   season you had before, and check the numbers once step 1 is done. Each student's number is
+   recorded per season, so pressing Advance next year doesn't change this season's results. If the
+   season is still running, the numbers fill in by themselves as you do step 1. If it has
+   **already ended**, nothing was recorded for it: it follows each student's *current* number,
+   so after next season's Advance its numbers would be one higher. Change any number that's
+   wrong on that page then (only numbers you change are saved), or ask the owner.
+5. **Competition qualification:** **Reports → Competition qualification.** Record a decision
+   (*may compete* or *not eligible*, with a reason from the list) for every row that says
+   *New member: needs a decision*.
 
 ### New in this version
 - **Years of service and grade level** replace graduation year (#47). Years of service is
@@ -71,6 +92,13 @@ for you) and keep it: it is also the only copy of the students' graduation years
   Admins can record "may compete" or "not eligible" for any student from a fixed list of
   reasons; who decided and when is shown. Mentor logins can't open it and it never appears on
   the kiosk.
+
+### Updating and the version number
+- `scripts/update.sh --help` and `scripts/rollback.sh --help` show short instructions, and
+  mistyping a version now says plainly "There is no version ..." instead of a git error.
+- A test Pi running a build that isn't a release shows **"(development build, not a release)"**
+  after the version in the admin footer and on Settings. The live Pi should always show a plain
+  version like **v2.0.0**.
 
 ## v1.0.0 - 2026-12-17
 

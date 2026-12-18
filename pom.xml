@@ -20,9 +20,8 @@
          Between releases it is the NEXT number plus "-dev" (e.g. 2.0.0-dev), so builds from main show
          "development build, not a release". Two changes per release (docs/RELEASING.md): the release
          pull request sets the plain number (2.0.0-dev -> 2.0.0); right after tagging, a pull request
-         moves main to the next -dev number. 2.0.0-dev: v1.0.0 is tagged, and the next release is a
-         major one (the seasons changes). -->
-    <version>2.0.0-dev</version>
+         moves main to the next -dev number. -->
+    <version>2.0.0</version>
     <name>soarin-timesheet</name>
     <description>Local-network shop time log for the Soarin student team</description>
 
