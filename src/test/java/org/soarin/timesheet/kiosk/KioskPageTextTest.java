@@ -29,7 +29,7 @@ class KioskPageTextTest {
      * names the file.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"static/index.html", "static/kiosk.js", "static/kiosk.css"})
+    @ValueSource(strings = {"static/index.html", "static/kiosk.js", "static/kiosk.css", "static/kiosk-banner.js"})
     void kioskFilesContainNoEmoji(String path) throws IOException {
         String text = read(path);
         List<String> found = new ArrayList<>();
