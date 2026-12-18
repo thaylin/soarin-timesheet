@@ -34,7 +34,7 @@ class AddAnotherStudentTest extends IntegrationTest {
     @BeforeEach
     void setUp() {
         createAdmin("chris");
-        build = createGroup("Build", 60);
+        build = createGroup("Build");
     }
 
     private String page(String url) throws Exception {

@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<!-- Required shop time report (ReportAdminController.requirements / SeasonService.requirementReport). -->
+<!--
+  Required shop time report (ReportAdminController.requirements / SeasonService.requirementReport).
+  Since issue #48 it shows one season: the active one, or the one picked with ?season=<id>.
+  "seasons" (every season, newest first) fills the picker; "noSeason" is set when nothing is active.
+-->
 <html lang="en" xmlns:th="http://www.thymeleaf.org"
       xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{admin/fragments :: head('Required shop time')}"></head>
@@ -11,27 +15,51 @@
 
     <div th:if="${noSeason}">
         <h1>Required shop time</h1>
-        <p class="flash error" th:text="${noSeason}">Set the season dates first.</p>
-        <p sec:authorize="hasRole('ADMIN')"><a class="button primary" th:href="@{/admin/settings}">Go to Settings</a></p>
+        <p class="flash warning" th:text="${noSeason}">No season is active right now.</p>
+        <p th:if="${#lists.isEmpty(seasons)}" sec:authorize="hasRole('ADMIN')">
+            <a class="button primary" th:href="@{/admin/seasons}">Set up seasons</a></p>
     </div>
+
+    <!-- Season picker: a GET form, so the choice ends up in the URL (?season=12) and can be bookmarked. -->
+    <form th:unless="${#lists.isEmpty(seasons)}" th:action="@{/admin/reports/requirements}" method="get" class="search">
+        <select name="season" aria-label="Season">
+            <option th:each="s : ${seasons}" th:value="${s.id}" th:text="${s.name} + ' (' + ${s.type.label()} + ')'"
+                    th:selected="${report != null and report.season().id == s.id}">2026 Off-season</option>
+        </select>
+        <!-- Keep the current sort when switching season. -->
+        <input type="hidden" name="sort" th:value="${sort.column()}">
+        <input type="hidden" name="dir" th:value="${sort.dir()}">
+        <button type="submit">Show</button>
+    </form>
 
     <th:block th:if="${report}" th:with="season=${report.season()}">
         <div class="title-row">
-            <h1>Required shop time: <span th:text="${season.seasonLabel()}">2026–27 Season</span></h1>
+            <h1>Required shop time: <span th:text="${season.name}">2026 Off-season</span></h1>
             <div class="actions" sec:authorize="hasRole('ADMIN')">
-                <a class="button primary" th:href="@{/admin/reports/requirements.csv(sort=${sort.column()},dir=${sort.dir()})}">Download CSV</a>
+                <a class="button primary"
+                   th:href="@{/admin/reports/requirements.csv(season=${season.id},sort=${sort.column()},dir=${sort.dir()})}">Download CSV</a>
             </div>
         </div>
         <p class="total">
-            <span th:text="${@adminFormat.day(season.seasonStart)}">Jan 5</span> –
-            <span th:text="${@adminFormat.day(season.seasonEnd)}">Apr 15</span>, counted up to
+            <span th:text="${season.type.label()}">Off-season</span> ·
+            <span th:text="${@adminFormat.day(season.startDate)}">Jan 5</span> –
+            <span th:text="${@adminFormat.day(season.endDate)}">Apr 15</span>
+            <span th:if="${report.active()}" class="badge">active</span>, counted up to
             <strong th:text="${@adminFormat.day(report.asOf())}">today</strong> ·
             <span class="status met" th:text="${report.metCount()} + ' met'">3 met</span>
             <span class="status on-track" th:text="${report.onTrackCount()} + ' on track'">5 on track</span>
             <span class="status behind" th:text="${report.behindCount()} + ' behind'">2 behind</span>
+            <span class="status years-not-set" th:if="${report.yearsNotSetCount() > 0}"
+                  th:text="${report.yearsNotSetCount()} + ' years of service not set'">1 years of service not set</span>
         </p>
-        <p class="hint">Requirement = the highest required hours of the student's groups. "On track" means
-            they've done at least their share for how far through the season we are.</p>
+        <p class="hint">Required hours: <span th:text="${season.rulesSummary()}">Year 1: 20 h; year 2 and up: 40 h</span>.
+            Each student's requirement depends on their years of service <em>for this season</em> (recorded when
+            the season started). Hours count all of their shop time in the season, whatever groups they're in.
+            "On track" means they've done at least their share for how far through the season we are.</p>
+        <p class="flash warning" th:if="${report.yearsNotSetCount() > 0}" sec:authorize="hasRole('ADMIN')">
+            Some students' years of service isn't set, so their requirement can't be worked out.
+            Set it on the <a th:href="@{/admin/students(show='ACTIVE', yearsNotSet=true)}">Students</a> page
+            (or for this season only, on <a th:href="@{/admin/seasons/{id}/years(id=${season.id})}">its years of service page</a>).</p>
 
         <table th:unless="${#lists.isEmpty(report.rows())}">
             <thead>
@@ -41,6 +69,8 @@
                 th:insert="~{admin/fragments :: sortLink('Student', 'name')}">Student</th>
                 <th th:attr="aria-sort=${sort.ariaSort('groups')}"
                 th:insert="~{admin/fragments :: sortLink('Groups', 'groups')}">Groups</th>
+                <th class="num" th:attr="aria-sort=${sort.ariaSort('years')}"
+                th:insert="~{admin/fragments :: sortLink('Years', 'years')}">Years</th>
                 <th class="num" th:attr="aria-sort=${sort.ariaSort('required')}"
                 th:insert="~{admin/fragments :: sortLink('Required', 'required')}">Required</th>
                 <th class="num" th:attr="aria-sort=${sort.ariaSort('done')}"
@@ -54,16 +84,17 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="r : ${report.rows()}" th:classappend="${r.required().isZero()} ? 'zero' : ''">
+            <tr th:each="r : ${report.rows()}" th:classappend="${r.hasRequirement()} ? '' : 'zero'">
                 <!-- Links to the timesheet for the season so far (issue #32); TimesheetLinks shortens
                      it to the last 92 days when the season is longer than a timesheet page shows. -->
-                <td><a th:with="timesheetUrl=${@timesheetLinks.forRange(r.student(), season.seasonStart, report.asOf())}" th:href="@{${timesheetUrl}}"
+                <td><a th:with="timesheetUrl=${@timesheetLinks.forRange(r.student(), season.startDate, report.asOf())}" th:href="@{${timesheetUrl}}"
                        th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a></td>
                 <td th:text="${#lists.isEmpty(r.groupNames())} ? '-' : ${#strings.listJoin(r.groupNames(), ', ')}">Build</td>
-                <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.required())}">60h 00m</td>
+                <td class="num" th:text="${r.yearsOfService()} ?: 'Not set'">1</td>
+                <td class="num" th:text="${r.hasRequirement()} ? ${@adminFormat.duration(r.required())} : '-'">60h 00m</td>
                 <td class="num" th:text="${@adminFormat.duration(r.done())}">34h 00m</td>
-                <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.remaining())}">26h 00m</td>
-                <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.expectedByNow())}">30h 00m</td>
+                <td class="num" th:text="${r.hasRequirement()} ? ${@adminFormat.duration(r.remaining())} : '-'">26h 00m</td>
+                <td class="num" th:text="${r.hasRequirement()} ? ${@adminFormat.duration(r.expectedByNow())} : '-'">30h 00m</td>
                 <td><span class="status" th:classappend="${#strings.toLowerCase(#strings.replace(r.status().name(), '_', '-'))}"
                           th:text="${r.status().label()}">On track</span></td>
             </tr>

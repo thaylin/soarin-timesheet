@@ -90,32 +90,45 @@ public class ReportAdminController {
 
     // ---- required shop time (season) ------------------------------------------------------
 
-    /** Each active student's season hours vs. their requirement. Needs the season set in Settings. */
+    /**
+     * Each active student's season hours vs. their requirement (issue #48).
+     *
+     * @param seasonId which season ({@code ?season=12}); without it, the <b>active</b> season. When no
+     *                 season is active (e.g. a summer gap) the page says so and lists the seasons to
+     *                 pick from instead. The list is always shown, so any past season can be viewed.
+     * @param sort     column to sort by (issue #43, see {@link ReportColumns#REQUIREMENTS}); default by name
+     * @param dir      {@code asc} or {@code desc}
+     */
     @GetMapping("/admin/reports/requirements")
-    public String requirements(@RequestParam(required = false) String sort,
+    public String requirements(@RequestParam(name = "season", required = false) Long seasonId,
+                               @RequestParam(required = false) String sort,
                                @RequestParam(required = false) String dir,
                                Model model) {
         ReportSort order = ReportColumns.REQUIREMENTS.resolve(sort, dir);
-        model.addAttribute("sort", order);
+        // The heading links keep the picked season (a season id is not student data).
+        model.addAttribute("sort", seasonId == null ? order : order.keeping(Map.of("season", seasonId)));
         try {
-            model.addAttribute("report", sortedRequirements(season.requirementReport(), order));
+            model.addAttribute("report", sortedRequirements(season.requirementReport(seasonId), order));
         } catch (SeasonException noSeason) {
             model.addAttribute("noSeason", noSeason.getMessage());
         }
+        model.addAttribute("seasons", season.all());
         return "admin/reports/requirements";
     }
 
     @GetMapping("/admin/reports/requirements.csv")
-    public ResponseEntity<byte[]> requirementsCsv(@RequestParam(required = false) String sort,
+    public ResponseEntity<byte[]> requirementsCsv(@RequestParam(name = "season", required = false) Long seasonId,
+                                                  @RequestParam(required = false) String sort,
                                                   @RequestParam(required = false) String dir,
                                                   Principal admin) {
         SeasonService.RequirementReport report;
         try {
-            report = sortedRequirements(season.requirementReport(), ReportColumns.REQUIREMENTS.resolve(sort, dir));
+            report = sortedRequirements(season.requirementReport(seasonId), ReportColumns.REQUIREMENTS.resolve(sort, dir));
         } catch (SeasonException noSeason) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, noSeason.getMessage());
         }
-        log.info("Admin '{}' exported the required shop time report (as of {})", admin.getName(), report.asOf());
+        log.info("Admin '{}' exported the required shop time report for season {} (as of {})",
+                admin.getName(), report.season().getId(), report.asOf());
         return download("soarin-required-time-" + report.asOf() + ".csv", requirementCsv.write(report));
     }
 
@@ -294,7 +307,7 @@ public class ReportAdminController {
 
     private static SeasonService.RequirementReport sortedRequirements(SeasonService.RequirementReport report,
                                                                       ReportSort order) {
-        return new SeasonService.RequirementReport(report.season(), report.asOf(),
+        return new SeasonService.RequirementReport(report.season(), report.active(), report.asOf(),
                 ReportColumns.REQUIREMENTS.sorted(report.rows(), order));
     }
 

@@ -7,12 +7,10 @@
 <header th:replace="~{admin/fragments :: nav}"></header>
 <main>
     <p><a th:href="@{/admin/groups}">&larr; All groups</a></p>
-    <h1><span th:text="${group.name}">Build</span>
-        <span class="hint" th:text="${group.requiredMinutes == 0} ? '(no requirement)' : '(' + ${group.requiredHours()} + ' h required)'">(60 h)</span>
-    </h1>
+    <h1 th:text="${group.name}">Build</h1>
     <p class="hint" sec:authorize="hasRole('ADMIN')">To add or remove a student or mentor, open their edit page and tick or untick this group.</p>
 
-    <!-- Group mentors (issue #46): a separate line, not part of the members table. They have no required hours. -->
+    <!-- Group mentors (issue #46): a separate line, not part of the members table. -->
     <p th:unless="${#lists.isEmpty(mentors)}"><strong>Mentors:</strong>
         <th:block th:each="m, it : ${mentors}"><span th:text="${m.firstName + ' ' + m.lastName}"
               th:classappend="${m.active} ? '' : 'hint'">Sam Smith</span><span th:if="${!m.active}" class="hint"> (inactive)</span><th:block

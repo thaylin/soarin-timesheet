@@ -102,7 +102,7 @@ public class StudentService {
 
     /**
      * Adds a new, active student or mentor. Badge IDs are unique across both. Both can be put in
-     * groups: for a student that sets their required hours; for a mentor it only marks them as one
+     * groups: for a student it describes which parts of the team they're in; for a mentor it only marks them as one
      * of the group's mentors (issue #46 - see {@code GroupService}).
      */
     @Transactional
@@ -121,6 +121,10 @@ public class StudentService {
         applyGroups(student, details.getGroupIds());
         Student saved = students.save(student);
         log.info("Admin '{}' added {} id {}", actorUsername, kind.word(), saved.getId());
+        if (kind == PersonKind.STUDENT) {
+            // Lets the season feature freeze their years of service for the active season (issue #48).
+            events.publishEvent(new StudentAddedEvent(saved.getId()));
+        }
         return saved;
     }
 
@@ -152,8 +156,8 @@ public class StudentService {
      * alone (the CSV import does that); an empty list = no groups.
      *
      * <p>Mentors used to be refused here. Since issue #46 they may be in groups as "group mentors":
-     * that is safe because every requirement/member calculation filters to students or asks
-     * {@code SeasonService.requirementFor}, which always gives mentors zero.
+     * that is safe because every requirement/member calculation filters to students (and since
+     * issue #48 groups carry no hours at all).
      *
      * @return true if their groups changed
      */

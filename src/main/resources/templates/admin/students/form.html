@@ -63,13 +63,13 @@
             <legend>Groups</legend>
             <label class="choice" th:each="g : ${allGroups}">
                 <input type="checkbox" th:field="*{groupIds}" th:value="${g.id}">
-                <span th:text="${g.name + (g.requiredMinutes > 0 ? ' (' + g.requiredHours() + ' h required)' : '')}">Build (60 h)</span>
+                <span th:text="${g.name}">Build</span>
             </label>
             <span class="field-error" th:if="${#fields.hasErrors('groupIds')}" th:errors="*{groupIds}">Error</span>
-            <span class="hint">Their season requirement is the highest of the ticked groups' hours.</span>
+            <span class="hint">Groups only describe the team. Required hours depend on years of service (Settings &rarr; Seasons).</span>
         </fieldset>
         <p th:if="${#lists.isEmpty(allGroups)}" class="hint">No groups yet -
-            <a th:href="@{/admin/groups/new}">add groups</a> to set required hours.</p>
+            <a th:href="@{/admin/groups/new}">add groups</a> to show which parts of the team students are in.</p>
         <button th:if="${existing}" type="submit" class="primary">Save changes</button>
         <!-- Adding: two buttons. Pressing Enter uses the FIRST one, so once you've chosen "Save and
              add another" it stays first (the default) until you finish. -->

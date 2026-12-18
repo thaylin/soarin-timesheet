@@ -6,12 +6,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.soarin.timesheet.season.SeasonService;
+import org.soarin.timesheet.season.SeasonType;
 import org.soarin.timesheet.student.PersonKind;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.support.IntegrationTest;
@@ -33,8 +32,6 @@ class ReportSortingAndLinksTest extends IntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-    @Autowired
-    private SeasonService season;
 
     private static final RequestPostProcessor CHRIS = user("chris").roles("ADMIN");
     private static final RequestPostProcessor MONA = user("mona").roles("MENTOR");
@@ -111,7 +108,7 @@ class ReportSortingAndLinksTest extends IntegrationTest {
 
     @Test
     void requiredShopTimeLinksToTheSeasonSoFar() throws Exception {
-        season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        createSeason("Test", SeasonType.OFF_SEASON, "2026-11-01", "2026-12-31");
 
         assertThat(fetch(get("/admin/reports/requirements"), CHRIS))
                 .contains("href=\"" + timesheet(ada) + "?from=2026-11-01&to=");
@@ -172,7 +169,7 @@ class ReportSortingAndLinksTest extends IntegrationTest {
         assertBefore(fetch(get("/admin/reports/roster").param("sort", "first"), CHRIS), ">Lovelace<", ">Baker<");
         assertBefore(fetch(get("/admin/reports/roster.csv").param("sort", "first"), CHRIS), "Ada,Lovelace", "Bea,Baker");
 
-        season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        createSeason("Test", SeasonType.OFF_SEASON, "2026-11-01", "2026-12-31");
         assertBefore(fetch(get("/admin/reports/requirements").param("sort", "done").param("dir", "asc"), CHRIS),
                 "Lovelace, Ada", "Baker, Bea");
         assertBefore(fetch(get("/admin/reports/requirements.csv").param("sort", "done").param("dir", "asc"), CHRIS),
@@ -193,7 +190,7 @@ class ReportSortingAndLinksTest extends IntegrationTest {
      */
     @Test
     void everyReportRendersWithRangeSortAndFilterParameters() throws Exception {
-        season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        createSeason("Test", SeasonType.OFF_SEASON, "2026-11-01", "2026-12-31");
         for (RequestPostProcessor who : List.of(CHRIS, MONA)) {
             for (String report : List.of("/admin/reports/team", "/admin/reports/mentors", "/admin/reports/daily")) {
                 String page = fetch(week(report).param("sort", "hours").param("dir", "asc"), who);
@@ -208,14 +205,14 @@ class ReportSortingAndLinksTest extends IntegrationTest {
 
     @Test
     void everySortableHeadingWorksOnEveryReportAndItsCsv() throws Exception {
-        season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        createSeason("Test", SeasonType.OFF_SEASON, "2026-11-01", "2026-12-31");
         Map<String, List<String>> headings = Map.of(
                 "/admin/reports/team", List.of("name", "id", "years", "grade", "hours", "days", "visits", "last"),
                 "/admin/reports/mentors", List.of("name", "id", "hours", "days", "visits", "last"),
                 "/admin/reports/daily", List.of("date", "students", "hours"),
                 "/admin/reports/roster", List.of("last", "first", "id", "years", "grade", "status"),
                 "/admin/reports/requirements",
-                List.of("name", "groups", "required", "done", "remaining", "expected", "status"));
+                List.of("name", "groups", "years", "required", "done", "remaining", "expected", "status"));
 
         for (Map.Entry<String, List<String>> report : headings.entrySet()) {
             String page = fetch(get(report.getKey()), CHRIS);

@@ -4,10 +4,10 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
-import java.time.LocalDate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.season.SeasonService;
+import org.soarin.timesheet.season.SeasonType;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.support.IntegrationTest;
 import org.soarin.timesheet.timelog.TimeEntry;
@@ -28,10 +28,10 @@ class KioskSeasonProgressTest extends IntegrationTest {
 
     @BeforeEach
     void setUp() {
-        season.updateSeason("2026 Build Season", LocalDate.parse("2026-01-01"), LocalDate.parse("2026-03-31"), "chris");
+        createSeason("2026 Build Season", SeasonType.COMPETITION, "2026-01-01", "2026-03-31", 1, 60);
         setNow("2026-01-15T15:00");
-        ada = createStudent("1001", "Ada", "Lovelace");
-        putInGroups(ada, createGroup("Build", 60));
+        ada = createStudent("1001", "Ada", "Lovelace", 1);
+        putInGroups(ada, createGroup("Build"));
         entries.save(TimeEntry.manual(ada, newYork("2026-01-10T15:00"), newYork("2026-01-10T19:00")));
     }
 
@@ -54,6 +54,16 @@ class KioskSeasonProgressTest extends IntegrationTest {
                 .andExpect(jsonPath("$.season.required").value("60h 00m"))
                 .andExpect(jsonPath("$.season.remaining").value("56h 00m"))
                 .andExpect(jsonPath("$.season.met").value(false));
+    }
+
+    /** Issue #48: "Not set" years of service means no line at the kiosk (that's for admins to fix). */
+    @Test
+    void noSeasonLineWhenYearsOfServiceIsNotSet() throws Exception {
+        season.setKioskShowsSeasonProgress(true, "chris");
+        Student nell = createStudent("1002", "Nell", "Example", null);
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content("{\"studentId\":\"1002\"}"))
+                .andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.season").value(nullValue()));
     }
 
     @Test

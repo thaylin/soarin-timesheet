@@ -1,7 +1,5 @@
 package org.soarin.timesheet.groups;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -16,10 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Groups and their required hours ("Add, Remove and Edit hours for each group").
+ * Groups: names that describe which parts of the team a student (or mentor) is in.
  *
- * <p>Rules: names are 1-60 characters and unique ignoring capitalisation; required hours are
- * 0-{@value StudentGroup#MAX_REQUIRED_HOURS_TEXT} (stored as minutes). Deleting a group removes its
+ * <p>Since issue #48 groups have <b>no required hours</b>; each season sets hours by years of
+ * service instead ({@code season.SeasonService}).
+ *
+ * <p>Rules: names are 1-60 characters and unique ignoring capitalisation. Deleting a group removes its
  * memberships but never students. Who is in which group is set on each student's (or mentor's)
  * edit page ({@code StudentService}).
  *
@@ -27,8 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  * {@code student} table with kind MENTOR) can be ticked into groups too. They use the very same
  * {@code student_group_member} link table, so no new table was needed. They are shown as a separate
  * "Mentors" line and are never "members": member counts, the Members table, the forms grid and the
- * required shop time report only ever look at students, and {@code SeasonService.requirementFor}
- * gives mentors no requirement. Their kiosk hours stay in Reports -> Mentor time.
+ * required shop time report only ever look at students, and mentors never have a requirement. Their kiosk hours stay in Reports -> Mentor time.
  */
 @Service
 public class GroupService {
@@ -119,19 +118,19 @@ public class GroupService {
     }
 
     @Transactional
-    public StudentGroup create(String name, BigDecimal requiredHours, String actorUsername) {
+    public StudentGroup create(String name, String actorUsername) {
         String clean = requireName(name, null);
-        StudentGroup group = groups.save(new StudentGroup(clean, toMinutes(requiredHours)));
-        log.info("Admin '{}' created group {} ('{}', {} h)", actorUsername, group.getId(), clean, group.requiredHours());
+        StudentGroup group = groups.save(new StudentGroup(clean));
+        log.info("Admin '{}' created group {}", actorUsername, group.getId());
         return group;
     }
 
     @Transactional
-    public StudentGroup update(long id, String name, BigDecimal requiredHours, String actorUsername) {
+    public StudentGroup update(long id, String name, String actorUsername) {
         StudentGroup group = get(id);
         String clean = requireName(name, id);
-        group.update(clean, toMinutes(requiredHours));
-        log.info("Admin '{}' edited group {} ('{}', {} h)", actorUsername, id, clean, group.requiredHours());
+        group.rename(clean);
+        log.info("Admin '{}' renamed group {}", actorUsername, id);
         return group;
     }
 
@@ -154,14 +153,5 @@ public class GroupService {
                     throw new GroupException("There is already a group called \"" + other.getName() + "\".");
                 });
         return clean;
-    }
-
-    /** Hours (e.g. 7.5) to whole minutes, after checking the range. Empty means 0. */
-    static int toMinutes(BigDecimal hours) {
-        BigDecimal value = hours == null ? BigDecimal.ZERO : hours;
-        if (value.signum() < 0 || value.compareTo(StudentGroup.MAX_REQUIRED_HOURS) > 0) {
-            throw new GroupException("Required hours must be between 0 and " + StudentGroup.MAX_REQUIRED_HOURS + ".");
-        }
-        return value.multiply(BigDecimal.valueOf(60)).setScale(0, RoundingMode.HALF_UP).intValueExact();
     }
 }
