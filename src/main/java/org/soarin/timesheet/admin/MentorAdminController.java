@@ -41,8 +41,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *
  * <p>Mentors are stored like students but with {@link PersonKind#MENTOR} (see {@code V7__mentor_time.sql}),
  * so they reuse the kiosk, timesheets and corrections - their Timesheet page is the same one students
- * use. This controller is a thin copy of {@code StudentAdminController} without graduation year or
- * forms. A mentor's <em>badge</em> here is separate from a mentor <em>login</em> (Accounts page).
+ * use. This controller is a thin copy of {@code StudentAdminController} without years of service, grade
+ * level or forms. A mentor's <em>badge</em> here is separate from a mentor <em>login</em> (Accounts page).
  *
  * <p><b>Groups (issue #46):</b> the edit form has the same group checkboxes as the student form. For
  * a mentor, ticking a group only lists them as one of that group's mentors - mentors never get
@@ -103,8 +103,8 @@ public class MentorAdminController {
         }
         try {
             // groupIds come from the group checkboxes (null if there are no groups to tick, which
-            // means "no change" - fine for a new mentor). Mentors have no graduation year.
-            details.setGraduationYear(null);
+            // means "no change" - fine for a new mentor). Mentors have no years of service or grade level.
+            details.clearStudentOnlyFields();
             Student created = people.create(details, PersonKind.MENTOR, admin.getName());
             redirect.addFlashAttribute("message", "Added mentor " + created.getFirstName() + " " + created.getLastName()
                     + ". Their badge now works at the kiosk.");
@@ -136,7 +136,7 @@ public class MentorAdminController {
             return "admin/mentors/form";
         }
         try {
-            details.setGraduationYear(null);
+            details.clearStudentOnlyFields();
             people.update(id, details, admin.getName());
             redirect.addFlashAttribute("message", "Mentor saved.");
             return "redirect:/admin/mentors";

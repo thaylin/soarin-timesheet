@@ -68,7 +68,7 @@ class AddAnotherStudentTest extends IntegrationTest {
     void saveAndAddAnotherComesBackToAnEmptyFormKeepingYearAndGroups() throws Exception {
         MvcResult saved = mvc.perform(post("/admin/students").with(CHRIS).with(csrf())
                         .param("studentNumber", "1001").param("firstName", "Ada").param("lastName", "Lovelace")
-                        .param("graduationYear", "2027").param("groupIds", build.getId().toString())
+                        .param("yearsOfService", "2").param("gradeLevel", "SOPHOMORE").param("groupIds", build.getId().toString())
                         .param("addAnother", "true"))
                 .andExpect(redirectedUrl("/admin/students/new"))
                 .andExpect(flash().attribute("message", "Added Ada Lovelace. Scan the next badge."))
@@ -81,7 +81,9 @@ class AddAnotherStudentTest extends IntegrationTest {
 
         assertThat(html).contains("Added Ada Lovelace. Scan the next badge.");
         assertThat(badgeInput(html)).contains("autofocus").contains("value=\"\"");
-        assertThat(html).contains("value=\"2027\"");                                  // year kept
+        // years of service and grade kept: those options are pre-selected
+        assertThat(html).containsPattern("<option[^>]*value=\"2\"[^>]*selected[^>]*>2</option>");
+        assertThat(html).containsPattern("<option[^>]*value=\"SOPHOMORE\"[^>]*selected[^>]*>Sophomore</option>");
         // group kept: the Build checkbox is ticked (attributes can come in any order)
         assertThat(html).containsPattern("<input(?=[^>]*name=\"groupIds\")(?=[^>]*value=\"" + build.getId() + "\")(?=[^>]*checked)[^>]*>");
         // Now "Save and add another" is the default button, so Enter keeps the batch going.

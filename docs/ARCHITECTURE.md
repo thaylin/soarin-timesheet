@@ -117,7 +117,9 @@ id               bigint PK                id             bigint PK
 student_number   varchar(32) UNIQUE  ◀──┐ student_id     bigint FK → student.id
 first_name       varchar(100)           └ signed_in_at   timestamptz  NOT NULL
 last_name        varchar(100)             signed_out_at  timestamptz  NULL = still signed in
-graduation_year  integer NULL             close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
+years_of_service integer NULL = Not set  close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
+  (1-12, V14)
+grade_level      FRESHMAN..SENIOR | NULL
 active           boolean                  needs_review   boolean
 kind             STUDENT | MENTOR (V7)    signed_in_by_name, signed_out_by_name  boolean (V10)
 version          integer (V3, optimistic lock)
@@ -132,6 +134,10 @@ created_at/updated_at timestamptz         version        integer (optimistic loc
   (`uq_time_entry_one_open_per_student`, a partial unique index), and that sign-out is never
   before sign-in (`CHECK` constraints). Even buggy code can't store impossible data.
 - Students are never deleted (`ON DELETE RESTRICT`); set `active = false` instead.
+- `years_of_service` and `grade_level` replaced `graduation_year` in V14 (issue #47). Each press
+  of "Advance years of service" is a row in `years_of_service_advance`, and the students it
+  changed are in `years_of_service_advance_student`, so **Undo** can subtract 1 from exactly
+  those students (`YearsOfServiceService`).
 
 ```
 admin_account   (V2 - adults who can sign in to /admin; students never have accounts)

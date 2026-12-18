@@ -21,6 +21,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.kiosk.KioskService;
 import org.soarin.timesheet.kiosk.ScanOutcome;
+import org.soarin.timesheet.student.GradeLevel;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentService;
 import org.soarin.timesheet.support.IntegrationTest;
@@ -55,22 +56,101 @@ class StudentAdminTest extends IntegrationTest {
                         .param("studentNumber", " ab-12 ")
                         .param("firstName", "Ada")
                         .param("lastName", "Lovelace")
-                        .param("graduationYear", "2027"))
+                        .param("yearsOfService", "3")
+                        .param("gradeLevel", "JUNIOR"))
                 .andExpect(redirectedUrl("/admin/students"));
 
         Student saved = students.findByStudentNumber("AB-12").orElseThrow();
         assertThat(saved.getFirstName()).isEqualTo("Ada");
-        assertThat(saved.getGraduationYear()).isEqualTo(2027);
+        assertThat(saved.getYearsOfService()).isEqualTo(3);
+        assertThat(saved.getGradeLevel()).isEqualTo(GradeLevel.JUNIOR);
         assertThat(saved.isActive()).isTrue();
     }
 
     @Test
-    void graduationYearIsOptional() throws Exception {
+    void yearsOfServiceAndGradeMayBeNotSet() throws Exception {
         mvc.perform(post("/admin/students").with(CHRIS).with(csrf())
                         .param("studentNumber", "1").param("firstName", "A").param("lastName", "B")
-                        .param("graduationYear", ""))
+                        .param("yearsOfService", "").param("gradeLevel", ""))
                 .andExpect(redirectedUrl("/admin/students"));
-        assertThat(students.findByStudentNumber("1").orElseThrow().getGraduationYear()).isNull();
+        Student saved = students.findByStudentNumber("1").orElseThrow();
+        assertThat(saved.getYearsOfService()).isNull();
+        assertThat(saved.getGradeLevel()).isNull();
+    }
+
+    @Test
+    void yearsOfServiceOutsideOneToTwelveIsRefused() throws Exception {
+        for (String bad : new String[] {"0", "13", "22"}) {
+            mvc.perform(post("/admin/students").with(CHRIS).with(csrf())
+                            .param("studentNumber", "1").param("firstName", "A").param("lastName", "B")
+                            .param("yearsOfService", bad))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string(containsString("Years of service must be between 1 and 12")));
+        }
+        assertThat(students.count()).isZero();
+    }
+
+    @Test
+    void theAddFormStartsAtYearOneAndOffersEveryGrade() throws Exception {
+        String html = mvc.perform(get("/admin/students/new").with(CHRIS))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).containsPattern("<option[^>]*value=\"1\"[^>]*selected[^>]*>1</option>");
+        assertThat(html).contains(">Not set</option>", ">Freshman</option>", ">Sophomore</option>",
+                ">Junior</option>", ">Senior</option>");
+    }
+
+    @Test
+    void theEditFormShowsNotSetForAStudentWithoutYears() throws Exception {
+        long id = createStudent("1001", "Ada", "Lovelace").getId();
+        String html = mvc.perform(get("/admin/students/" + id + "/edit").with(CHRIS))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // No numbered option is pre-selected, so the browser shows the first one: "Not set".
+        assertThat(html).doesNotContainPattern("<option[^>]*value=\"\d+\"[^>]*selected");
+    }
+
+    @Test
+    void theListShowsYearsAndGradeAndCanFilterToNotSet() throws Exception {
+        Student ada = createStudent("1001", "Ada", "Lovelace");
+        ada.setYearsOfService(2);
+        ada.setGradeLevel(GradeLevel.SOPHOMORE);
+        students.save(ada);
+        createStudent("1002", "Grace", "Hopper");             // years not set
+
+        String all = mvc.perform(get("/admin/students").with(CHRIS))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(all).contains("Lovelace", "Hopper", "Sophomore", "Not set")
+                .contains("1 active student has years of service not set.");
+
+        // Opened WITH query parameters, like the filter's own link (guards against Thymeleaf
+        // restricted-mode errors that only show up when parameters are present).
+        String filtered = mvc.perform(get("/admin/students")
+                        .param("q", "").param("show", "ACTIVE").param("yearsNotSet", "true").with(CHRIS))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(filtered).contains("Hopper").doesNotContain("Lovelace")
+                .containsPattern("<input(?=[^>]*name=\"yearsNotSet\")(?=[^>]*checked)[^>]*>");
+    }
+
+    @Test
+    void mentorsCanViewTheListWithTheFilterButNotTheReminder() throws Exception {
+        createMentor("mo");
+        createStudent("1002", "Grace", "Hopper");
+        String html = mvc.perform(get("/admin/students").param("yearsNotSet", "true")
+                        .with(user("mo").roles("MENTOR")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("Hopper").doesNotContain("years of service not set.")
+                .doesNotContain("Advance years of service");
+    }
+
+    @Test
+    void editingAStudentSavesYearsAndGrade() throws Exception {
+        long id = createStudent("1001", "Ada", "Lovelace").getId();
+        mvc.perform(post("/admin/students/" + id).with(CHRIS).with(csrf())
+                        .param("studentNumber", "1001").param("firstName", "Ada").param("lastName", "Lovelace")
+                        .param("yearsOfService", "4").param("gradeLevel", "SENIOR"))
+                .andExpect(redirectedUrl("/admin/students"));
+        Student saved = students.findById(id).orElseThrow();
+        assertThat(saved.getYearsOfService()).isEqualTo(4);
+        assertThat(saved.getGradeLevel()).isEqualTo(GradeLevel.SENIOR);
     }
 
     @Test
@@ -143,7 +223,7 @@ class StudentAdminTest extends IntegrationTest {
 
         studentService.setActive(ada.getId(), false, "chris");
 
-        loadedBeforeDeactivation.updateDetails("111", "Ada", "King", null);
+        loadedBeforeDeactivation.updateDetails("111", "Ada", "King", null, null);
         assertThatThrownBy(() -> students.save(loadedBeforeDeactivation))
                 .isInstanceOf(OptimisticLockingFailureException.class);
         assertThat(students.findById(ada.getId()).orElseThrow().isActive()).isFalse();
@@ -207,6 +287,6 @@ class StudentAdminTest extends IntegrationTest {
         mvc.perform(get("/admin/students/import/template.csv").with(CHRIS))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Content-Disposition", containsString("students-template.csv")))
-                .andExpect(content().string(containsString("student_number,first_name,last_name,graduation_year")));
+                .andExpect(content().string(containsString("student_number,first_name,last_name,years_of_service,grade_level")));
     }
 }

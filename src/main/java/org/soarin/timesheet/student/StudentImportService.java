@@ -33,12 +33,18 @@ import org.springframework.transaction.annotation.Transactional;
  * A header row, then one student per row. Column order doesn't matter, and header names are
  * case-insensitive (spaces and dashes count as underscores, so "Student Number" works):
  * <pre>
- * student_number,first_name,last_name,graduation_year
- * 123456,Ada,Lovelace,2027
- * A-778,Grace,Hopper,
+ * student_number,first_name,last_name,years_of_service,grade_level
+ * 123456,Ada,Lovelace,3,Senior
+ * A-778,Grace,Hopper,1,
  * </pre>
- * {@code graduation_year} is optional (the column and the values). Files saved by Excel
- * ("CSV UTF-8") work too - the invisible byte-order mark Excel adds is skipped.
+ * {@code years_of_service} (1-12) and {@code grade_level} (Freshman, Sophomore, Junior, Senior)
+ * are optional - both the columns and the values. Files saved by Excel ("CSV UTF-8") work too -
+ * the invisible byte-order mark Excel adds is skipped. This is the same layout as the roster
+ * export (Reports &rarr; Roster &rarr; CSV), so an exported roster can be edited in a spreadsheet
+ * (e.g. to move everyone's grade on each summer) and imported again.
+ *
+ * <p>A file with the old {@code graduation_year} column (before v2.0.0, issue #47) is refused with
+ * a clear message, rather than silently ignoring a column the admin thinks is being saved.
  *
  * <h2>All or nothing</h2>
  * Every row is checked first. If <em>any</em> row has a problem, nothing is saved and the admin
@@ -47,8 +53,12 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <h2>What importing does to each row</h2>
  * <ul>
- *   <li>New student ID → a new active student.</li>
- *   <li>Existing student ID → name and graduation year updated; reactivated if inactive.</li>
+ *   <li>New student ID &rarr; a new active student. An empty years of service means 1 (their first
+ *       season), the same default as the Add student form; an empty grade level stays empty.</li>
+ *   <li>Existing student ID &rarr; name updated, and years of service / grade level updated
+ *       <em>if the cell has a value</em>. An empty cell keeps what is already saved, so a file
+ *       without those columns (or with gaps) never wipes them. (To clear a value back to "Not set",
+ *       use the student's Edit page.) Reactivated if inactive.</li>
  *   <li>Students not in the file are left alone (never deleted or deactivated).</li>
  * </ul>
  * This matches {@code scripts/import-students.sh}.
@@ -64,7 +74,11 @@ public class StudentImportService {
     private static final String COL_NUMBER = "student_number";
     private static final String COL_FIRST = "first_name";
     private static final String COL_LAST = "last_name";
-    private static final String COL_YEAR = "graduation_year";
+    private static final String COL_YEARS = "years_of_service";
+    private static final String COL_GRADE = "grade_level";
+    /** The column removed in v2.0.0 (issue #47). Only recognised to give a helpful error. */
+    private static final String COL_OLD_GRADUATION_YEAR = "graduation_year";
+    private static final String EXPECTED_HEADER = "student_number,first_name,last_name,years_of_service,grade_level";
 
     /** One problem in the file. {@code line} is the line number as shown in a text editor or Excel. */
     public record RowError(long line, String message) {
@@ -139,14 +153,20 @@ public class StudentImportService {
             Optional<Student> existing = students.findByStudentNumber(d.normalizedStudentNumber());
             if (existing.isEmpty()) {
                 Student student = new Student(d.normalizedStudentNumber(), d.getFirstName(), d.getLastName());
-                student.setGraduationYear(d.getGraduationYear());
+                // New students: empty years of service means "first season" (1), like the Add form.
+                student.setYearsOfService(d.getYearsOfService() != null
+                        ? d.getYearsOfService() : Student.MIN_YEARS_OF_SERVICE);
+                student.setGradeLevel(d.getGradeLevel());
                 students.save(student);
                 created++;
                 continue;
             }
             Student student = existing.get();
+            // Empty cells keep the saved value (see the class comment).
+            Integer years = d.getYearsOfService() != null ? d.getYearsOfService() : student.getYearsOfService();
+            GradeLevel grade = d.getGradeLevel() != null ? d.getGradeLevel() : student.getGradeLevel();
             boolean changed = student.updateDetails(
-                    d.normalizedStudentNumber(), d.getFirstName(), d.getLastName(), d.getGraduationYear());
+                    d.normalizedStudentNumber(), d.getFirstName(), d.getLastName(), years, grade);
             if (!student.isActive()) {
                 student.setActive(true);
                 reactivated++;
@@ -221,29 +241,44 @@ public class StudentImportService {
         for (String required : List.of(COL_NUMBER, COL_FIRST, COL_LAST)) {
             if (!columns.containsKey(required)) {
                 errors.add(new RowError(1, "The header row is missing the \"" + required + "\" column. Expected: "
-                        + "student_number,first_name,last_name,graduation_year"));
+                        + EXPECTED_HEADER));
             }
+        }
+        if (columns.containsKey(COL_OLD_GRADUATION_YEAR)) {
+            errors.add(new RowError(1, "Graduation year is no longer used: it was replaced by years of service and "
+                    + "grade level. Remove the \"graduation_year\" column (or download a fresh roster CSV). Expected: "
+                    + EXPECTED_HEADER));
         }
         return columns;
     }
 
     private Optional<StudentDetails> toDetails(CSVRecord record, Map<String, String> columns, long line,
                                                List<RowError> errors) {
-        Integer year = null;
-        String rawYear = value(record, columns.get(COL_YEAR));
-        if (!rawYear.isEmpty()) {
+        Integer years = null;
+        String rawYears = value(record, columns.get(COL_YEARS));
+        if (!rawYears.isEmpty()) {
             try {
-                year = Integer.valueOf(rawYear);
+                years = Integer.valueOf(rawYears);
             } catch (NumberFormatException e) {
-                errors.add(new RowError(line, "Graduation year must be a number like 2027 (or left empty)."));
+                errors.add(new RowError(line, "Years of service must be a whole number from 1 to 12 (or left empty)."));
                 return Optional.empty();
             }
+        }
+        GradeLevel grade = null;
+        String rawGrade = value(record, columns.get(COL_GRADE));
+        if (!rawGrade.isEmpty()) {
+            Optional<GradeLevel> parsed = GradeLevel.parse(rawGrade);
+            if (parsed.isEmpty()) {
+                errors.add(new RowError(line, "Grade level must be Freshman, Sophomore, Junior or Senior (or left empty)."));
+                return Optional.empty();
+            }
+            grade = parsed.get();
         }
         StudentDetails details = new StudentDetails(
                 value(record, columns.get(COL_NUMBER)),
                 value(record, columns.get(COL_FIRST)),
                 value(record, columns.get(COL_LAST)),
-                year);
+                years, grade);
         Set<ConstraintViolation<StudentDetails>> problems = validator.validate(details);
         if (!problems.isEmpty()) {
             problems.stream()

@@ -42,8 +42,10 @@
                 th:insert="~{admin/fragments :: sortLink('Student', 'name')}">Student</th>
             <th th:attr="aria-sort=${sort.ariaSort('id')}"
                 th:insert="~{admin/fragments :: sortLink('Student ID', 'id')}">Student ID</th>
-            <th th:attr="aria-sort=${sort.ariaSort('grad')}"
-                th:insert="~{admin/fragments :: sortLink('Grad year', 'grad')}">Grad year</th>
+            <th th:attr="aria-sort=${sort.ariaSort('years')}"
+                th:insert="~{admin/fragments :: sortLink('Years of service', 'years')}">Years of service</th>
+            <th th:attr="aria-sort=${sort.ariaSort('grade')}"
+                th:insert="~{admin/fragments :: sortLink('Grade', 'grade')}">Grade</th>
             <th class="num" th:attr="aria-sort=${sort.ariaSort('hours')}"
                 th:insert="~{admin/fragments :: sortLink('Hours', 'hours')}">Hours</th>
             <th class="num" th:attr="aria-sort=${sort.ariaSort('days')}"
@@ -67,7 +69,9 @@
                       th:text="${r.needsReview()} + ' to review'">1 to review</span>
             </td>
             <td class="mono" th:text="${r.student().studentNumber}">123456</td>
-            <td th:text="${r.student().graduationYear} ?: '-'">2027</td>
+            <!-- Years of service and grade level (issue #47); "Not set" / "-" when empty. -->
+            <td th:text="${r.student().yearsOfServiceLabel}">2</td>
+            <td th:text="${r.student().gradeLevelLabel}">Junior</td>
             <td class="num" th:text="${@adminFormat.duration(r.total())}">10h 30m</td>
             <td class="num" th:text="${r.daysPresent()}">5</td>
             <td class="num" th:text="${r.visits()}">6</td>

@@ -201,7 +201,7 @@ class ReportSortingAndLinksTest extends IntegrationTest {
                 assertThat(page).contains("preset=THIS_WEEK&sort=hours&dir=asc");
                 fetch(get(report).param("preset", "LAST_MONTH").param("sort", "hours").param("dir", "desc"), who);
             }
-            fetch(get("/admin/reports/roster").param("show", "ALL").param("sort", "grad").param("dir", "desc"), who);
+            fetch(get("/admin/reports/roster").param("show", "ALL").param("sort", "years").param("dir", "desc"), who);
             fetch(get("/admin/reports/requirements").param("sort", "status").param("dir", "desc"), who);
         }
     }
@@ -210,10 +210,10 @@ class ReportSortingAndLinksTest extends IntegrationTest {
     void everySortableHeadingWorksOnEveryReportAndItsCsv() throws Exception {
         season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
         Map<String, List<String>> headings = Map.of(
-                "/admin/reports/team", List.of("name", "id", "grad", "hours", "days", "visits", "last"),
+                "/admin/reports/team", List.of("name", "id", "years", "grade", "hours", "days", "visits", "last"),
                 "/admin/reports/mentors", List.of("name", "id", "hours", "days", "visits", "last"),
                 "/admin/reports/daily", List.of("date", "students", "hours"),
-                "/admin/reports/roster", List.of("last", "first", "id", "grad", "status"),
+                "/admin/reports/roster", List.of("last", "first", "id", "years", "grade", "status"),
                 "/admin/reports/requirements",
                 List.of("name", "groups", "required", "done", "remaining", "expected", "status"));
 

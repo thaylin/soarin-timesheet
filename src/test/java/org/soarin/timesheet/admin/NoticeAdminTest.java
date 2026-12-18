@@ -53,7 +53,7 @@ class NoticeAdminTest extends IntegrationTest {
         createMentor("mona");
         setNow("2026-03-10T15:00");
         ada = createStudent("1001", "Ada", "Lovelace");
-        sam = people.create(new StudentDetails("M-100", "Sam", "Smith", null), PersonKind.MENTOR, "chris");
+        sam = people.create(new StudentDetails("M-100", "Sam", "Smith"), PersonKind.MENTOR, "chris");
     }
 
     private String noticeUrl(Student s) {

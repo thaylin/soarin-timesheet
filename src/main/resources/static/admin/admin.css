@@ -763,3 +763,27 @@ th .sort-arrow {
     font-size: 0.85rem;
     color: var(--muted);
 }
+
+/* ---- Years of service (issue #47) ---------------------------------------------------- */
+
+/* A gentle "please look at this" message: amber rather than the red used for errors. Used for
+   the "years of service not set" reminder and the "advanced recently" warning. */
+.flash.warning {
+    background: #fff4d6;
+    color: #6b4a00;
+    border: 1px solid #e8c766;
+}
+
+/* "Not set" years of service in the Students list: stands out so it gets filled in. */
+td.not-set {
+    font-style: italic;
+    color: var(--err-text);
+}
+
+/* The "Years of service not set" tick box inside the search bar. */
+.search label.choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-weight: 400;
+}

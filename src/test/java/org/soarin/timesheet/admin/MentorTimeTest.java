@@ -69,7 +69,7 @@ class MentorTimeTest extends IntegrationTest {
         createMentor("mona");
         setNow("2026-11-20T12:00");
         ada = createStudent("1001", "Ada", "Lovelace");
-        sam = people.create(new StudentDetails("M-100", "Sam", "Smith", null), PersonKind.MENTOR, "chris");
+        sam = people.create(new StudentDetails("M-100", "Sam", "Smith"), PersonKind.MENTOR, "chris");
         entries.save(TimeEntry.manual(ada, newYork("2026-11-16T15:00"), newYork("2026-11-16T17:00")));
         entries.save(TimeEntry.manual(sam, newYork("2026-11-16T15:00"), newYork("2026-11-16T18:00")));
     }

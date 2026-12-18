@@ -79,6 +79,15 @@ public class StudentService {
                 "%" + escaped.toUpperCase(Locale.ROOT) + "%");
     }
 
+    /**
+     * How many active students have years of service "Not set" (issue #47). After the v2.0.0
+     * update that is everyone, until an admin fills them in.
+     */
+    @Transactional(readOnly = true)
+    public long countActiveWithYearsNotSet() {
+        return students.countByActiveTrueAndKindAndYearsOfServiceIsNull(PersonKind.STUDENT);
+    }
+
     /** One student, with their groups loaded (so pages can show them). */
     @Transactional(readOnly = true)
     public Student get(long id) {
@@ -104,7 +113,11 @@ public class StudentService {
             throw duplicateId();
         }
         Student student = new Student(number, details.getFirstName(), details.getLastName(), kind);
-        student.setGraduationYear(kind == PersonKind.MENTOR ? null : details.getGraduationYear());
+        if (kind == PersonKind.STUDENT) {
+            // Mentors never get these (they have no requirement and no grade).
+            student.setYearsOfService(details.getYearsOfService());
+            student.setGradeLevel(details.getGradeLevel());
+        }
         applyGroups(student, details.getGroupIds());
         Student saved = students.save(student);
         log.info("Admin '{}' added {} id {}", actorUsername, kind.word(), saved.getId());
@@ -122,8 +135,11 @@ public class StudentService {
                 .ifPresent(other -> {
                     throw duplicateId();
                 });
-        boolean detailsChanged = student.updateDetails(
-                number, details.getFirstName(), details.getLastName(), details.getGraduationYear());
+        if (student.isMentor()) {
+            details.clearStudentOnlyFields();
+        }
+        boolean detailsChanged = student.updateDetails(number, details.getFirstName(), details.getLastName(),
+                details.getYearsOfService(), details.getGradeLevel());
         boolean groupsChanged = applyGroups(student, details.getGroupIds());
         if (detailsChanged || groupsChanged) {
             log.info("Admin '{}' edited {} id {}", actorUsername, student.getKind().word(), student.getId());

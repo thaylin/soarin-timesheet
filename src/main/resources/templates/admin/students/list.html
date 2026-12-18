@@ -13,8 +13,17 @@
         <div class="actions" sec:authorize="hasRole('ADMIN')">
             <a class="button primary" th:href="@{/admin/students/new}">Add student</a>
             <a class="button" th:href="@{/admin/students/import}">Import CSV</a>
+            <a class="button" th:href="@{/admin/students/advance-years}">Advance years of service</a>
         </div>
     </div>
+
+    <!-- Reminder (issue #47): after the v2.0.0 update every existing student's years of service is
+         "Not set" until an admin fills it in. activeYearsNotSetCount comes from the controller. -->
+    <p class="flash warning" sec:authorize="hasRole('ADMIN')" th:if="${activeYearsNotSetCount > 0 and !yearsNotSet}">
+        <span th:text="${activeYearsNotSetCount == 1} ? '1 active student has years of service not set.'
+                : |${activeYearsNotSetCount} active students have years of service not set.|">3 active students have years of service not set.</span>
+        <a th:href="@{/admin/students(show='ACTIVE', yearsNotSet=true)}">Show them</a>
+    </p>
 
     <!-- A GET form: the search ends up in the URL (?q=...), which is fine here because only
          signed-in admins can load this page. -->
@@ -25,6 +34,10 @@
             <option value="INACTIVE" th:selected="${show.name() == 'INACTIVE'}">Inactive</option>
             <option value="ALL" th:selected="${show.name() == 'ALL'}">All</option>
         </select>
+        <label class="choice">
+            <input type="checkbox" name="yearsNotSet" value="true" th:checked="${yearsNotSet}">
+            Years of service not set
+        </label>
         <button type="submit">Search</button>
     </form>
 
@@ -40,7 +53,8 @@
             <th>Last name</th>
             <th>First name</th>
             <th>Student ID</th>
-            <th>Grad year</th>
+            <th>Years of service</th>
+            <th>Grade</th>
             <th>Groups</th>
             <th>Status</th>
             <th></th>
@@ -52,7 +66,9 @@
             <td th:text="${s.lastName}">Lovelace</td>
             <td th:text="${s.firstName}">Ada</td>
             <td class="mono" th:text="${s.studentNumber}">123456</td>
-            <td th:text="${s.graduationYear} ?: '-'">2027</td>
+            <!-- "Not set" is shown in words (and highlighted) so it gets noticed and filled in. -->
+            <td th:text="${s.yearsOfServiceLabel}" th:classappend="${s.yearsOfService == null} ? 'not-set' : ''">2</td>
+            <td th:text="${s.gradeLevelLabel}">Junior</td>
             <!-- Groups (issue #36). groupNames is a map: person id -> group names, built in one query by
                  GroupService.groupNamesFor. #strings.listJoin turns ["Build","Programming"] into "Build, Programming". -->
             <td th:text="${groupNames.containsKey(s.id)} ? ${#strings.listJoin(groupNames.get(s.id), ', ')} : '-'">Build, Programming</td>
