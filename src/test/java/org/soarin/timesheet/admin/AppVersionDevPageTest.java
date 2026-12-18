@@ -20,8 +20,8 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
  * What the admin pages show on a <b>development build</b>: {@code main} between releases, whose
  * {@code pom.xml} says e.g. {@code 2.0.0-dev} (docs/RELEASING.md, "Right after tagging").
  *
- * <p>{@code pom.xml} on the release candidate says a plain {@code 1.0.0}, so the real
- * {@link AppVersion} can't show this case here. {@link MockitoBean} swaps in a stand-in that
+ * <p>{@code pom.xml} says a plain number on release commits, so the real {@link AppVersion}
+ * can't be relied on to show this case (and the test must not change meaning at each release). {@link MockitoBean} swaps in a stand-in that
  * reports {@code 2.0.0-dev}; it keeps the bean name {@code appVersion} that templates use. (A
  * test class with a stand-in bean gets its own Spring context, started once for this class.)
  *

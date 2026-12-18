@@ -52,7 +52,7 @@ for you) and keep it: it is also the only copy of the students' graduation years
   warning if it was pressed in the last 6 months, and **Undo** for exactly the students it
   changed. Two presses at once can't add two years.
 
-## v1.0.0 - not released yet
+## v1.0.0 - 2026-12-17
 
 The first numbered release: everything the app does today, plus a safe way to update and roll back.
 
