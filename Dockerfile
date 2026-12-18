@@ -6,6 +6,12 @@
 
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
+# Be patient with Maven Central (GitHub issue #66). When it is busy it answers "429 Too Many
+# Requests" (or 503). Maven (3.9, via its "resolver") already retries those, but only 3 times
+# with a short pause, which wasn't always enough in CI. These settings retry up to 6 times,
+# waiting 10 seconds (or as long as the server asks) between tries. Maven adds MAVEN_ARGS to
+# every mvn command below. Harmless on the Pi: it only matters when a download fails.
+ENV MAVEN_ARGS="-Daether.connector.http.retryHandler.count=6 -Daether.connector.http.retryHandler.interval=10000 -Daether.connector.http.retryHandler.serviceUnavailable=429,503"
 COPY pom.xml .
 RUN --mount=type=cache,target=/root/.m2 mvn -B -q dependency:go-offline
 COPY src ./src
