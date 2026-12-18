@@ -64,9 +64,25 @@
         return shared > lastActivity && shared <= Date.now() ? shared : lastActivity;
     }
 
-    function noteActivity() {
+    /**
+     * Records activity (mouse, keys...). `force` skips the one-second throttle (the banner's button).
+     *
+     * Time's-up is checked FIRST. Why: browsers pause or slow down timers (a sleeping laptop, a
+     * background tab), so check() may not have run at the five-minute mark. If the first thing
+     * that happens after a long pause is a mouse movement, recording it would restart the clock
+     * and send a keep-alive - quietly handing the previous person's still-valid sign-in to whoever
+     * touched the mouse. So if the deadline has already passed, go to the kiosk instead.
+     */
+    function noteActivity(force) {
         const now = Date.now();
-        if (leaving || now - lastActivity < ACTIVITY_THROTTLE_MS) {
+        if (leaving) {
+            return;
+        }
+        if (now - newestActivity() >= IDLE_MS) {
+            openKiosk();
+            return;
+        }
+        if (force !== true && now - lastActivity < ACTIVITY_THROTTLE_MS) {
             return;
         }
         lastActivity = now;
@@ -117,10 +133,7 @@
     stayButton.textContent = SIGNED_IN ? 'Stay signed in' : 'Stay on this page';
     // The click itself is activity (noteActivity runs first, via the document listener); this
     // makes sure the banner closes even if that click came within the one-second throttle.
-    stayButton.addEventListener('click', () => {
-        lastActivity = 0;
-        noteActivity();
-    });
+    stayButton.addEventListener('click', () => noteActivity(true));
     banner.append(bannerText, stayButton);
 
     function showWarning(secondsLeft) {
