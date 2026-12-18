@@ -35,7 +35,10 @@ it is also the only remaining copy of the students' graduation years and the gro
 hours.
 
 **Before updating:** this update removes the **required hours of each group**. If you want to
-use them again as season hours, write them down first (admin pages → **Groups**).
+use them again as season hours, write them down first (admin pages → **Groups**). If you are
+reading this at the "Type 'yes' to continue" prompt and haven't written the group hours down
+yet, **type anything else**: it cancels and nothing changes. Write them down, then run
+`scripts/update.sh v2.0.0` again.
 
 **Extra steps** (after updating, signed in as an **admin**; ask the owner if you're not one):
 1. **Years of service:** on **Students**, tick **Years of service not set** to list everyone
