@@ -10,6 +10,11 @@
  *   3. The result is shown in large text with a colour, then after RESET_AFTER_MS the
  *      screen returns to "Ready" for the next person. A new scan replaces the current
  *      result straight away - nobody has to wait.
+ *   4. While a result is showing, a small line counts down until that person's next scan will
+ *      count ("Your next scan counts in 45 seconds."). The server ignores repeat scans of the
+ *      same badge for 60 seconds, and students wanted to know how long to wait (issue #40).
+ *      The server sends the number of seconds (nextScanInSeconds); we count down from that
+ *      with this computer's timer, so it doesn't matter if the kiosk's clock is a bit off.
  *
  * Safety notes for maintainers:
  *   - Always use textContent (never innerHTML) to put server data on the page. That way a
@@ -48,8 +53,12 @@
     const messageLine = document.getElementById('result-message');
     const seasonLine = document.getElementById('result-season');
     const noticeLine = document.getElementById('result-notice');
+    const nextLine = document.getElementById('result-next');
 
     let resetTimer = null;
+
+    /** Ticks once a second to update the "next scan counts in..." line; null when not running. */
+    let countdownTimer = null;
 
     // ---- Keep the input focused --------------------------------------------------------
 
@@ -79,6 +88,7 @@
         messageLine.textContent = data.message || '';
         // The admin's notice (sign-in only). textContent, so it can never run as code.
         noticeLine.textContent = data.notice || '';
+        startCountdown(data.nextScanInSeconds);
 
         clearTimeout(resetTimer);
         resetTimer = setTimeout(showIdle, data.notice ? RESET_AFTER_NOTICE_MS : RESET_AFTER_MS);
@@ -94,13 +104,60 @@
             return '';
         }
         if (season.met) {
-            return season.name + ': requirement met! 🎉 (' + season.done + ')';
+            // No emoji here (there used to be a party popper): the Pi's browser has no colour-emoji
+            // font and draws them as black boxes (GitHub issue #41).
+            return season.name + ': requirement met! (' + season.done + ')';
         }
         return season.name + ': ' + season.done + ' of ' + season.required + ' – ' + season.remaining + ' to go';
     }
 
+    // ---- "Your next scan counts in..." (issue #40) ---------------------------------------
+
+    /**
+     * Starts (or restarts) the countdown line. `seconds` is ScanResponse.nextScanInSeconds:
+     * a whole number, or null/undefined when there's nothing to count (unknown badge, errors) -
+     * then the line is simply left empty.
+     */
+    function startCountdown(seconds) {
+        stopCountdown();
+        if (typeof seconds !== 'number' || seconds < 0) {
+            return;
+        }
+        // performance.now() is a stopwatch that can't jump when the computer's clock is changed.
+        const deadline = performance.now() + seconds * 1000;
+        const tick = () => {
+            const left = Math.ceil((deadline - performance.now()) / 1000);
+            nextLine.textContent = nextScanText(left);
+        };
+        tick();
+        countdownTimer = setInterval(tick, 1000);
+    }
+
+    /** Stops the countdown and clears its line. */
+    function stopCountdown() {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+        nextLine.textContent = '';
+    }
+
+    /**
+     * The words for the countdown line. Seconds for anything up to two minutes (the normal
+     * 60-second window); if an admin configured a longer window (soarin.duplicate-window), round
+     * up to minutes so it doesn't read like a stopwatch.
+     */
+    function nextScanText(secondsLeft) {
+        if (secondsLeft <= 0) {
+            return 'You can scan again now.';
+        }
+        if (secondsLeft <= 120) {
+            return 'Your next scan counts in ' + secondsLeft + (secondsLeft === 1 ? ' second.' : ' seconds.');
+        }
+        return 'Your next scan counts in about ' + Math.ceil(secondsLeft / 60) + ' minutes.';
+    }
+
     /** Returns the screen to its waiting state. */
     function showIdle() {
+        stopCountdown();
         panel.dataset.status = 'IDLE';
         headline.textContent = 'Ready';
         nameLine.textContent = '';

@@ -55,6 +55,10 @@
         <!-- Season progress: only filled in when an admin has turned it on (Admin > Settings). -->
         <p id="result-season"></p>
         <p id="result-message">Scan your badge to sign in or out.</p>
+        <!-- "Your next scan counts in 45 seconds." - repeat scans within 60 s are ignored, so this
+             tells the student when scanning again will do something (GitHub issue #40).
+             kiosk.js counts it down each second while the result is showing. -->
+        <p id="result-next"></p>
         <!-- Kiosk notice: an admin's message for this person, only on sign-in (Admin > Students >
              Edit > Kiosk notice). Hidden by kiosk.css while empty. -->
         <p id="result-notice"></p>

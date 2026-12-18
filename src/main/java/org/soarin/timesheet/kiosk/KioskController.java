@@ -29,7 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Response (always JSON; see {@link ScanResponse}):
  * <pre>
  * {"status":"SIGNED_IN","displayName":"Ada L.","todayHours":"1h 05m","todayMinutes":65,"message":"Signed in",
- *  "season":null,"notice":"Please see Mr. Lee before starting."}
+ *  "season":null,"notice":"Please see Mr. Lee before starting.","nextScanInSeconds":60}
  * </pre>
  *
  * <h2>FERPA / privacy design - please keep these properties when changing this class</h2>
@@ -85,9 +85,13 @@ public class KioskController {
      *                     a requirement), otherwise {@code null}
      * @param notice       the admin's notice for this person - only on a sign-in, only if they have one
      *                     (see {@code NoticeService}); otherwise {@code null}. Shown as plain text.
+     * @param nextScanInSeconds whole seconds until this person's next scan will count (the
+     *                     repeat-scan window, GitHub issue #40), rounded UP so the kiosk never says
+     *                     "0 seconds" while a scan would still be ignored. {@code null} when nobody
+     *                     was identified (unknown ID/name, errors). The kiosk counts it down itself.
      */
     public record ScanResponse(String status, String displayName, String todayHours, Long todayMinutes,
-                               String message, SeasonLine season, String notice) {
+                               String message, SeasonLine season, String notice, Long nextScanInSeconds) {
     }
 
     /**
@@ -125,7 +129,8 @@ public class KioskController {
                 today == null ? null : today.toMinutes(),
                 messageFor(result.outcome()),
                 season,
-                result.notice());
+                result.notice(),
+                result.nextScanIn() == null ? null : wholeSecondsRoundedUp(result.nextScanIn()));
     }
 
     /** The sentence shown to the student for each outcome. Keep these friendly and short. */
@@ -139,6 +144,15 @@ public class KioskController {
             case UNKNOWN_NAME -> "Name not recognized - please scan your badge or type your ID.";
             case NAME_ENTRY_OFF -> "Signing in by name is turned off - please scan your badge or type your ID.";
         };
+    }
+
+    /**
+     * A duration in whole seconds, rounded up: 44.2 s -> 45, 60 s -> 60, 0 -> 0. Rounding up is the
+     * safe direction for "your next scan counts in N seconds" - waiting N seconds is always enough.
+     */
+    static long wholeSecondsRoundedUp(Duration duration) {
+        long seconds = duration.getSeconds();
+        return duration.getNano() > 0 ? seconds + 1 : seconds;
     }
 
     /** Formats a duration as hours and zero-padded minutes, e.g. 125 minutes -> "2h 05m". */
@@ -185,6 +199,6 @@ public class KioskController {
     }
 
     private static ResponseEntity<ScanResponse> error(HttpStatus status, String message) {
-        return ResponseEntity.status(status).body(new ScanResponse("ERROR", null, null, null, message, null, null));
+        return ResponseEntity.status(status).body(new ScanResponse("ERROR", null, null, null, message, null, null, null));
     }
 }
