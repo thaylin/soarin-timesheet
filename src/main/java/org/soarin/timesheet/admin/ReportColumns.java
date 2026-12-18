@@ -82,6 +82,7 @@ final class ReportColumns {
                             Comparator.comparing(SeasonService.RequirementRow::student, ReportService.BY_NAME))
                     .text("name", r -> name(r.student()))
                     .text("groups", r -> String.join(", ", r.groupNames()))
+                    .number("years", SeasonService.RequirementRow::yearsOfService)
                     .number("required", SeasonService.RequirementRow::required)
                     .number("done", SeasonService.RequirementRow::done)
                     .number("remaining", SeasonService.RequirementRow::remaining)

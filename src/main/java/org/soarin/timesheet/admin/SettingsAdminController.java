@@ -5,7 +5,6 @@ import java.security.Principal;
 import org.soarin.timesheet.branding.BannerColours;
 import org.soarin.timesheet.branding.BrandingException;
 import org.soarin.timesheet.branding.BrandingService;
-import org.soarin.timesheet.season.SeasonException;
 import org.soarin.timesheet.season.SeasonService;
 import org.soarin.timesheet.season.ShopSettings;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
@@ -26,7 +24,8 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * <ul>
  *   <li><b>Team and banner</b> ({@link BrandingService}): team name and FIRST team number (#35),
  *       banner colours (#45) and the team logo (#44).</li>
- *   <li><b>Season</b> dates, and the two kiosk switches (season progress, signing in by name).</li>
+ *   <li>A link to the <b>Seasons</b> list (its own pages since issue #48 - see {@link SeasonAdminController}).</li>
+ *   <li>The two kiosk switches (season progress, signing in by name).</li>
  * </ul>
  *
  * <p>Each form posts to its own URL and then redirects back to {@code GET /admin/settings}
@@ -47,13 +46,11 @@ public class SettingsAdminController {
     @GetMapping("/admin/settings")
     public String settings(Model model) {
         ShopSettings settings = season.settings();
-        SeasonForm form = new SeasonForm();
-        form.setName(settings.getSeasonName());
-        form.setStart(settings.getSeasonStart());
-        form.setEnd(settings.getSeasonEnd());
-        model.addAttribute("form", form);
         model.addAttribute("settings", settings);
         addBranding(model);
+        // The active season (or null) - shown with a link to Settings -> Seasons (issue #48).
+        model.addAttribute("activeSeason", season.active().orElse(null));
+        model.addAttribute("seasonCount", season.all().size());
         return "admin/settings";
     }
 
@@ -127,22 +124,7 @@ public class SettingsAdminController {
         return "redirect:/admin/settings";
     }
 
-    // ---- season and kiosk switches ------------------------------------------------------------
-
-    @PostMapping("/admin/settings/season")
-    public String saveSeason(@ModelAttribute("form") SeasonForm form, Principal admin, Model model,
-                             RedirectAttributes redirect) {
-        try {
-            season.updateSeason(form.getName(), form.getStart(), form.getEnd(), admin.getName());
-            redirect.addFlashAttribute("message", "Season saved.");
-            return "redirect:/admin/settings";
-        } catch (SeasonException e) {
-            model.addAttribute("error", e.getMessage());
-            model.addAttribute("settings", season.settings());
-            addBranding(model);
-            return "admin/settings";
-        }
-    }
+    // ---- kiosk switches (seasons have their own pages: SeasonAdminController) ------------------
 
     /** Turns the kiosk's season-progress line on ({@code show=true}) or off. */
     @PostMapping("/admin/settings/kiosk")

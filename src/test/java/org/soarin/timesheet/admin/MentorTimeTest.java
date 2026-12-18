@@ -109,7 +109,7 @@ class MentorTimeTest extends IntegrationTest {
 
     @Test
     void aMentorCanBeTickedIntoGroupsOnTheirEditPage() throws Exception {
-        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build", 10);
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build");
 
         mvc.perform(get("/admin/mentors/" + sam.getId() + "/edit").with(CHRIS))
                 .andExpect(content().string(containsString("Group mentor for")));
@@ -126,7 +126,7 @@ class MentorTimeTest extends IntegrationTest {
 
     @Test
     void groupPagesShowGroupMentorsSeparatelyFromMembers() throws Exception {
-        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build", 10);
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build");
         putInGroups(ada, build);
         putInGroups(sam, build);
 
@@ -149,15 +149,14 @@ class MentorTimeTest extends IntegrationTest {
 
     @Test
     void groupMentorsGetNoRequirementAndStayOutOfStudentFeatures() throws Exception {
-        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build", 10);
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build");
         putInGroups(ada, build);
         putInGroups(sam, build);
-        season.updateSeason("Season", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        createSeason("Season", org.soarin.timesheet.season.SeasonType.COMPETITION, "2026-11-01", "2026-12-31", 1, 10);
         season.setKioskShowsSeasonProgress(true, "chris");
 
-        assertThat(SeasonService.requirementFor(students.findWithGroupsById(sam.getId()).orElseThrow()))
-                .isEqualTo(Duration.ZERO);
-        assertThat(season.requirementReport().rows()).extracting(r -> r.student().getLastName())
+        assertThat(season.kioskProgressFor(students.findWithGroupsById(sam.getId()).orElseThrow())).isEmpty();
+        assertThat(season.requirementReport(null).rows()).extracting(r -> r.student().getLastName())
                 .containsExactly("Lovelace");
         forms.createType("Safety Quiz", null, 0, "chris");
         assertThat(forms.grid(new FormService.GridFilter(build.getId(), null, false)).rows())
@@ -175,7 +174,7 @@ class MentorTimeTest extends IntegrationTest {
 
     @Test
     void mentorsScanAtTheKioskButNeverGetASeasonLine() throws Exception {
-        season.updateSeason("Season", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        createSeason("Season", org.soarin.timesheet.season.SeasonType.COMPETITION, "2026-11-01", "2026-12-31", 1, 10);
         season.setKioskShowsSeasonProgress(true, "chris");
 
         mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content("{\"studentId\":\"m-100\"}"))
@@ -208,8 +207,8 @@ class MentorTimeTest extends IntegrationTest {
         assertThat(forms.grid(new FormService.GridFilter(null, null, false)).rows())
                 .extracting(r -> r.student().getLastName()).containsExactly("Lovelace");
 
-        season.updateSeason("Season", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
-        assertThat(season.requirementReport().rows()).extracting(r -> r.student().getLastName()).containsExactly("Lovelace");
+        createSeason("Season", org.soarin.timesheet.season.SeasonType.COMPETITION, "2026-11-01", "2026-12-31", 1, 10);
+        assertThat(season.requirementReport(null).rows()).extracting(r -> r.student().getLastName()).containsExactly("Lovelace");
     }
 
     @Test

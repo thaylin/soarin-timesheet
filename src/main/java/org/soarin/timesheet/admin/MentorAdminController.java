@@ -46,7 +46,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *
  * <p><b>Groups (issue #46):</b> the edit form has the same group checkboxes as the student form. For
  * a mentor, ticking a group only lists them as one of that group's mentors - mentors never get
- * required hours (see {@code SeasonService.requirementFor}) and never count as group members.
+ * required hours (the season requirement is for students only) and never count as group members.
  */
 @Controller
 @RequestMapping("/admin/mentors")

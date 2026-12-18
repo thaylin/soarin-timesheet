@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!--
+  Add / edit a season (SeasonAdminController, issue #48). When the model has "season" we're
+  editing it (and show its hours, copy, years-of-service and delete sections); otherwise adding.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head(${season} ? 'Edit season' : 'Add season')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/seasons}">&larr; All seasons</a></p>
+    <h1 th:text="${season} ? 'Edit season' : 'Add season'">Add season</h1>
+    <p th:if="${active}" class="hint"><span class="badge">active</span> Today is in this season.</p>
+
+    <form th:action="${season} ? @{/admin/seasons/{id}(id=${season.id})} : @{/admin/seasons}"
+          th:object="${form}" method="post" class="stack">
+        <label>Name
+            <input type="text" th:field="*{name}" maxlength="60" required placeholder="e.g. 2026 Off-season">
+        </label>
+        <label>Type
+            <!-- The empty first choice is what the season carried over from before v2.0.0 shows
+                 ("Not set"): saving then asks you to pick a real type. -->
+            <select th:field="*{type}" required>
+                <option value="">Choose...</option>
+                <option th:each="t : ${seasonTypes}" th:value="${t}" th:text="${t.label()}">Off-season</option>
+            </select>
+            <span class="hint">The qualification report pairs each Competition season with the Off-season just before it.</span>
+        </label>
+        <label>Start date
+            <input type="date" th:field="*{start}" required>
+        </label>
+        <label>End date
+            <input type="date" th:field="*{end}" required>
+            <span class="hint">At most a year. Seasons can't share any days.</span>
+        </label>
+        <button type="submit" class="primary" th:text="${season} ? 'Save season' : 'Add season'">Add season</button>
+    </form>
+
+    <th:block th:if="${season}">
+        <h2>Required hours</h2>
+        <p class="hint">Each row means "students with <em>at least</em> this many years of service need this many hours".
+            For example <strong>1 &rarr; 20</strong> and <strong>2 &rarr; 40</strong> means first-season students need
+            20 h and everyone else 40 h. Leave a row empty to remove it. A season with no rows has no requirement.
+            Hours count <em>all</em> of a student's shop time in the season, whatever groups they're in.</p>
+        <form th:action="@{/admin/seasons/{id}/hours(id=${season.id})}" method="post">
+            <table class="compact">
+                <thead>
+                <tr>
+                    <th>From year (and up)</th>
+                    <th>Hours</th>
+                </tr>
+                </thead>
+                <tbody>
+                <!-- Two parallel lists: the n-th "fromYear" goes with the n-th "hours". -->
+                <tr th:each="r : ${ruleRows}">
+                    <td><input type="number" name="fromYear" th:value="${r.fromYear()}" min="1" max="12" step="1"
+                               aria-label="From year"></td>
+                    <td><input type="number" name="hours" th:value="${r.hours()}" min="0" max="1000" step="0.25"
+                               aria-label="Hours"></td>
+                </tr>
+                </tbody>
+            </table>
+            <button type="submit" class="primary">Save hours</button>
+        </form>
+        <form th:action="@{/admin/seasons/{id}/copy-hours(id=${season.id})}" method="post" class="inline">
+            <button type="submit">Copy hours from the last season of the same type</button>
+            <span class="hint">Replaces the rows above.</span>
+        </form>
+
+        <h2>Years of service for this season</h2>
+        <p>Each student's years of service is <strong>frozen</strong> for a season when it starts (or when they're
+            added, if later), so pressing "Advance years of service" later doesn't change this season's results.
+            <a th:href="@{/admin/seasons/{id}/years(id=${season.id})}">See or correct them</a>.</p>
+
+        <section class="danger-zone">
+            <h2>Delete this season</h2>
+            <p>Removes the season, its hours and its frozen years of service. Nobody's shop time is changed.</p>
+            <form th:action="@{/admin/seasons/{id}/delete(id=${season.id})}" method="post" class="stack">
+                <label class="choice"><input type="checkbox" name="confirm" value="true" required>
+                    <span>I understand this season will be deleted.</span></label>
+                <button type="submit" class="danger">Delete season</button>
+            </form>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>

@@ -70,10 +70,10 @@ explaining what it does and why - read the code alongside this guide.
 | `time` | `ShopCalendar` | Converts instants ↔ New York shop days. **All** day/midnight maths goes through here. |
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
-| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `NoticeAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
+| `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `NoticeAdminController`, `ReportAdminController`, `SettingsAdminController`, `SeasonAdminController`, `YearsOfServiceAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
 | `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport`, `SortColumns`, `ReportSort` | Team time, daily attendance, roster and individual reports; safe CSV export; sortable columns. |
-| `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups and their required hours. |
-| `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
+| `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups (names only since V15 - no hours). |
+| `season` | `Season`, `HourRule`, `SeasonStudentYears`, `SeasonService`, `SeasonYearsService`, `SeasonYearsScheduler`, `ShopSettings`, `RequirementCsv` | The seasons list, hours by years of service, years of service frozen per season, kiosk switches, Required shop time report, kiosk season progress. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
 | `notices` | `StudentNotice`, `StudentNoticeRepository`, `NoticeService`, `NoticeException` | Kiosk notices: one short message per person, shown on the kiosk when they sign in. |
 | `photos` | `StudentPhoto`, `StudentPhotoRepository`, `PhotoService`, `SafeImageDecoder`, `ExifOrientation`, `PhotoException` | Profile pictures (admin-only): checks, shrinks and strips uploaded photos, stores them. `SafeImageDecoder` (safe, memory-friendly JPEG/PNG decoding) is shared with the team logo. |
@@ -196,11 +196,23 @@ version, created_at, updated_at
 ```
 student_group (V5)                 student_group_member (V5)       shop_settings (V5 - exactly one row, id 1)
 ──────────────────────────         ─────────────────────────       ─────────────────────────────────────────
-id                bigint PK        student_id  FK → student        season_name                  varchar(60)
-name              varchar(60)      group_id    FK → student_group  season_start, season_end     date
-  (unique, ignoring case)            (ON DELETE CASCADE)           kiosk_shows_season_progress  boolean (default false)
-required_minutes  integer          PK (student_id, group_id)       version                      integer
-version, created_at, updated_at
+id                bigint PK        student_id  FK → student        kiosk_shows_season_progress  boolean (default false)
+name              varchar(60)      group_id    FK → student_group  kiosk_name_entry             boolean (V10)
+  (unique, ignoring case)            (ON DELETE CASCADE)           version                      integer
+version, created_at, updated_at    PK (student_id, group_id)       (season_* columns moved to `season` in V15)
+(required_minutes dropped in V15)
+```
+
+```
+season (V15)                              season_requirement (V15)          season_student_years (V15)
+────────────────────────────────          ───────────────────────────       ───────────────────────────────────
+id           bigint PK                    season_id  FK → season (CASCADE) id                bigint PK
+name         varchar(60)                  from_year  1-12  "and up"        season_id         FK → season (CASCADE)
+season_type  NOT_SET|OFF_SEASON|          required_minutes  0-60000        student_id        FK → student
+             COMPETITION                  PK (season_id, from_year)        years_of_service  1-12 | NULL = Not set
+start_date, end_date  date                                                 frozen_at         timestamptz
+  (≤ 366 days; EXCLUDE: no overlaps)                                       corrected_by      admin username | NULL
+version, created_at, updated_at                                            UNIQUE (season_id, student_id)
 ```
 
 ```
@@ -239,8 +251,9 @@ shop_settings, added by V12: team_name varchar(30) (shown in capitals), team_num
 (1-99999), banner_background / banner_text / accent_colour varchar(7) - "#rrggbb" only (CHECK)
 ```
 
-A student can be in several groups (`Student.groups`, `@ManyToMany`); their requirement is the
-**highest** `required_minutes` of their groups (`SeasonService.requirementFor`).
+A student can be in several groups (`Student.groups`, `@ManyToMany`). Since V15 groups carry no
+hours: a student's requirement is the `season_requirement` row with the highest `from_year` not
+above their years of service **for that season** (`season_student_years`, else their current number).
 
 ---
 
@@ -427,7 +440,10 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `admin/AdminIdleSignOutTest` | Integration (HTTP, real login sessions) | Every admin page (and the login page) loads `admin-idle.js` with the 5-minute / 30-second settings; script is public; keep-alive works for admins and mentors and redirects when signed out; opening `/` ends the session; server session timeout = idle + 2 min; configurable with a 1-minute minimum. |
 | `admin/AdminSecurityTest` | Integration (HTTP) | Kiosk public / admin protected / deny-by-default, setup flow, CSRF, sign-in, lock-out, deactivation signs out, **every admin page renders**. |
 | `groups/GroupServiceTest` | Integration | Create/edit/list, unique names ignoring case, hours and name validation, active member counts, delete keeps students. |
-| `season/SeasonServiceTest` | Integration | Season validation, highest-group requirement, MET / ON_TRACK / BEHIND / NO_REQUIREMENT at an even pace, season clipping, before/after the season, inactive left out, kiosk progress on/off/hidden cases. |
+| `season/SeasonServiceTest` | Integration | Season validation, no overlaps, active season, hours rules validation/summary, copy from last season of the same type, requirement by years of service (not groups), YEARS_NOT_SET vs NO_REQUIREMENT, MET / ON_TRACK / BEHIND at an even pace, season clipping, before/after the season, inactive left out, kiosk progress on/off/hidden cases. |
+| `season/SeasonYearsServiceTest` | Integration | Years of service frozen per season: Advance later doesn't change it, newcomers frozen when added, "Not set" filled in later, inactive seasons use today's number, admin corrections. |
+| `season/SeasonMigrationTest` | Integration (Flyway) | V15 on old data: the old season becomes a "Not set" entry, group hours dropped; the database refuses overlapping seasons. |
+| `admin/SeasonAdminTest` | Integration (HTTP) | Seasons pages: add + hours, bad hours keep what was typed, overlap message, carried-over season must get a type, correct years (only rows the admin changed; an out-of-date page is refused), delete needs the tick box, report uses the active or picked season (with query parameters, also as a mentor), gaps, mentors refused. |
 | `kiosk/KioskSeasonProgressTest` | Integration (HTTP) | No `season` in the scan JSON by default; exact season line when turned on; never for unknown IDs. |
 | `forms/FormServiceTest` | Integration | Column order and unique names, archive keeps records, delete only when unused, grid rows/missing/filters, tick/untick, two open pages don't undo each other, archived/missing rejected, strict cell parsing, per-student status. |
 | `admin/MentorTimeTest` | Integration (HTTP) | Mentors: add/list separately, unique badge IDs across kinds, student/mentor pages 404 across kinds, no groups, kiosk scan without season line, Mentor time report/CSV vs. team time/daily/roster/forms/requirements kept apart, import refuses mentor IDs, timesheet + dashboard, mentor logins read-only. |
@@ -580,19 +596,24 @@ If you add a new way to change entries (e.g. a bulk "sign everyone out" button),
 service so it gets the same checks and audit trail - never change entries directly from a
 controller.
 
-### Groups, the season and required hours (already built)
+### Groups, seasons and required hours (already built; reworked in issue #48)
 
-- `groups/GroupService` - groups and their required hours (stored as minutes). Membership is set
-  on the student form (`StudentDetails.groupIds` → `StudentService.applyGroups`); `null` means
-  "leave groups alone", which is how the CSV import keeps them.
-- `season/SeasonService` - the one-row `shop_settings` (season dates, kiosk switch), each
-  student's requirement (highest group), the **Required shop time** report (statuses MET /
-  ON_TRACK / BEHIND / NOT_STARTED / NO_REQUIREMENT, with "on track" meaning at least an even share
-  of the requirement for how far through the season we are), and `kioskProgressFor`.
+- `groups/GroupService` - group names only. Membership is set on the student form
+  (`StudentDetails.groupIds` → `StudentService.applyGroups`); `null` means "leave groups alone",
+  which is how the CSV import keeps them.
+- `season/SeasonService` - the seasons list (no overlaps: checked here for a friendly message,
+  and by the database's `EXCLUDE` constraint as a backstop), each season's "from year N and up"
+  `HourRule`s, "copy hours from the last season of the same type", the **Required shop time**
+  report for the active (or a chosen) season (statuses MET / ON_TRACK / BEHIND / NOT_STARTED /
+  YEARS_NOT_SET / NO_REQUIREMENT, with "on track" meaning at least an even share of the requirement
+  for how far through the season we are), `kioskProgressFor`, and the kiosk switches in `shop_settings`.
+- `season/SeasonYearsService` - years of service **frozen per season** so "Advance years of
+  service" can't change an earlier season's result (#49 depends on this). Rows are recorded only
+  for the active season: at start-up and nightly (`SeasonYearsScheduler`), when the report opens,
+  when a season is saved, and when a student is added (`StudentAddedEvent`). A "Not set" row is
+  filled in once the student's number is set; admins can correct rows per season.
 - Time is always counted with `ReportService` (team time for the report, `studentEntries` for the
   kiosk), so the hours match every other page.
-- **Want "sum of groups" instead of "highest group"?** Change `SeasonService.requirementFor`
-  (one line) and update the README and `SeasonServiceTest.requirementIsTheHighestOfTheStudentsGroups`.
 
 ### Forms (already built)
 

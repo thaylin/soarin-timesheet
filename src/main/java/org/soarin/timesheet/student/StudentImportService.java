@@ -23,6 +23,7 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -110,10 +111,12 @@ public class StudentImportService {
 
     private final StudentRepository students;
     private final Validator validator;
+    private final ApplicationEventPublisher events;
 
-    public StudentImportService(StudentRepository students, Validator validator) {
+    public StudentImportService(StudentRepository students, Validator validator, ApplicationEventPublisher events) {
         this.students = students;
         this.validator = validator;
+        this.events = events;
     }
 
     /**
@@ -157,7 +160,9 @@ public class StudentImportService {
                 student.setYearsOfService(d.getYearsOfService() != null
                         ? d.getYearsOfService() : Student.MIN_YEARS_OF_SERVICE);
                 student.setGradeLevel(d.getGradeLevel());
-                students.save(student);
+                Student saved = students.save(student);
+                // Same as the Add student form: lets the season feature freeze their years of service.
+                events.publishEvent(new StudentAddedEvent(saved.getId()));
                 created++;
                 continue;
             }

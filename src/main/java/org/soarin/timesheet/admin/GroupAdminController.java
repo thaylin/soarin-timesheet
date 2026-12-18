@@ -18,21 +18,22 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
- * Admin pages for groups and their required hours.
+ * Admin pages for groups. Since issue #48 groups only describe the team - required hours are set
+ * per season by years of service (Settings &rarr; Seasons).
  *
  * <table>
  *   <caption>Pages</caption>
  *   <tr><th>Request</th><th>What it does</th><th>Who</th></tr>
- *   <tr><td>GET  /admin/groups</td><td>List groups with hours and member counts</td><td>admins, mentors</td></tr>
+ *   <tr><td>GET  /admin/groups</td><td>List groups with member counts</td><td>admins, mentors</td></tr>
  *   <tr><td>GET  /admin/groups/{id}/members</td><td>Who is in a group</td><td>admins, mentors</td></tr>
  *   <tr><td>GET/POST /admin/groups/new, /admin/groups</td><td>Add a group</td><td>admins</td></tr>
- *   <tr><td>GET/POST /admin/groups/{id}/edit, /admin/groups/{id}</td><td>Rename / change hours</td><td>admins</td></tr>
+ *   <tr><td>GET/POST /admin/groups/{id}/edit, /admin/groups/{id}</td><td>Rename</td><td>admins</td></tr>
  *   <tr><td>POST /admin/groups/{id}/delete</td><td>Delete a group (students stay)</td><td>admins</td></tr>
  * </table>
  *
  * <p>Putting students into groups is done on each student's edit page (checkboxes). Mentors are
  * assigned to groups the same way, on each mentor's edit page (issue #46); a group's mentors are
- * listed separately from its members and have no required hours.
+ * listed separately from its members.
  */
 @Controller
 public class GroupAdminController {
@@ -68,11 +69,8 @@ public class GroupAdminController {
     @PostMapping("/admin/groups")
     public String create(@ModelAttribute("form") GroupForm form, BindingResult errors, Principal admin,
                          RedirectAttributes redirect) {
-        if (hasUnreadableHours(errors)) {
-            return "admin/groups/form";
-        }
         try {
-            StudentGroup group = groups.create(form.getName(), form.getRequiredHours(), admin.getName());
+            StudentGroup group = groups.create(form.getName(), admin.getName());
             redirect.addFlashAttribute("message", "Group \"" + group.getName() + "\" added. Put students in it from "
                     + "their edit page.");
             return "redirect:/admin/groups";
@@ -87,7 +85,6 @@ public class GroupAdminController {
         StudentGroup group = load(id);
         GroupForm form = new GroupForm();
         form.setName(group.getName());
-        form.setRequiredHours(group.requiredHours());
         model.addAttribute("form", form);
         model.addAttribute("group", group);
         return "admin/groups/form";
@@ -97,12 +94,8 @@ public class GroupAdminController {
     public String update(@PathVariable long id, @ModelAttribute("form") GroupForm form, BindingResult errors,
                          Principal admin, Model model, RedirectAttributes redirect) {
         StudentGroup group = load(id);
-        if (hasUnreadableHours(errors)) {
-            model.addAttribute("group", group);
-            return "admin/groups/form";
-        }
         try {
-            groups.update(id, form.getName(), form.getRequiredHours(), admin.getName());
+            groups.update(id, form.getName(), admin.getName());
             redirect.addFlashAttribute("message", "Group saved.");
             return "redirect:/admin/groups";
         } catch (GroupException e) {
@@ -127,22 +120,6 @@ public class GroupAdminController {
         redirect.addFlashAttribute("error", "Someone else changed this group at the same moment, so your change "
                 + "was not saved. Please check and try again.");
         return "redirect:/admin/groups";
-    }
-
-    /**
-     * True if the "required hours" box held something that isn't a number (e.g. "sixty").
-     *
-     * <p>Why this matters: when Spring can't convert a form value it records a "binding error" and
-     * leaves the field empty ({@code null}). The service treats empty hours as 0, so without this
-     * check a typo would silently wipe the group's requirement and still say "saved". We replace
-     * Spring's technical message with a friendly one shown next to the field.
-     */
-    private static boolean hasUnreadableHours(BindingResult errors) {
-        if (!errors.hasFieldErrors("requiredHours")) {
-            return false;
-        }
-        errors.rejectValue("requiredHours", "number", "Required hours must be a number, like 60 or 7.5.");
-        return true;
     }
 
     private StudentGroup load(long id) {

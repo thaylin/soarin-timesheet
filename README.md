@@ -43,7 +43,7 @@ no internet exposure and no external sign-in**.
 | **Admin area** | Each adult has their own login - **admin** (full access) or **mentor** (read-only). Add, edit, search, deactivate and reactivate students; import a roster from a CSV file; manage accounts and passwords. See [The admin area](#the-admin-area). |
 | **Timesheet review & corrections** | Fix or confirm midnight auto sign-outs, see who's in the shop, view any student's hours by day, add missed entries, edit or delete entries. Every change records a reason, the admin and the before/after times. See [Timesheets](#timesheets). |
 | **Reports & CSV export** | Team time, daily attendance, team roster and individual time for any date range, each downloadable as a CSV for Excel / Google Sheets. See [Reports](#reports). |
-| **Groups & required hours** | Groups (e.g. Build, Programming) with required shop hours for the season; students can be in several groups. **Required shop time** report shows met / on track / behind. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
+| **Seasons & required hours** | A list of seasons (Off-season / Competition) with required shop hours by years of service ("year 1: 20 h; year 2 and up: 40 h"); years of service is frozen per season. Groups (e.g. Build, Programming) describe the team. **Required shop time** report shows met / on track / behind / years of service not set. Optional kiosk line showing a student's season progress (off by default). See [Groups and the season](#groups-and-the-season). |
 | **Forms tracking** | Kinds of form (Shop Safety Quiz, Consent and Release, Photo Release...) and a grid of every student × every form with checkboxes for quick entry, filters, and CSV export. See [Forms](#forms). |
 | **Mentor time** | Mentors scan their own badge at the kiosk; their hours appear in **Reports → Mentor time**, kept separate from every student list and report. See [Mentors](#mentors-who-scan-in). |
 | **Kiosk notices** | Leave a short message for one student or mentor ("Please see Mr. Lee before starting"); the kiosk shows it when they sign in. Optional *show once* and *show until* date. See [Kiosk notices](#kiosk-notices). |
@@ -497,7 +497,7 @@ Rules, so the hours stay trustworthy:
 | **Daily attendance** | Each day in the range (newest first): how many students came, total hours, and who came. |
 | **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
 | **Mentor time** | Like team time, for mentors who scan in: hours, days, visits, last sign-in, totals. Students are never included (and mentors never appear in the student reports). |
-| **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers the season set in **Settings** rather than a chosen range. |
+| **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers one season (the active one, or pick another) rather than a chosen range. |
 | **Individual time** | On a student's **Timesheet** page: **Download CSV** exports their entries for the range shown. |
 
 - Hours are counted exactly like the kiosk and timesheets: a late session crossing midnight is
@@ -518,20 +518,36 @@ Rules, so the hours stay trustworthy:
 
 ### Groups and the season
 
-1. **Settings** (admins): set the **season** - a name (optional, e.g. "2026–27 Season") and start
-   and end dates (at most a year). There's one season for the whole team.
-2. **Groups**: add groups such as *Build*, *Programming*, *Business*, each with the **hours its
-   members must do during the season** (decimals like 7.5 are fine; 0 = no requirement).
-3. On each student's **edit page**, tick the groups they're in. A student can be in several;
-   **their requirement is the highest of their groups' hours** (being in two groups never adds up).
+Required shop hours depend on **the season** and each student's **years of service** (see
+[Years of service and grade level](#years-of-service-and-grade-level)). Groups only describe the team.
+
+1. **Settings → Seasons** (admins): add each season - a **name** (e.g. "2026 Off-season"), a
+   **type** (*Off-season* or *Competition*), and **start and end dates** (at most a year). Seasons
+   **can't overlap**; gaps (e.g. the summer) are fine. The season that includes today is the
+   **active** one.
+2. On the season's page, enter its **required hours** as "from year N and up" rows, e.g.
+   **1 → 20** and **2 → 40** means first-season students need 20 h and everyone else 40 h
+   (decimals like 7.5 are fine). A season with no rows has no requirement.
+   **Copy hours from the last season of the same type** fills them in from last year's season;
+   then just change what's different.
+3. **Years of service is frozen per season.** When a season starts (or when a student is added
+   during it), each student's years of service is recorded for that season. Pressing **Advance
+   years of service** later doesn't change an earlier season's numbers or results. A season's
+   **Years of service** page shows the recorded numbers and lets you correct them (e.g. for a past
+   season you entered after the fact, which uses today's numbers until corrected).
+4. **Groups**: add groups such as *Build*, *Programming*, *Business*, and tick the groups each
+   student is in on their edit page. A student can be in several. Groups have **no hours**: a
+   student's hours are **all** of their shop time in the season, whatever groups they're in.
    The CSV import leaves groups alone.
-4. **Group mentors (optional):** on a mentor's edit page (**Mentors** → Edit), tick **Group mentor
+5. **Group mentors (optional):** on a mentor's edit page (**Mentors** → Edit), tick **Group mentor
    for** the groups they help with. They're shown on the Groups list ("Mentors: ...") and on the
-   group's Members page, on a separate line. Their time **never counts** toward the group: they
+   group's Members page, on a separate line. Their time **never counts** toward anything: they
    aren't members, have no required hours, aren't in the Required shop time report, and their
    kiosk hours stay in **Reports → Mentor time**.
 
-The **Required shop time** report (under Reports) then shows each active student's status:
+The **Required shop time** report (under Reports) shows the **active** season (or pick any other
+season from the list at the top) with each active student's years of service for that season,
+and their status:
 
 | Status | Meaning |
 |---|---|
@@ -539,15 +555,22 @@ The **Required shop time** report (under Reports) then shows each active student
 | **On track** | Done at least their share so far - e.g. half way through the season, at least half their hours. |
 | **Behind** | Less than their share so far. |
 | **Season not started** | Today is before the season start. |
-| **No requirement** | Not in any group with required hours. |
+| **Years of service not set** | Their years of service is *Not set*, so their requirement can't be worked out. Fill it in. |
+| **No requirement** | The season has no hours for their years of service (or no hours at all). |
+
+When no season is active (a gap between seasons), the report says so and lets you pick one.
 
 **Season progress on the kiosk (optional, off by default).** In **Settings → Kiosk** you can turn
-on a line under the confirmation, e.g. *"2026–27 Season: 34h 00m of 60h 00m – 26h 00m to go"*
-(or *"requirement met! 🎉"*). It only appears during the season and only for students with a
-requirement. Anyone standing near the kiosk can see it, so decide with your team before turning it on.
+on a line under the confirmation, e.g. *"2026 Off-season: 34h 00m of 40h 00m – 6h 00m to go"*
+(or *"requirement met! 🎉"*). It only appears while a season is active and only for students with a
+requirement in it. Anyone standing near the kiosk can see it, so decide with your team before turning it on.
 
 Mentors can view Groups, group members and the Required shop time report, but not change
-anything or download the CSV.
+anything, open Seasons, or download the CSV.
+
+**Updating from before v2.0.0:** the single season from Settings became the first entry in the
+Seasons list, with type **Not set**, and groups lost their hours. After updating, open
+**Settings → Seasons**, give that season a type and enter its hours.
 
 ### Forms
 
@@ -810,7 +833,7 @@ protect it. **Please keep them when adding features.**
 | **Form records stay in the admin area.** Which forms a student has (or hasn't) turned in is visible only to signed-in admins and mentors, never on the kiosk; each tick records who made it. | Consent and release status is part of the student's record. |
 | **Kiosk notices are reminders, written by admins, shown only to that person at sign-in.** The edit page warns that bystanders can read them and that they're never for grades, health, family or discipline. Shown only on a real sign-in (not sign-out, repeat scans or unknown IDs); never in logs (only internal ids); admin role only; who set each one is recorded. | The kiosk screen is public, so whatever is written there is effectively announced to the room. |
 | **Profile pictures are admin-only and minimal.** Optional; only admins can view, upload or remove them (mentor logins get "403", the kiosk can't reach them). Stored as a small 400 px JPEG with all hidden metadata (GPS location, camera, date) stripped; the original upload is never saved. Image URLs use internal ids and are sent with `Cache-Control: no-store`. Who uploaded each photo is recorded. Deleted automatically when the person is deactivated; remove it sooner if a parent asks. | A photo is personally identifiable; phone photos can also reveal where a student lives. |
-| **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only during the season, only if they have a requirement. | It's one more number visible to bystanders, so the team decides whether to show it. |
+| **Season progress on the kiosk is opt-in.** Off until an admin turns it on in Settings; even then it shows only that student's own season hours, only while a season is active, only if they have a requirement in it. It never says "years of service not set". The years of service frozen per season are student records, kept in the admin area only. | It's one more number visible to bystanders, so the team decides whether to show it. |
 | **Admin URLs use internal ids** (`/admin/students/42/edit`), never names or student IDs. Admin searches are typed only by signed-in admins. | Keeps identifiers out of browser history on shared computers. |
 | **Admin actions are logged with who did them** (admin username + internal record id - never student names or IDs). | Accountability without spreading student data into logs. |
 | **Timesheet changes are audited in the database** (`time_entry_audit`): before/after times, required reason, admin, timestamp. Audit rows are never edited or deleted by the app, and survive deletion of the entry. | Education records must be accurate, and every change accountable. |
@@ -910,9 +933,9 @@ dump and restore). See the comments in that file.
     │   ├── student/    Student entity, repository, roster service, CSV import
     │   ├── timelog/    TimeEntry entity + repository, midnight auto sign-out
     │   ├── kiosk/      kiosk API + sign-in/out rules
-    │   ├── groups/     student groups and their required hours
+    │   ├── groups/     student groups (names only; hours are per season)
     │   ├── forms/      kinds of form and which students have turned them in
-    │   ├── season/     season settings, required shop time, kiosk season progress
+    │   ├── season/     seasons, hours by years of service, frozen years, required shop time, kiosk season progress
     │   ├── photos/     profile pictures: resize, strip metadata, store (admin-only)
     │   ├── branding/   team name/number, logo, banner colours; public theme.css, logo, kiosk info
     │   ├── notices/    kiosk notices: a message shown to one person when they sign in

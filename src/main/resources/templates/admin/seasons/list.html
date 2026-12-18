@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<!-- Settings -> Seasons (SeasonAdminController.list, issue #48). Admins only. -->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Seasons')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/settings}">&larr; Settings</a></p>
+    <div class="title-row">
+        <h1>Seasons</h1>
+        <div class="actions">
+            <a class="button primary" th:href="@{/admin/seasons/new}">Add season</a>
+        </div>
+    </div>
+    <p class="hint">Each season has a type (Off-season or Competition), dates, and the shop hours students must do,
+        depending on their <strong>years of service</strong> (e.g. "year 1: 20 h; year 2 and up: 40 h").
+        Seasons can't overlap; gaps between them are fine. The season that includes today is the <strong>active</strong>
+        one: the Required shop time report and the kiosk's progress line use it.</p>
+
+    <p th:if="${#lists.isEmpty(seasons)}" class="empty">No seasons yet.
+        <a th:href="@{/admin/seasons/new}">Add the first one</a>.</p>
+    <table th:unless="${#lists.isEmpty(seasons)}">
+        <thead>
+        <tr>
+            <th>Season</th>
+            <th>Type</th>
+            <th>Dates</th>
+            <th>Required hours</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${seasons}">
+            <td><span th:text="${s.name}">2026 Off-season</span>
+                <span th:if="${s.id == activeId}" class="badge">active</span></td>
+            <!-- "Not set" is highlighted: only the season carried over from before v2.0.0 has it. -->
+            <td th:text="${s.type.label()}" th:classappend="${s.type.name() == 'NOT_SET'} ? 'not-set' : ''">Off-season</td>
+            <td th:text="${@adminFormat.day(s.startDate)} + ' – ' + ${@adminFormat.day(s.endDate)}">May 1 – Dec 31</td>
+            <td th:text="${s.rulesSummary()}" th:classappend="${s.hasRules()} ? '' : 'not-set'">Year 1: 20 h; year 2 and up: 40 h</td>
+            <td class="row-actions">
+                <a th:href="@{/admin/seasons/{id}/edit(id=${s.id})}">Edit</a>
+                <a th:href="@{/admin/seasons/{id}/years(id=${s.id})}">Years of service</a>
+                <a th:href="@{/admin/reports/requirements(season=${s.id})}">Report</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

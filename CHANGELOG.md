@@ -40,6 +40,10 @@ for you) and keep it: it is also the only copy of the students' graduation years
    filled in from graduation years (2027 = Senior ... 2030 = Freshman).
 2. Saved roster CSV files and `scripts/import-students.sh` use the new columns
    `years_of_service,grade_level`; files with `graduation_year` are refused.
+3. **Settings → Seasons:** the old season is now the first entry in the list, with type
+   *Not set*. Give it a type (Off-season or Competition), enter its **required hours by years
+   of service**, and add your other seasons. Groups no longer have hours: note the old group
+   hours down before updating if you want to re-enter them as season hours.
 
 ### New in this version
 - **Years of service and grade level** replace graduation year (#47). Years of service is
@@ -51,6 +55,15 @@ for you) and keep it: it is also the only copy of the students' graduation years
   student at the start of a new season, with a confirmation, "last advanced on ... by ...", a
   warning if it was pressed in the last 6 months, and **Undo** for exactly the students it
   changed. Two presses at once can't add two years.
+- **Seasons list** (Settings → Seasons, #48): each season has a name, a type (Off-season or
+  Competition), dates (at most a year, no overlaps) and **required hours by years of service**
+  ("year 1: 20 h; year 2 and up: 40 h"), with one-click **copy from last season of the same
+  type**. Each student's years of service is recorded per season, so pressing Advance later
+  doesn't change earlier seasons' results; admins can correct the recorded numbers.
+- **Required shop time** report: the active season by default, any other season from a list,
+  a years-of-service column, and a separate "Years of service not set" status. The optional
+  kiosk season-progress line uses the active season.
+- Groups no longer have required hours (names only).
 
 ## v1.0.0 - not released yet
 

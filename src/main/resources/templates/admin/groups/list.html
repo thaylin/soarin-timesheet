@@ -13,11 +13,10 @@
             <a class="button primary" th:href="@{/admin/groups/new}">Add group</a>
         </div>
     </div>
-    <p class="hint">Each group has the shop hours its members must do during the season
-        (<a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}">set the season dates</a><span
-                sec:authorize="!hasRole('ADMIN')">set by an admin</span>).
-        A student can be in several groups; their requirement is the <strong>highest</strong> of
-        their groups' hours. Put students into groups on each student's edit page.
+    <p class="hint">Groups describe which parts of the team each student is in. A student can be in
+        several groups. Required shop hours don't depend on groups: they're set for each season by years
+        of service (<a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/seasons}">Settings &rarr; Seasons</a><span
+                sec:authorize="!hasRole('ADMIN')">set by an admin</span>). Put students into groups on each student's edit page.
         Mentors can be assigned to groups on each mentor's edit page; they're listed under the group
         but have no required hours.</p>
 
@@ -26,7 +25,6 @@
         <thead>
         <tr>
             <th>Group</th>
-            <th class="num">Required hours</th>
             <th class="num">Active members</th>
             <th></th>
         </tr>
@@ -38,7 +36,6 @@
                 <br th:unless="${#lists.isEmpty(row.mentors())}">
                 <span th:unless="${#lists.isEmpty(row.mentors())}" class="hint"
                       th:text="'Mentors: ' + ${#strings.listJoin(row.mentors(), ', ')}">Mentors: Sam Smith</span></td>
-            <td class="num" th:text="${g.requiredMinutes == 0} ? 'none' : ${g.requiredHours()}">60.00</td>
             <td class="num" th:text="${row.activeMembers()}">12</td>
             <td class="row-actions">
                 <a th:href="@{/admin/groups/{id}/members(id=${g.id})}">Members</a>

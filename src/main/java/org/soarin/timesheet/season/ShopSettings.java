@@ -8,7 +8,6 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
-import java.time.LocalDate;
 
 /**
  * Team-wide settings - there is exactly <b>one</b> row (id 1), created by
@@ -16,8 +15,6 @@ import java.time.LocalDate;
  * {@link SeasonService}).
  *
  * <ul>
- *   <li>The <b>season</b>: a name (e.g. "2026–27 Season") and start/end dates. Required hours are
- *       counted inside these dates.</li>
  *   <li>Whether the kiosk shows each student's season progress. Off by default.</li>
  *   <li>Whether people may sign in at the kiosk by typing their name (V10).</li>
  *   <li>The team's <b>branding</b> (V12): name, FIRST team number and banner colours. These are
@@ -29,6 +26,9 @@ import java.time.LocalDate;
  * <p>{@code @Version} turns on <i>optimistic locking</i>: Hibernate adds
  * {@code WHERE version = ?} to every UPDATE, so if two admins save at the same moment the second
  * one fails instead of silently overwriting the first (see {@code V3__optimistic_locking.sql}).
+ *
+ * <p>The season used to live here too (one name and start/end dates). Since issue #48 there is a
+ * list of seasons instead - see {@link Season}; V15 moved the old one there.
  */
 @Entity
 @Table(name = "shop_settings")
@@ -39,15 +39,6 @@ public class ShopSettings {
 
     @Id
     private Short id;
-
-    @Column(name = "season_name", length = 60)
-    private String seasonName;
-
-    @Column(name = "season_start")
-    private LocalDate seasonStart;
-
-    @Column(name = "season_end")
-    private LocalDate seasonEnd;
 
     @Column(name = "kiosk_shows_season_progress", nullable = false)
     private boolean kioskShowsSeasonProgress;
@@ -87,12 +78,6 @@ public class ShopSettings {
         // for JPA
     }
 
-    void setSeason(String name, LocalDate start, LocalDate end) {
-        this.seasonName = name;
-        this.seasonStart = start;
-        this.seasonEnd = end;
-    }
-
     void setKioskShowsSeasonProgress(boolean show) {
         this.kioskShowsSeasonProgress = show;
     }
@@ -120,32 +105,10 @@ public class ShopSettings {
         this.accentColour = accent;
     }
 
-    /** True once an admin has set the season dates. */
-    public boolean hasSeason() {
-        return seasonStart != null && seasonEnd != null;
-    }
-
     @PrePersist
     @PreUpdate
     void touch() {
         updatedAt = Instant.now();
-    }
-
-    public String getSeasonName() {
-        return seasonName;
-    }
-
-    /** The season name, or "Season" if none was given. */
-    public String seasonLabel() {
-        return seasonName == null || seasonName.isBlank() ? "Season" : seasonName;
-    }
-
-    public LocalDate getSeasonStart() {
-        return seasonStart;
-    }
-
-    public LocalDate getSeasonEnd() {
-        return seasonEnd;
     }
 
     public boolean isKioskShowsSeasonProgress() {

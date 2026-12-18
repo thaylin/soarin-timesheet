@@ -102,7 +102,7 @@ class FormServiceTest extends IntegrationTest {
     @Test
     void filtersByMissingGroupAndSearch() {
         forms.saveGrid(List.of(), List.of(cell(ada, safety), cell(ada, photo)), "chris");
-        putInGroups(grace, createGroup("Build", 0));
+        putInGroups(grace, createGroup("Build"));
 
         assertThat(forms.grid(new GridFilter(null, null, true)).rows())
                 .extracting(r -> r.student().getLastName()).containsExactly("Hopper");

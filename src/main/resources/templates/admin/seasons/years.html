@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!--
+  Years of service frozen for one season (SeasonAdminController.yearsPage, issue #48). Admins only.
+  Each row is a SeasonAdminController.YearsRow: the student, the number that counts for this
+  season (null = Not set), and the stored row (null if nothing has been recorded yet).
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Years of service for a season')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main>
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/seasons/{id}/edit(id=${season.id})}">&larr; Back to the season</a></p>
+    <h1>Years of service: <span th:text="${season.name}">2026 Off-season</span></h1>
+    <p class="hint">These are the numbers this season's required hours use. They were recorded while the season was
+        running, so "Advance years of service" doesn't change them. Correct any that are wrong and press Save.
+        Students with no number recorded yet use their current years of service.</p>
+
+    <p th:if="${#lists.isEmpty(rows)}" class="empty">No active students.</p>
+    <form th:unless="${#lists.isEmpty(rows)}" th:action="@{/admin/seasons/{id}/years(id=${season.id})}" method="post">
+        <table>
+            <thead>
+            <tr>
+                <th>Student</th>
+                <th>Years of service this season</th>
+                <th>Now</th>
+                <th>Recorded</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${rows}">
+                <td th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</td>
+                <td>
+                    <!-- Named y_<internal id>; was_<internal id> is the value shown, so only drop-downs
+                         the admin changes are saved (see SeasonAdminController.saveYears). -->
+                    <input type="hidden" th:name="'was_' + ${r.student().id}" th:value="${r.seasonYears()}">
+                    <select th:name="'y_' + ${r.student().id}" aria-label="Years of service this season">
+                        <option value="" th:selected="${r.seasonYears() == null}">Not set</option>
+                        <option th:each="y : ${yearChoices}" th:value="${y}" th:text="${y}"
+                                th:selected="${r.seasonYears() == y}">1</option>
+                    </select>
+                </td>
+                <td th:text="${r.student().yearsOfServiceLabel}">2</td>
+                <td>
+                    <span th:if="${r.frozen() == null}" class="hint">not yet</span>
+                    <span th:if="${r.frozen() != null and r.frozen().correctedBy == null}"
+                          th:text="${@adminFormat.date(r.frozen().frozenAt)}">1 Sep 2026</span>
+                    <span th:if="${r.frozen() != null and r.frozen().correctedBy != null}"
+                          th:text="'corrected by ' + ${r.frozen().correctedBy} + ', ' + ${@adminFormat.date(r.frozen().frozenAt)}">corrected</span>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <button type="submit" class="primary">Save</button>
+    </form>
+</main>
+</body>
+</html>

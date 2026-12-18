@@ -276,7 +276,7 @@ class AdminSecurityTest extends IntegrationTest {
             AdminAccount pat = createAdmin("pat");
             Student ada = createStudent("123456", "Ada", "Lovelace");
             TimeEntry entry = entries.save(new TimeEntry(ada, clock.instant()));
-            StudentGroup group = createGroup("Build", 60);
+            StudentGroup group = createGroup("Build");
             putInGroups(ada, group);
             // A deactivated account, so its Delete confirmation page can be shown (issue #37).
             AdminAccount gone = createAdmin("gone");
