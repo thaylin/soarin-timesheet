@@ -96,6 +96,12 @@ release, then updates the way the live Pi will. `scripts/staging-rehearse.sh` do
    rehearsal, before any release dump exists). Want richer data next time? After a rehearsal,
    add made-up sign-ins and forms by hand, then save it as the release dump (see below).
 
+**By hand, the same rehearsal is** (e.g. for v2.0.0 from the v1.0.0 snapshot):
+`git checkout --detach v1.0.0 && docker compose up -d --build`, then
+`scripts/restore.sh backups/release-v1.0.0.dump`, then
+`SOARIN_UPDATE_REMOTE=. scripts/update.sh v2.0.0`. The script adds the safety copy of staging's
+own data, the demo fallback, the first-release path and the saved dump for next time.
+
 **Never put live data on staging.** The live Pi holds student records: you have no access to it,
 and its backups must not be emailed, chatted or uploaded (UPDATING.md §8).
 
@@ -122,9 +128,15 @@ On the **staging Pi**, on `main` (its normal state; the script is only on `main`
       database change, that the data from before the update is there). Then update again:
       `SOARIN_UPDATE_REMOTE=. scripts/update.sh v1.2.0`.
 - [ ] The script saved the updated data as `backups/release-v1.2.0.dump`. **Keep it on the
-      staging Pi**: the rehearsal of the *next* release starts from it. (Made changes while
-      clicking through that you'd like to keep in it? `scripts/backup.sh`, then rename the newest
-      `backups/soarin-*.dump` to `backups/release-v1.2.0.dump`.)
+      staging Pi and protect it**: the rehearsal of the *next* release starts from it.
+      ```bash
+      sudo chown root:root backups/release-v1.2.0.dump && sudo chmod 600 backups/release-v1.2.0.dump
+      ```
+      The script never overwrites an existing `release-*.dump`: if one is already there, it
+      saves the new one next to it as `release-v1.2.0-<date>-<time>.dump`, and you decide which
+      to keep. (To keep changes you made while clicking through: `scripts/backup.sh`, then copy
+      the newest `backups/soarin-*.dump` to `backups/release-v1.2.0.dump` with `cp -p`.) A
+      protected dump can only be read with `sudo`; the script tells you how when it needs one.
 - [ ] Afterwards, delete the temporary tag and put staging back on `main`:
       `git tag -d v1.2.0 && git checkout main && git pull && docker compose up -d --build`.
       (Deleting it matters: the real tag from step 5 is a different git object, and git won't

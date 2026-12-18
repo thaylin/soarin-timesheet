@@ -271,6 +271,8 @@ jobs:
           test -z "$(q "SELECT to_regclass('ci_marker')")"
           test "$(q "SELECT count(*) FROM student WHERE student_number LIKE 'DEMO-%'")" = 3
           test "$(q "SELECT to_regclass('ci_update_test')")" = ci_update_test
+          # The release dump from rehearsal 1 was left alone; this one was saved next to it, dated.
+          ls backups/release-v900.0.1-*.dump
       - name: Container logs and update history (if something failed)
         if: failure()
         run: |

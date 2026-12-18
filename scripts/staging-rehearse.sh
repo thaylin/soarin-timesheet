@@ -106,7 +106,16 @@ main() {
     fetch_tag "$to" || fail_fetch "$to"
 
     local data_desc data_kind
+    # Release dumps are worth protecting (e.g. "chmod 600", owned by root, as docs/RELEASING.md
+    # suggests), so check we can actually READ the chosen one before changing anything.
+    if [ -z "$data_file" ] && [ -e "$BACKUP_DIR/release-$from.dump" ] && [ ! -r "$BACKUP_DIR/release-$from.dump" ]; then
+        fail "$BACKUP_DIR/release-$from.dump exists but you can't read it (it's protected, e.g. owned by root)." \
+             "Nothing was changed. Run this script with sudo, or give yourself a readable copy:" \
+             "  sudo cp $BACKUP_DIR/release-$from.dump /tmp/release-$from.dump && sudo chown \"\$USER\" /tmp/release-$from.dump" \
+             "  scripts/staging-rehearse.sh --data /tmp/release-$from.dump $from $to   (delete the copy afterwards)"
+    fi
     if [ -n "$data_file" ]; then
+        [ -r "$data_file" ] || fail "Can't read the data file '$data_file'." "Nothing was changed."
         [ -s "$data_file" ] || fail "The data file '$data_file' doesn't exist (or is empty)."
         data_kind=dump; data_desc="$data_file (given with --data)"
     elif [ -s "$BACKUP_DIR/release-$from.dump" ]; then
@@ -158,12 +167,15 @@ EOF
         # adds 3 made-up students to an empty roster. Flyway creates every table of <from>.
         # SPRING_PROFILES_ACTIVE set here only for this one start: docker compose prefers it over
         # .env, and update.sh's own restart later goes back to .env's setting.
+        # The braces group the three steps so that ANY of them failing ends up in "fail" (a plain
+        # "a && b || fail" would be ambiguous, and shellcheck rightly warns about it).
         # shellcheck disable=SC2016
-        docker compose up -d --wait db \
-            && printf '%s\n' "$WIPE_SCHEMA_SQL" | docker compose exec -T db sh -c \
-                'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
-            && SPRING_PROFILES_ACTIVE=demo docker compose up -d \
-            || fail "Emptying the database or starting $from_desc failed." "This Pi's earlier data is in $saved."
+        if ! { docker compose up -d --wait db \
+                && printf '%s\n' "$WIPE_SCHEMA_SQL" | docker compose exec -T db sh -c \
+                    'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+                && SPRING_PROFILES_ACTIVE=demo docker compose up -d; }; then
+            fail "Emptying the database or starting $from_desc failed." "This Pi's earlier data is in $saved."
+        fi
     fi
     # A history line, so update.sh/rollback.sh don't mistake earlier rehearsals for this one.
     record_history reset "$from_commit" "$from_desc" "-" "$data_desc"
@@ -197,8 +209,18 @@ EOF
     step "Step 6 of 6: Saving the updated data for the next rehearsal"
     scripts/backup.sh || fail "The update worked, but saving its data did not." "Run scripts/backup.sh to see why."
     newest="$(latest_backup)"
-    mv "$newest" "$BACKUP_DIR/release-$to.dump"
-    info "Saved: $BACKUP_DIR/release-$to.dump (rehearsing the release after $to starts from this)"
+    local release_dump="$BACKUP_DIR/release-$to.dump"
+    if [ -e "$release_dump" ]; then
+        # Never replace an existing release dump: it may be the protected snapshot the next
+        # rehearsal is meant to start from. Keep this one next to it, dated; swapping is a choice
+        # for a person (docs/RELEASING.md).
+        release_dump="$BACKUP_DIR/release-$to-$(basename "$newest" .dump | sed 's/^soarin-//').dump"
+        info "$BACKUP_DIR/release-$to.dump already exists, so it was left alone."
+    fi
+    mv "$newest" "$release_dump"
+    info "Saved: $release_dump"
+    info "(Rehearsing the release after $to starts from $BACKUP_DIR/release-$to.dump. Protect it:"
+    info " chmod 600 it, and keep it on this Pi.)"
 
     cat <<EOF
 
