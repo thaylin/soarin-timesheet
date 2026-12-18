@@ -214,11 +214,37 @@ wait_until_ready() {
     fi
 }
 
+# SQL that removes every table, view and sequence in the app's schema ("public"). Run just before
+# a restore, inside the same transaction (see restore_backup).
+# Why it's needed: "pg_restore --clean" only drops the objects that are IN the backup. When going
+# back across a database change, the newer version's extra tables are not in the older backup, so
+# they would be left behind (and could block dropping the others). Wiping first makes the result
+# exactly the backup. CASCADE also removes indexes, constraints and the sequences tables own.
+# The <<'SQL' ... SQL "here-document" keeps the text exactly as written (no $ expansion by bash).
+WIPE_SCHEMA_SQL="$(cat <<'SQL'
+DO $$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT c.relname, c.relkind
+             FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
+  LOOP
+    EXECUTE format('DROP %s IF EXISTS public.%I CASCADE',
+                   CASE r.relkind WHEN 'v' THEN 'VIEW'
+                                  WHEN 'm' THEN 'MATERIALIZED VIEW'
+                                  WHEN 'S' THEN 'SEQUENCE'
+                                  ELSE 'TABLE' END,
+                   r.relname);
+  END LOOP;
+END $$;
+SQL
+)"
+
 # Replace the whole database with a backup file, then start the app version currently built.
-# The same steps as scripts/restore.sh, repeated here on purpose: rollback.sh calls this AFTER
-# switching the code to the previous version, and that version's restore.sh may be older (before
-# v1.0.0 it restarted the old app container, which would have updated the restored database
-# straight back to the new version). This copy was loaded into memory before the switch.
+# Used by scripts/restore.sh, and by rollback.sh AFTER it has switched the code to the previous
+# version. That's safe because this file was loaded into memory before the switch - rollback.sh
+# must not run the previous version's restore.sh (before v1.0.0 it restarted the old app
+# container, which would have updated the restored database straight back to the new version).
 restore_backup() {
     local file="$1"
     if [ "$DRY_RUN" = true ]; then
@@ -228,16 +254,28 @@ restore_backup() {
     # The steps are joined with "&&" so the first failure stops the rest and is returned to the
     # caller. (Callers use "restore_backup ... || fail", and in that position bash ignores
     # "set -e" inside the function, so a failure would otherwise be skipped over silently.)
-    # pg_restore runs as one transaction: if it fails, the database is left exactly as it was.
-    # "< $file" sends the backup into the database container (see scripts/restore.sh).
-    # The final "up -d" makes a new app container from the image just built (the previous
-    # version), and brings the database and proxy in line with that version's docker-compose.yml.
-    # Single quotes: $POSTGRES_USER / $POSTGRES_DB are expanded inside the container.
+    #
+    # Inside the database container ("< $file" sends the backup in on standard input):
+    #   1. pg_restore turns the backup into plain SQL in a temporary folder. If the backup file
+    #      is damaged, it fails HERE and nothing has been touched yet.
+    #   2. psql runs "wipe the schema" + that SQL as ONE transaction (--single-transaction,
+    #      stop at the first error). If anything fails, the database is left exactly as it was.
+    #   3. The temporary folder (a full copy of the data) is deleted, whatever happened.
+    # Single quotes: $POSTGRES_USER, $POSTGRES_DB, $d and $SOARIN_WIPE_SQL are expanded inside the
+    # container, not here.
+    # The final "up -d" makes a new app container from the image currently built, and brings the
+    # database and proxy in line with this version's docker-compose.yml.
     # shellcheck disable=SC2016
     docker compose up -d --wait db \
         && docker compose stop app \
-        && docker compose exec -T db sh -c \
-            'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction' \
+        && docker compose exec -T -e SOARIN_WIPE_SQL="$WIPE_SCHEMA_SQL" db sh -c '
+            set -e
+            d="$(mktemp -d)"
+            trap "rm -rf \"$d\"" EXIT
+            printf "%s\n" "$SOARIN_WIPE_SQL" > "$d/wipe.sql"
+            pg_restore --clean --if-exists --no-owner -f "$d/restore.sql"
+            psql -X -q -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+                -f "$d/wipe.sql" -f "$d/restore.sql"' \
             < "$file" \
         && docker compose up -d
 }

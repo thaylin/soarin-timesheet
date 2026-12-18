@@ -106,8 +106,10 @@ What you'll see, step by step:
 1. **Checking and downloading.** It checks the Pi is ready, downloads that one release from
    GitHub and **shows its release notes**, including whether the database changes. Then it asks
    you to type `yes`. Anything else cancels, and nothing has been changed yet.
-2. **Backing up the database.** A fresh backup goes into `backups/` and its name is printed.
-   That backup is what you'd go back to.
+2. **Backing up the database.** A fresh backup goes into `backups/`, named like
+   `pre-update-v1.2.0-20261217-213000.dump`, and its name is printed. That backup is what you'd
+   go back to. The nightly backup clean-up never deletes `pre-update-...` files; once a release
+   has been running fine for a few weeks you can delete its old one (`rm backups/pre-update-v1.1.0-*`).
 3. **Building** (10-15 minutes). The old version keeps working meanwhile. If the build fails,
    the script puts the code back and stops: nothing has changed.
 4. **Starting** the new version. If the database changes, that happens here, automatically.
@@ -224,9 +226,10 @@ docker compose up -d
 scripts/restore.sh backups/soarin-20261217-213000.dump
 ```
 
-To find which backup was taken just before an update, look in `backups/update-history.tsv`
-(one line per update: date, previous version, new version, backup file), or list backups
-newest first with `ls -lt backups/`.
+The backup taken just before an update with `scripts/update.sh` is
+`backups/pre-update-<version>-<date>-<time>.dump`. `backups/update-history.tsv` also lists it
+(one line per update: date, previous version, new version, backup file). For updates done by
+hand, use the backup you made in step 1 (`ls -lt backups/` lists them newest first).
 
 The staging (test) Pi is different: it follows the newest code rather than releases, using
 `git checkout main && git pull && docker compose up -d --build`. **Don't do that on the live

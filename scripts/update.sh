@@ -151,9 +151,16 @@ main() {
                 "Is the app running? Check with: docker compose ps" \
                 "Nothing was changed."
     if [ "$DRY_RUN" = true ]; then
-        backup="$BACKUP_DIR/soarin-<date>-<time>.dump"
+        backup="$BACKUP_DIR/pre-update-$tag-<date>-<time>.dump"
     else
-        backup="$(latest_backup)"
+        # Take the new backup out of backup.sh's rotation by renaming it, e.g.
+        # backups/pre-update-v1.2.0-20261217-213000.dump. backup.sh only ever deletes
+        # "soarin-*.dump" files, so neither the nightly backups (even with a small KEEP) nor
+        # rollback.sh's own safety backup can remove the one a rollback needs.
+        # Old pre-update-*.dump files are deleted by hand once no longer needed (docs/UPDATING.md).
+        newest="$(latest_backup)"
+        backup="$BACKUP_DIR/pre-update-$tag-$(basename "$newest" .dump | sed 's/^soarin-//').dump"
+        mv "$newest" "$backup"
     fi
     info "Backup: $backup"
 

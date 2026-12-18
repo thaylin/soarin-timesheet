@@ -173,7 +173,8 @@ jobs:
           test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.1^{commit}')"
           docker compose logs app | grep 'Soarin Timesheet version 900.0.1 is ready' > /dev/null
           docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_update_test')" | grep -x ci_update_test > /dev/null
-          ls backups/soarin-*.dump
+          # The pre-update backup is kept out of backup.sh's rotation under its own name.
+          ls backups/pre-update-v900.0.1-*.dump
           grep -P '^update\t' backups/update-history.tsv
           # Going "forwards" to an older release is refused.
           if scripts/update.sh --yes v900.0.0; then echo "expected this to fail"; exit 1; fi
@@ -181,11 +182,14 @@ jobs:
         run: |
           set -x
           scripts/rollback.sh --dry-run | grep 'CHANGED THE DATABASE' > /dev/null
-          scripts/rollback.sh --yes
+          # KEEP=1: rollback's own safety backup must not delete the pre-update backup it needs.
+          KEEP=1 scripts/rollback.sh --yes
           test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.0^{commit}')"
           docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null
           # The table v900.0.1 created is gone again: the database was restored.
           test -z "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_update_test')")"
+          # ...and so is Flyway's record of it, so v900.0.1 could be installed again later.
+          test "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT count(*) FROM flyway_schema_history WHERE version = '9000'")" = 0
           # A second rollback is refused (it only undoes one update).
           if scripts/rollback.sh --yes; then echo "expected this to fail"; exit 1; fi
       - name: Update to v900.0.2 and roll back (no database change, data kept)

@@ -46,13 +46,23 @@ know what the Pi was running.
   it backs up, downloads that version, rebuilds, waits until the app is running, and prints the
   version. One command to undo the last update, restoring the pre-update backup when the
   database changed. Step-by-step guide: [docs/UPDATING.md](docs/UPDATING.md).
-- `scripts/restore.sh` now starts the app from the version currently built (needed by rollback).
+- `scripts/restore.sh` now removes the app's tables before loading the backup (so restoring a
+  backup from an older version leaves no newer tables behind), still in one transaction, and
+  starts the app from the version currently built.
 
 - **Team name, FIRST team number, logo and banner colours** (Admin → Settings → Team and banner),
   shown on the kiosk heading, the admin top bar and browser tab titles. Colours with too little
   contrast are refused.
 - `scripts/trust-https-on-this-pi.sh` and README steps to trust the HTTPS certificate in
   Chromium on a Raspberry Pi.
+
+<!-- RELEASING: the next three come from pull requests still open when this entry was written
+     (#53, #54, #55). Check they are merged before tagging; remove any that aren't. -->
+- **Admin lists:** a groups column on the student list, mentors shown per group, and deleting
+  admin/mentor accounts (#53; database change).
+- **Reports:** names link to that person's timesheet, sortable columns, newest day first (#54).
+- **Kiosk and admin idle time:** the kiosk shows when the next scan is accepted and no longer
+  uses emoji; an admin page left alone for 5 minutes signs out and returns to the kiosk (#55).
 
 ### Everything the app already did (summary)
 - **Kiosk:** sign in/out by scanning a badge or typing a student ID (or, if turned on, a full
