@@ -49,12 +49,43 @@
                     <form th:unless="${a.active}" th:action="@{/admin/accounts/{id}/reactivate(id=${a.id})}" method="post" class="inline">
                         <button type="submit" class="link">Reactivate</button>
                     </form>
+                    <!-- Delete (issue #37) is offered only for deactivated accounts: a deliberate two-step.
+                         It opens a confirmation page; the service enforces the same rules. -->
+                    <a th:unless="${a.active}" class="danger" th:href="@{/admin/accounts/{id}/delete(id=${a.id})}">Delete</a>
                 </th:block>
                 <span th:if="${a.username == me}" class="hint">(you)</span>
             </td>
         </tr>
         </tbody>
     </table>
+    <p class="hint">To delete an account, deactivate it first; a Delete link then appears.</p>
+
+    <!-- Deleted accounts (issue #37): their usernames are retired, so old history entries that show
+         one of these usernames can still be traced to a person. -->
+    <th:block th:unless="${#lists.isEmpty(retired)}">
+        <h2>Deleted accounts</h2>
+        <p class="hint">These usernames still appear in older history and can't be used again.</p>
+        <table>
+            <thead>
+            <tr>
+                <th>Username</th>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Deleted</th>
+                <th>By</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${retired}" class="inactive">
+                <td class="mono" th:text="${r.username()}">jsmith</td>
+                <td th:text="${r.displayName()}">Coach Smith</td>
+                <td th:text="${r.role().label()}">Mentor</td>
+                <td th:text="${@adminFormat.dateTime(r.deletedAt())}">-</td>
+                <td class="mono" th:text="${r.deletedBy()}">chris</td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
 </main>
 </body>
 </html>

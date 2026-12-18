@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<!--
+  "Delete account?" confirmation (AccountAdminController.deleteConfirm), issue #37. Admin-only.
+  Only reachable for an account that is already deactivated and isn't yours - otherwise the
+  controller sends you back to the list with the reason. The checkbox is "required", so the
+  browser won't submit until it's ticked (no JavaScript needed); the controller checks it again.
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Delete account')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/accounts}">&larr; All accounts</a></p>
+    <h1>Delete account</h1>
+    <p>You're about to permanently delete the account
+        <strong class="mono" th:text="${account.username}">jsmith</strong>
+        (<span th:text="${account.displayName}">Coach Smith</span>, <span th:text="${account.role.label()}">Mentor</span>).</p>
+    <ul>
+        <li>It can't be undone. If they might come back, leave the account deactivated instead.</li>
+        <li>History stays: timesheet changes and form records made with this account keep showing
+            its username.</li>
+        <li>The username <span class="mono" th:text="${account.username}">jsmith</span> can never be
+            used for a new account, so old history can't be mistaken for someone else's.</li>
+    </ul>
+
+    <form th:action="@{/admin/accounts/{id}/delete(id=${account.id})}" method="post" class="stack">
+        <label class="choice">
+            <input type="checkbox" name="confirm" value="yes" required>
+            <span>Yes, permanently delete this account</span>
+        </label>
+        <div class="button-row">
+            <button type="submit" class="danger">Delete account</button>
+            <a class="button" th:href="@{/admin/accounts}">Cancel</a>
+        </div>
+    </form>
+</main>
+</body>
+</html>
