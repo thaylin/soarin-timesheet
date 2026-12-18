@@ -24,11 +24,13 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
-## v2.1.0 - not released yet
+## v2.1.0 - 2026-12-18
 
-Small fixes from testing v2.0.0 on the staging Pi.
+Small fixes from testing v2.0.0 on the staging Pi: plainer admin pages, clearer wording, quieter
+restore output and a clear message when a sign-in page has expired.
 
-**Database change:** no
+**Database change:** no. Going back with `scripts/rollback.sh` just switches back to v2.0.0;
+no data is lost.
 
 **Extra steps:** none
 
@@ -47,6 +49,10 @@ Small fixes from testing v2.0.0 on the staging Pi.
   "This page expired. Please sign in again." instead of "You don't have access to this page
   (Error 403)". Other forms left open too long say "This page expired. Reload it and try
   again." (#70)
+
+### Internal (no change on the Pi)
+- The automatic tests download less from the internet, so they fail less often for reasons
+  that have nothing to do with the app. (#66)
 
 ## v2.0.0 - 2026-12-18
 
