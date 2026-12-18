@@ -7,7 +7,7 @@
  * that, a "Still there?" banner counts down; any activity (or its button) cancels it.
  *
  * Loaded on every admin page by the "head" fragment in templates/admin/fragments.html, which also
- * provides the settings in <meta name="soarin-admin-idle" data-...>. The whole design (and why the
+ * provides the settings in <meta name="soarin-admin-idle-..."> tags. The whole design (and why the
  * server's own session timeout is a little longer than this one) is explained in
  * AdminIdleTimeout.java.
  *
@@ -25,16 +25,18 @@
 (function () {
     'use strict';
 
-    const config = document.querySelector('meta[name="soarin-admin-idle"]');
-    if (!config) {
-        return; // a page without the settings tag (shouldn't happen) - do nothing
+    /** Reads <meta name="soarin-admin-idle-NAME" content="..."> (see fragments.html); null if absent. */
+    function setting(name) {
+        const tag = document.querySelector('meta[name="soarin-admin-idle-' + name + '"]');
+        return tag ? tag.getAttribute('content') : null;
     }
-    const IDLE_MS = Number(config.dataset.idleSeconds) * 1000;
-    const WARNING_MS = Number(config.dataset.warningSeconds) * 1000;
-    const KEEP_ALIVE_MS = Number(config.dataset.keepAliveSeconds) * 1000;
-    const SIGNED_IN = config.dataset.signedIn === 'true';
-    const KEEP_ALIVE_URL = config.dataset.keepAliveUrl;
-    const KIOSK_URL = config.dataset.kioskUrl;
+
+    const IDLE_MS = Number(setting('seconds')) * 1000;
+    const WARNING_MS = Number(setting('warning-seconds')) * 1000;
+    const KEEP_ALIVE_MS = Number(setting('keep-alive-seconds')) * 1000;
+    const SIGNED_IN = setting('signed-in') === 'true'; // tag only present when signed in
+    const KEEP_ALIVE_URL = setting('keep-alive-url');
+    const KIOSK_URL = setting('kiosk-url');
     if (!(IDLE_MS > 0) || !KIOSK_URL) {
         return;
     }

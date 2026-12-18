@@ -32,17 +32,18 @@
     <!-- Idle sign-out (GitHub issue #39): after a few minutes with no mouse/keyboard activity the
          page signs out and opens the kiosk. The numbers come from the "adminIdle" Spring bean
          (AdminIdleTimeout.java, set by soarin.admin-idle-timeout); admin-idle.js reads them from
-         this tag's data-... attributes, because the Content-Security-Policy forbids inline scripts.
-         data-signed-in is false on the login/setup pages: they still return to the kiosk when
-         left alone, but don't send "keep me signed in" pings.
-         (th:data-xyz="..." is Thymeleaf for "set the data-xyz attribute to this value".) -->
-    <meta name="soarin-admin-idle" content="idle sign-out settings"
-          th:data-idle-seconds="${@adminIdle.seconds()}"
-          th:data-warning-seconds="${@adminIdle.warningSeconds()}"
-          th:data-keep-alive-seconds="${@adminIdle.keepAliveSeconds()}"
-          th:data-signed-in="${#authorization.expression('isAuthenticated()')}"
-          th:data-keep-alive-url="@{/admin/keep-alive}"
-          th:data-kiosk-url="@{/}">
+         these <meta> tags, because the Content-Security-Policy forbids inline scripts.
+         The "signed-in" tag only appears when someone is signed in (sec:authorize); the login and
+         setup pages still return to the kiosk when left alone, but don't send keep-alive pings.
+         Why one tag per value with th:content, instead of data-... attributes on one tag? Thymeleaf
+         evaluates generic th:data-* attributes in a "restricted" mode that refuses bean calls on
+         requests with parameters (e.g. a report with ?from=...), which broke those pages. -->
+    <meta name="soarin-admin-idle-seconds" th:content="${@adminIdle.seconds()}">
+    <meta name="soarin-admin-idle-warning-seconds" th:content="${@adminIdle.warningSeconds()}">
+    <meta name="soarin-admin-idle-keep-alive-seconds" th:content="${@adminIdle.keepAliveSeconds()}">
+    <meta name="soarin-admin-idle-keep-alive-url" th:content="@{/admin/keep-alive}">
+    <meta name="soarin-admin-idle-kiosk-url" th:content="@{/}">
+    <meta name="soarin-admin-idle-signed-in" content="true" sec:authorize="isAuthenticated()">
     <script th:src="@{/admin/admin-idle.js}" defer></script>
 </head>
 

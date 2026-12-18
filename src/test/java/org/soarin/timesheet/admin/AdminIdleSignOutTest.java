@@ -59,13 +59,26 @@ class AdminIdleSignOutTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(html).contains("src=\"/admin/admin-idle.js\"")
-                .contains("name=\"soarin-admin-idle\"")
-                .contains("data-idle-seconds=\"300\"")
-                .contains("data-warning-seconds=\"30\"")
-                .contains("data-keep-alive-seconds=\"60\"")
-                .contains("data-signed-in=\"true\"")
-                .contains("data-keep-alive-url=\"/admin/keep-alive\"")
-                .contains("data-kiosk-url=\"/\"");
+                .contains("<meta name=\"soarin-admin-idle-seconds\" content=\"300\">")
+                .contains("<meta name=\"soarin-admin-idle-warning-seconds\" content=\"30\">")
+                .contains("<meta name=\"soarin-admin-idle-keep-alive-seconds\" content=\"60\">")
+                .contains("<meta name=\"soarin-admin-idle-keep-alive-url\" content=\"/admin/keep-alive\">")
+                .contains("<meta name=\"soarin-admin-idle-kiosk-url\" content=\"/\">")
+                .contains("soarin-admin-idle-signed-in");
+    }
+
+    /**
+     * Regression: the first version put these settings in th:data-* attributes, which Thymeleaf
+     * evaluates in "restricted" mode - every admin page opened with request parameters (a report
+     * date range, a form that failed validation) crashed. Open one with parameters to be sure.
+     */
+    @Test
+    void pagesWithRequestParametersStillRender() throws Exception {
+        createAdmin("idleadmin");
+        mvc.perform(get("/admin/reports/team").param("from", "2026-01-01").param("to", "2026-01-31")
+                        .session(signIn("idleadmin")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("soarin-admin-idle-seconds")));
     }
 
     @Test
@@ -73,16 +86,18 @@ class AdminIdleSignOutTest extends IntegrationTest {
         createMentor("idlementor");
         mvc.perform(get("/admin").session(signIn("idlementor")))
                 .andExpect(content().string(containsString("src=\"/admin/admin-idle.js\"")))
-                .andExpect(content().string(containsString("data-signed-in=\"true\"")));
+                .andExpect(content().string(containsString("soarin-admin-idle-signed-in")));
     }
 
     @Test
     void theLoginPageAlsoReturnsToTheKioskButSendsNoKeepAlives() throws Exception {
         createAdmin("idleadmin");
-        mvc.perform(get("/admin/login"))
+        String html = mvc.perform(get("/admin/login"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("src=\"/admin/admin-idle.js\"")))
-                .andExpect(content().string(containsString("data-signed-in=\"false\"")));
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).contains("src=\"/admin/admin-idle.js\"")
+                .contains("soarin-admin-idle-seconds")
+                .doesNotContain("soarin-admin-idle-signed-in");
     }
 
     @Test
