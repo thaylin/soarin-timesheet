@@ -87,6 +87,29 @@ class SeasonYearsServiceTest extends IntegrationTest {
     }
 
     @Test
+    void anExplicitNotSetCorrectionSticksOverAnAutomaticNotSet() {
+        setNow("2026-06-01T12:00");
+        Student ada = createStudent("1", "Ada", "Lovelace", null);       // frozen as an automatic "Not set"
+        Season off = createSeason("2026 Off", SeasonType.OFF_SEASON, "2026-05-01", "2026-12-31", 1, 20);
+
+        setNow("2027-01-05T12:00");                    // season over: nothing is filled in any more
+        Student loaded = students.findById(ada.getId()).orElseThrow();
+        loaded.setYearsOfService(3);
+        students.save(loaded);
+        assertThat(yearsIn(off, ada)).isEqualTo(3);    // the automatic "Not set" falls back to today's number
+
+        // The admin says: for that season it really was "Not set".
+        Map<Long, Integer> wanted = new HashMap<>();
+        wanted.put(ada.getId(), null);
+        assertThat(years.correct(off, wanted, "chris")).isEqualTo(1);
+        assertThat(yearsIn(off, ada)).isNull();
+        assertThat(years.frozenRows(off).get(ada.getId()).getCorrectedBy()).isEqualTo("chris");
+
+        // Saving the page again with the same values changes nothing.
+        assertThat(years.correct(off, wanted, "chris")).isZero();
+    }
+
+    @Test
     void adminsCanCorrectASeasonsNumbers() {
         setNow("2026-06-01T12:00");
         Student ada = createStudent("1", "Ada", "Lovelace", 2);

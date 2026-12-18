@@ -166,18 +166,21 @@ public class SeasonYearsService {
             }
             Integer wanted = yearsByStudentId.get(s.getId());
             SeasonStudentYears row = existing.get(s.getId());
-            if (row == null) {
-                // Only store a row if it differs from what would be used anyway (their current number).
-                if (!Objects.equals(wanted, s.getYearsOfService())) {
-                    SeasonStudentYears created = new SeasonStudentYears(season.getId(), s.getId(), wanted, clock.instant());
-                    created.correct(wanted, clock.instant(), actorUsername);
-                    frozen.save(created);
-                    changed++;
-                }
-            } else if (!Objects.equals(wanted, row.getYearsOfService())) {
-                row.correct(wanted, clock.instant(), actorUsername);
-                changed++;
+            // Compare with the number that is actually used now (the rule in yearsFor), not just the
+            // stored one: an automatic "Not set" row falls back to the student's current number, so
+            // an admin choosing "Not set" there is a real change and must be recorded (correctedBy
+            // set), otherwise the fallback would keep using the current number.
+            if (Objects.equals(wanted, yearsFor(row, s))) {
+                continue;
             }
+            if (row == null) {
+                SeasonStudentYears created = new SeasonStudentYears(season.getId(), s.getId(), wanted, clock.instant());
+                created.correct(wanted, clock.instant(), actorUsername);
+                frozen.save(created);
+            } else {
+                row.correct(wanted, clock.instant(), actorUsername);
+            }
+            changed++;
         }
         log.info("Admin '{}' corrected years of service for {} students in season {}", actorUsername, changed, season.getId());
         return changed;
