@@ -100,7 +100,9 @@
         <h2>Forms</h2>
         <ul class="form-status">
             <li th:each="fs : ${formStatus}" th:classappend="${fs.done()} ? 'done' : 'missing'">
-                <span th:text="${fs.done()} ? '✔' : '✘'" aria-hidden="true">✔</span>
+                <!-- Words, not tick/cross symbols: the Pi's browser has no font for those and would draw
+                     boxes (issue #63). The CSS colours this first span green or red. -->
+                <span class="form-state" th:text="${fs.done()} ? 'Done:' : 'Not done:'">Done:</span>
                 <span th:text="${fs.form().name}">Shop Safety Quiz</span>
                 <span class="hint" th:if="${fs.done()}"
                       th:text="'(recorded by ' + ${fs.record().recordedBy()} + ', ' + ${@adminFormat.date(fs.record().recordedAt())} + ')'">(recorded)</span>

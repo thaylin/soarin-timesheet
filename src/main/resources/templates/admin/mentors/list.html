@@ -53,8 +53,8 @@
                  GroupService.groupNamesFor. #strings.listJoin turns ["Build","Programming"] into "Build, Programming". -->
             <td th:text="${groupNames.containsKey(m.id)} ? ${#strings.listJoin(groupNames.get(m.id), ', ')} : '-'">Build, Programming</td>
             <td><span th:text="${m.active} ? 'Active' : 'Inactive'">Active</span>
-                <span sec:authorize="hasRole('ADMIN')" th:if="${withNotice.contains(m.id)}" class="badge"
-                      title="Has a kiosk notice (see Edit)">📌 notice</span></td>
+                <span sec:authorize="hasRole('ADMIN')" th:if="${withNotice.contains(m.id)}" class="badge warn"
+                      title="Has a kiosk notice (see Edit)">Notice</span></td>
             <td class="row-actions">
                 <a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/mentors/{id}/edit(id=${m.id})}">Edit</a>
                 <a th:href="@{/admin/students/{id}/timesheet(id=${m.id})}">Timesheet</a>
