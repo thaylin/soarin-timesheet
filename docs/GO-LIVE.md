@@ -46,17 +46,29 @@ already done.
       curl -fsSL https://get.docker.com | sh
       sudo usermod -aG docker $USER      # then log out and back in
       ```
-- [ ] Get the app:
+- [ ] **Download the app (clone the repository).** The Pi needs its own copy of the code from
+      GitHub. Make a folder your normal user owns, then clone into it:
       ```bash
-      git clone https://github.com/thaylin/soarin-timesheet.git
-      cd soarin-timesheet
+      sudo apt install -y git                              # if git isn't installed yet
+      sudo mkdir -p /opt/soarin-timesheet
+      sudo chown "$USER":"$USER" /opt/soarin-timesheet
+      git clone https://github.com/thaylin/soarin-timesheet.git /opt/soarin-timesheet
       ```
-- [ ] Create `.env` with a **long random database password** (never commit or share this file):
+- [ ] **Go into that folder.** Every later command in this checklist runs from here:
+      ```bash
+      cd /opt/soarin-timesheet
+      ls .env.example                                      # should print ".env.example"
+      ```
+- [ ] **Create `.env`** (the settings file) with a **long random database password**. It is not
+      downloaded: you make it from `.env.example`, which came with the code. It holds secrets, so
+      never commit, email or share it:
       ```bash
       cp .env.example .env
       sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
       chmod 600 .env
       ```
+- [ ] **Keep a copy of `.env` with your backups** (e.g. on the backup USB drive, step 9).
+      Restoring a backup on a new Pi needs this same file.
 - [ ] Make sure `.env` has **no** `SPRING_PROFILES_ACTIVE=demo` (that adds fake students).
 
 ## 3. Low-memory Pi only (1 GB RAM)
@@ -135,7 +147,7 @@ Details: [Backups and restore](../README.md#backups-and-restore).
 - [ ] Run `scripts/backup.sh` once by hand - it should say **"Backup OK"**.
 - [ ] Nightly backups: `crontab -e` and add (use your real folder path):
       ```cron
-      30 2 * * * cd /home/<user>/soarin-timesheet && scripts/backup.sh >> backups/backup.log 2>&1
+      30 2 * * * cd /opt/soarin-timesheet && scripts/backup.sh >> backups/backup.log 2>&1
       ```
       (The user must be in the `docker` group - step 2 - or put it in `sudo crontab -e` instead.)
 - [ ] Next morning: `tail backups/backup.log` shows last night's "Backup OK".
@@ -188,7 +200,7 @@ Details: [Backups and restore](../README.md#backups-and-restore).
 
 Each update's pull request on GitHub says if anything extra is needed. Normally:
 
-- [ ] `cd ~/soarin-timesheet` (wherever it was cloned)
+- [ ] `cd /opt/soarin-timesheet` (or wherever it was cloned, e.g. `~/soarin-timesheet` on older installs)
 - [ ] `scripts/backup.sh` - always take a backup first
 - [ ] `git pull`
 - [ ] `docker compose up -d --build` (a few minutes; the kiosk is down for about a minute, so do it
