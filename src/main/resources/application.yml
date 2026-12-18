@@ -55,9 +55,9 @@ server:
   forward-headers-strategy: native
   servlet:
     session:
-      # Admins are signed out after 30 minutes without clicking anything - important on shared
-      # shop computers.
-      timeout: 30m
+      # No "timeout" here on purpose: how long an idle sign-in lasts is soarin.admin-idle-timeout
+      # below. AdminIdleTimeout.java sets each session's server-side lifetime from it (plus a
+      # two-minute safety margin), so there is only one number to change.
       cookie:
         # The session cookie can't be read by JavaScript, and is never sent along with requests
         # that start on other websites.
@@ -76,6 +76,10 @@ soarin:
   zone: America/New_York
   # A second scan of the same badge within this time is ignored ("already recorded").
   duplicate-window: 60s
+  # An admin page with no mouse or keyboard activity for this long signs out and opens the kiosk
+  # (with a "Still there?" warning 30 seconds before). Shared shop computers must not stay signed
+  # in. Change it with SOARIN_ADMINIDLETIMEOUT in .env, e.g. SOARIN_ADMINIDLETIMEOUT=10m.
+  admin-idle-timeout: 5m
   scheduling:
     # Background jobs (midnight auto sign-out). Tests turn this off.
     enabled: true

@@ -28,8 +28,8 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  *   <tr><th>URLs</th><th>Who</th></tr>
  *   <tr><td>{@code /}, kiosk page files, {@code /api/kiosk/**}</td><td>Everyone (it's the kiosk)</td></tr>
  *   <tr><td>GET {@link #PUBLIC_BRANDING} (team colours, logo, name)</td><td>Everyone (the kiosk and login page show them)</td></tr>
- *   <tr><td>{@code /admin/login}, {@code /admin/setup}, admin stylesheet</td><td>Everyone (you must be able to reach the login page!)</td></tr>
- *   <tr><td>{@code /admin/account/password}, {@code /admin/kiosk}</td><td>Any signed-in account (change your own password; "open the kiosk")</td></tr>
+ *   <tr><td>{@code /admin/login}, {@code /admin/setup}, admin stylesheet, idle sign-out script</td><td>Everyone (you must be able to reach the login page!)</td></tr>
+ *   <tr><td>{@code /admin/account/password}, {@code /admin/kiosk}, {@code /admin/keep-alive}</td><td>Any signed-in account (change your own password; "open the kiosk"; "I'm still here")</td></tr>
  *   <tr><td>GET of the pages in {@link #MENTOR_READABLE_PAGES}</td><td>ADMIN or MENTOR (mentors are read-only)</td></tr>
  *   <tr><td>everything else under {@code /admin/**}</td><td>ADMIN only - every change, every CSV download, accounts</td></tr>
  *   <tr><td>anything else</td><td>Nobody ("deny by default" - new URLs are locked until you add a rule)</td></tr>
@@ -118,11 +118,17 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, PUBLIC_BRANDING).permitAll()
                         .requestMatchers("/api/kiosk/**").permitAll()
                         // Reachable before signing in.
-                        .requestMatchers("/admin/login", "/admin/setup", "/admin/admin.css", "/error").permitAll()
+                        // admin-idle.js is the idle sign-out timer (issue #39). Every admin page loads
+                        // it, including the login page and mentors' pages, so it must be public like
+                        // the stylesheet. It contains no data - just code.
+                        .requestMatchers("/admin/login", "/admin/setup", "/admin/admin.css", "/admin/admin-idle.js",
+                                "/error").permitAll()
                         // Anyone signed in (admin or mentor) may change their own password.
                         .requestMatchers("/admin/account/password").hasAnyRole(ADMIN, MENTOR)
                         // "Open the kiosk" confirmation (top-bar Kiosk link) - it only signs you out.
                         .requestMatchers(HttpMethod.GET, "/admin/kiosk").hasAnyRole(ADMIN, MENTOR)
+                        // "I'm still working" ping from admin-idle.js (AdminKeepAliveController).
+                        .requestMatchers(HttpMethod.GET, "/admin/keep-alive").hasAnyRole(ADMIN, MENTOR)
                         // Mentors may LOOK at these pages (GET only - never change anything).
                         // CSV downloads (".csv") are deliberately not listed: exports stay admin-only.
                         .requestMatchers(HttpMethod.GET, MENTOR_READABLE_PAGES).hasAnyRole(ADMIN, MENTOR)

@@ -29,6 +29,21 @@
     <title th:text="${title} + ' · ' + ${b.displayName()} + ' Admin'">SOARIN Admin</title>
     <link rel="stylesheet" th:href="@{/admin/admin.css}">
     <link rel="stylesheet" th:href="@{/branding/theme.css(v=${b.themeVersion()})}">
+    <!-- Idle sign-out (GitHub issue #39): after a few minutes with no mouse/keyboard activity the
+         page signs out and opens the kiosk. The numbers come from the "adminIdle" Spring bean
+         (AdminIdleTimeout.java, set by soarin.admin-idle-timeout); admin-idle.js reads them from
+         this tag's data-... attributes, because the Content-Security-Policy forbids inline scripts.
+         data-signed-in is false on the login/setup pages: they still return to the kiosk when
+         left alone, but don't send "keep me signed in" pings.
+         (th:data-xyz="..." is Thymeleaf for "set the data-xyz attribute to this value".) -->
+    <meta name="soarin-admin-idle" content="idle sign-out settings"
+          th:data-idle-seconds="${@adminIdle.seconds()}"
+          th:data-warning-seconds="${@adminIdle.warningSeconds()}"
+          th:data-keep-alive-seconds="${@adminIdle.keepAliveSeconds()}"
+          th:data-signed-in="${#authorization.expression('isAuthenticated()')}"
+          th:data-keep-alive-url="@{/admin/keep-alive}"
+          th:data-kiosk-url="@{/}">
+    <script th:src="@{/admin/admin-idle.js}" defer></script>
 </head>
 
 <body>
