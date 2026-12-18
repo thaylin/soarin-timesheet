@@ -24,6 +24,30 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
+## v2.1.0 - not released yet
+
+Small fixes from testing v2.0.0 on the staging Pi.
+
+**Database change:** no
+
+**Extra steps:** none
+
+### Fixed
+- Admin pages no longer use emoji, which the Pi's browser can show as boxes: the Students and
+  Mentors lists show a plain **Notice** badge, the Timesheets overview says "Nothing to
+  review.", and a student's Edit page lists forms as **Done:** / **Not done:**. (#63)
+- A group with a group mentor but no students now says "No students in this group yet." on
+  its Members page, instead of "Nobody is in this group yet." under the mentor's name. (#64)
+- **Advance years of service** says "1 active student" (not "1 active students") when the
+  count is 1, everywhere on the page. (#67)
+- `scripts/rollback.sh`, `scripts/restore.sh` and the staging rehearsal no longer print raw
+  database messages (`NOTICE: drop cascades to ...`, `setval`) while restoring a backup. Real
+  errors are still shown and still stop the script. (#69)
+- Submitting a sign-in page that was left open too long now goes back to the sign-in page with
+  "This page expired. Please sign in again." instead of "You don't have access to this page
+  (Error 403)". Other forms left open too long say "This page expired. Reload it and try
+  again." (#70)
+
 ## v2.0.0 - 2026-12-18
 
 Students get years of service and grade level instead of graduation year, seasons become a list
