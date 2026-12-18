@@ -99,7 +99,7 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
         String html = page();
         assertThat(text(html)).contains("2 active students will go up by 1");  // first + third
         assertThat(html).contains("never been advanced")
-                .contains("have years of service")                               // the Not set line
+                .contains("has years of service")                                // the Not set line (1 student)
                 .contains("already")                                             // the at-12 line
                 .contains("Do this before adding the new season")
                 .doesNotContain("Undo last advance")
