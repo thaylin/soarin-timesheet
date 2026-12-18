@@ -497,7 +497,7 @@ Rules, so the hours stay trustworthy:
 | **Daily attendance** | Each day in the range (newest first): how many students came, total hours, and who came. |
 | **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
 | **Mentor time** | Like team time, for mentors who scan in: hours, days, visits, last sign-in, totals. Students are never included (and mentors never appear in the student reports). |
-| **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers the season set in **Settings** rather than a chosen range. |
+| **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers one season (the active one, or pick another) rather than a chosen range. |
 | **Individual time** | On a student's **Timesheet** page: **Download CSV** exports their entries for the range shown. |
 
 - Hours are counted exactly like the kiosk and timesheets: a late session crossing midnight is
@@ -933,7 +933,7 @@ dump and restore). See the comments in that file.
     │   ├── student/    Student entity, repository, roster service, CSV import
     │   ├── timelog/    TimeEntry entity + repository, midnight auto sign-out
     │   ├── kiosk/      kiosk API + sign-in/out rules
-    │   ├── groups/     student groups and their required hours
+    │   ├── groups/     student groups (names only; hours are per season)
     │   ├── forms/      kinds of form and which students have turned them in
     │   ├── season/     seasons, hours by years of service, frozen years, required shop time, kiosk season progress
     │   ├── photos/     profile pictures: resize, strip metadata, store (admin-only)

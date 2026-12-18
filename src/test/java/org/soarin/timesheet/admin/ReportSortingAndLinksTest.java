@@ -32,7 +32,6 @@ class ReportSortingAndLinksTest extends IntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-
     private static final RequestPostProcessor CHRIS = user("chris").roles("ADMIN");
     private static final RequestPostProcessor MONA = user("mona").roles("MENTOR");
 
