@@ -55,11 +55,13 @@ main {
     display: none;
 }
 
-/* Stored at up to 80x80 px, shown 40 px tall; width: auto keeps a wide logo's shape. */
+/* Stored at up to 80x80 px; shown inside a 80 px wide x 40 px tall box, keeping its own shape
+   (maximum sizes only, width and height "auto" - see .brand-logo in admin/admin.css for why). */
 .banner-logo {
-    height: 40px;
     width: auto;
+    height: auto;
     max-width: 80px;
+    max-height: 40px;
 }
 
 .banner-logo[hidden] {

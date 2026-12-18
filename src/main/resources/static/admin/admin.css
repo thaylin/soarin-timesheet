@@ -87,12 +87,17 @@ h2 {
     font-size: 1.1rem;
 }
 
-/* The logo is stored at up to 80x80 px and shown 40 px tall (sharp on high-resolution screens).
-   width: auto keeps a wide logo's shape instead of squashing it into a square. */
+/* The logo is stored at up to 80x80 px and shown at most 40 px tall and 80 px wide (sharp on
+   high-resolution screens). Only MAXIMUM sizes, with width and height both "auto", so the browser
+   scales it to fit inside that box while keeping its own shape: a square logo shows 40x40, a very
+   wide wordmark (say 80x20) stays 80x20 instead of being stretched to 40 px tall. (A fixed height
+   plus a max-width would distort anything wider than 2:1.) The width/height attributes in the HTML
+   only reserve space while it loads. */
 .brand-logo {
-    height: 40px;
     width: auto;
+    height: auto;
     max-width: 80px;
+    max-height: 40px;
 }
 
 .topbar .brand-suffix {
