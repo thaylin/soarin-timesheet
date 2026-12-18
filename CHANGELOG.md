@@ -30,8 +30,8 @@ The first numbered release: everything the app does today, plus a safe way to up
 
 **Database change:** yes, compared with a Pi installed before releases existed. If you go back,
 **rolling back means restoring the pre-update backup** (`scripts/rollback.sh` does that for you).
-<!-- RELEASING: this is "yes" because v1.0.0 is compared with whatever the live Pi ran before
-     (it may be missing recent database migrations). For later releases, work it out with the
+<!-- RELEASING: this is "yes" because v1.0.0 is compared with whatever the live Pi ran before:
+     at least V12 (team branding) is new since then, and possibly more. For later releases, work it out with the
      command in docs/RELEASING.md step 2. -->
 
 **Extra steps:** none. This is the first update done with `scripts/update.sh`. Before it, send
@@ -47,6 +47,12 @@ know what the Pi was running.
   version. One command to undo the last update, restoring the pre-update backup when the
   database changed. Step-by-step guide: [docs/UPDATING.md](docs/UPDATING.md).
 - `scripts/restore.sh` now starts the app from the version currently built (needed by rollback).
+
+- **Team name, FIRST team number, logo and banner colours** (Admin → Settings → Team and banner),
+  shown on the kiosk heading, the admin top bar and browser tab titles. Colours with too little
+  contrast are refused.
+- `scripts/trust-https-on-this-pi.sh` and README steps to trust the HTTPS certificate in
+  Chromium on a Raspberry Pi.
 
 ### Everything the app already did (summary)
 - **Kiosk:** sign in/out by scanning a badge or typing a student ID (or, if turned on, a full
