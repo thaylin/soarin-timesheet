@@ -56,8 +56,8 @@ know what the Pi was running.
 - `scripts/trust-https-on-this-pi.sh` and README steps to trust the HTTPS certificate in
   Chromium on a Raspberry Pi.
 
-<!-- RELEASING: the next three come from pull requests still open when this entry was written
-     (#53, #54, #55). Check they are merged before tagging; remove any that aren't. -->
+<!-- RELEASING: #53 and #54 are merged; #55 was still open when this entry was written.
+     Check it is merged before tagging, or remove its line. -->
 - **Admin lists:** a groups column on the student list, mentors shown per group, and deleting
   admin/mentor accounts (#53; database change).
 - **Reports:** names link to that person's timesheet, sortable columns, newest day first (#54).
