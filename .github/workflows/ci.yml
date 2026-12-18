@@ -95,7 +95,11 @@ jobs:
           curl -s -o /dev/null -w '%{redirect_url}' -d 'username=x&password=y' http://localhost:8080/admin/login \
             | grep '/admin/login?expired$'
           # ...and any other form is still refused (403), with the real error page saying why.
-          test "$(curl -s -o "$RUNNER_TEMP/expired.html" -w '%{http_code}' -X POST http://localhost:8080/admin/setup)" = 403
+          # "Accept: text/html" like a browser: without it Spring Boot answers errors with JSON
+          # instead of the error page.
+          test "$(curl -s -H 'Accept: text/html' -o "$RUNNER_TEMP/expired.html" -w '%{http_code}' \
+            -X POST http://localhost:8080/admin/setup)" = 403
+          cat "$RUNNER_TEMP/expired.html"
           grep 'This page expired. Reload it and try again.' "$RUNNER_TEMP/expired.html"
           if grep "You don't have access" "$RUNNER_TEMP/expired.html"; then echo "expected the expired wording"; exit 1; fi
       - name: Turn HTTPS on with the setup script
