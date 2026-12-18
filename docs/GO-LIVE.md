@@ -82,6 +82,11 @@ Details: [HTTPS for the admin area](../README.md#https-for-the-admin-area).
       ([steps per device](../README.md#installing-the-certificate-on-a-device)). On Windows choose
       **Trusted Root Certification Authorities** - not "automatically select".
 - [ ] Restart the browser, open **`https://<pi-address>/admin`** (no `:8080`!) - padlock, no warning.
+- [ ] Using the admin area **on a Raspberry Pi** (the server Pi itself, or a Pi as an admin
+      computer)? Chromium there needs the certificate too: run
+      `scripts/trust-https-on-this-pi.sh` as the normal desktop user, not with sudo
+      ([Raspberry Pi steps](../README.md#installing-the-certificate-on-a-device)). On the server Pi,
+      test with its network address, not `localhost`. A kiosk-only Pi doesn't need it.
 
 ## 6. Accounts
 
@@ -97,6 +102,8 @@ Details: [HTTPS for the admin area](../README.md#https-for-the-admin-area).
 
 - [ ] **Groups → Add group** for each group (e.g. Build, Programming) with its required hours
       ([Groups and the season](../README.md#groups-and-the-season)).
+- [ ] **Settings → Team and banner:** team name, FIRST team number, and optionally the logo and
+      banner colours ([details](../README.md#team-name-logo-and-colours)). Check the kiosk shows them.
 - [ ] **Settings:** set the **season** name and dates.
 - [ ] **Settings:** decide the two kiosk switches -
   - [ ] *Show season progress on the kiosk* (off by default; anyone nearby can see it).

@@ -62,14 +62,17 @@ public abstract class IntegrationTest {
 
     /**
      * Runs before every test: empty tables, settings back to their defaults (no season, kiosk
-     * progress off), and a known starting time (a plain winter weekday).
+     * progress off, default team branding and no logo), and a known starting time (a plain winter weekday).
      */
     @BeforeEach
     protected void resetDatabaseAndClock() {
-        jdbc.execute("TRUNCATE student_notice, student_photo, time_entry_audit, time_entry, student_form, form_type, student_group_member, "
+        jdbc.execute("TRUNCATE team_logo, student_notice, student_photo, time_entry_audit, time_entry, student_form, form_type, student_group_member, "
                 + "student_group, student, admin_account RESTART IDENTITY CASCADE");
         jdbc.execute("UPDATE shop_settings SET season_name = NULL, season_start = NULL, season_end = NULL, "
                 + "kiosk_shows_season_progress = FALSE, kiosk_name_entry = TRUE");
+        // Team branding (V12) back to the defaults: "Soarin", no number, the original colours.
+        jdbc.execute("UPDATE shop_settings SET team_name = 'Soarin', team_number = NULL, "
+                + "banner_background = '#17202b', banner_text = '#ffffff', accent_colour = '#1f5fae'");
         setNow("2026-01-15T15:00");
         // The kiosk throttle lives in memory and is shared by every test: start each one clean.
         kioskThrottle.reset();

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<!-- Settings (SettingsAdminController): season dates, the kiosk season-progress switch and the
-     kiosk name-entry switch. Admins only. -->
+<!-- Settings (SettingsAdminController): team name/number, logo and banner colours; season dates;
+     the kiosk season-progress switch and the kiosk name-entry switch. Admins only. -->
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{admin/fragments :: head('Settings')}"></head>
 <body>
@@ -8,6 +8,74 @@
 <main class="narrow">
     <div th:replace="~{admin/fragments :: flash}"></div>
     <h1>Settings</h1>
+
+    <!-- ===== Team and banner (BrandingService, issues #35 #44 #45) =====
+         "branding" is a branding.Branding snapshot and "colourPresets" the suggested colours
+         (BannerColours.PRESETS), both added by SettingsAdminController. -->
+    <h2>Team and banner</h2>
+    <p class="hint">Shown at the top of the kiosk and of every admin page, and in browser tab titles.
+        Everyone can see these (including the kiosk), so don't put anything private here.</p>
+    <!-- What the banner looks like now (same colours as the top bar above). -->
+    <div class="banner-preview" aria-label="Banner preview">
+        <img th:if="${branding.hasLogo()}" class="brand-logo"
+             th:src="@{/branding/logo.png(v=${branding.logoVersion()})}" alt="Team logo" width="40" height="40">
+        <span th:text="${branding.banner()}">SOARIN · Team 1234</span>
+    </div>
+
+    <h3>Name and FIRST team number</h3>
+    <form th:action="@{/admin/settings/team}" method="post" class="stack">
+        <label>Team name
+            <input type="text" name="teamName" th:value="${branding.teamName()}" maxlength="30" required>
+            <span class="hint">Always shown in capitals, e.g. "Soarin" shows as "SOARIN".</span>
+        </label>
+        <label>FIRST team number (optional)
+            <input type="text" name="teamNumber" th:value="${branding.teamNumber()}" inputmode="numeric"
+                   pattern="#?[0-9]{1,5}" maxlength="6" placeholder="e.g. 1234">
+            <span class="hint">Shown after the name ("SOARIN · Team 1234"). Leave empty to show the name only.</span>
+        </label>
+        <button type="submit" class="primary">Save name and number</button>
+    </form>
+
+    <h3>Logo</h3>
+    <p class="hint">A small logo shown next to the team name. JPEG or PNG up to 5 MB; a square picture
+        works best. It's shrunk to 80×80 px (shown at 40×40), hidden data such as phone location is
+        removed, and a <strong>transparent PNG background stays transparent</strong>.</p>
+    <!-- enctype="multipart/form-data" is required to upload a file. -->
+    <form th:action="@{/admin/settings/logo}" method="post" enctype="multipart/form-data" class="stack-inline">
+        <input type="file" name="logo" accept="image/jpeg,image/png" required aria-label="Logo file">
+        <button type="submit" class="primary" th:text="${branding.hasLogo()} ? 'Replace logo' : 'Upload logo'">Upload logo</button>
+    </form>
+    <form th:if="${branding.hasLogo()}" th:action="@{/admin/settings/logo/delete}" method="post">
+        <button type="submit" class="link danger">Remove logo</button>
+    </form>
+
+    <h3>Banner colours</h3>
+    <p class="hint">Pick from the suggested team colours or choose your own. Text must stay readable:
+        combinations with too little contrast are refused with an explanation. The kiosk's
+        green / blue / amber / red result colours never change.</p>
+    <form th:action="@{/admin/settings/colours}" method="post" class="stack">
+        <!-- type="color" always sends a "#rrggbb" code; the server checks it again anyway
+             (BannerColours.normalise), because a browser can be made to send anything.
+             list="colour-presets" offers the suggested colours (in Chromium-based browsers). -->
+        <div class="colour-row">
+            <label>Banner background
+                <input type="color" name="bannerBackground" th:value="${branding.bannerBackground()}" list="colour-presets">
+            </label>
+            <label>Banner text
+                <input type="color" name="bannerText" th:value="${branding.bannerText()}" list="colour-presets">
+            </label>
+            <label>Accent (buttons, links)
+                <input type="color" name="accent" th:value="${branding.accent()}" list="colour-presets">
+            </label>
+        </div>
+        <datalist id="colour-presets">
+            <option th:each="p : ${colourPresets}" th:value="${p.hex()}" th:label="${p.name()}">#17202b</option>
+        </datalist>
+        <button type="submit" class="primary">Save colours</button>
+    </form>
+    <form th:action="@{/admin/settings/colours/reset}" method="post">
+        <button type="submit" class="link">Reset to the original colours</button>
+    </form>
 
     <h2>Season</h2>
     <p class="hint">Required hours (set per group on the <a th:href="@{/admin/groups}">Groups</a> page) are counted

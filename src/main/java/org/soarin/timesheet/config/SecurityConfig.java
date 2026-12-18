@@ -27,6 +27,7 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  *   <caption>URL access</caption>
  *   <tr><th>URLs</th><th>Who</th></tr>
  *   <tr><td>{@code /}, kiosk page files, {@code /api/kiosk/**}</td><td>Everyone (it's the kiosk)</td></tr>
+ *   <tr><td>GET {@link #PUBLIC_BRANDING} (team colours, logo, name)</td><td>Everyone (the kiosk and login page show them)</td></tr>
  *   <tr><td>{@code /admin/login}, {@code /admin/setup}, admin stylesheet</td><td>Everyone (you must be able to reach the login page!)</td></tr>
  *   <tr><td>{@code /admin/account/password}, {@code /admin/kiosk}</td><td>Any signed-in account (change your own password; "open the kiosk")</td></tr>
  *   <tr><td>GET of the pages in {@link #MENTOR_READABLE_PAGES}</td><td>ADMIN or MENTOR (mentors are read-only)</td></tr>
@@ -90,6 +91,17 @@ public class SecurityConfig {
             "/admin/reports/mentors",
     };
 
+    /**
+     * The team branding URLs ({@code branding.BrandingController}) - the stylesheet with the banner
+     * colours, the logo and the team name/number for the kiosk. Public because the kiosk and the
+     * login page show them, and none of it is private. GET only: changing them is admin-only.
+     */
+    static final String[] PUBLIC_BRANDING = {
+            "/branding/theme.css",
+            "/branding/logo.png",
+            "/branding/info",
+    };
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http,
                                                    LoginAttemptService loginAttempts,
@@ -100,7 +112,10 @@ public class SecurityConfig {
                         // by Spring Security; let them through so they render normally.
                         .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
                         // The kiosk.
-                        .requestMatchers("/", "/index.html", "/kiosk.js", "/kiosk.css", "/favicon.ico").permitAll()
+                        .requestMatchers("/", "/index.html", "/kiosk.js", "/kiosk.css", "/kiosk-banner.js",
+                                "/favicon.ico").permitAll()
+                        // Team name/number, banner colours and logo (kiosk banner, admin top bar).
+                        .requestMatchers(HttpMethod.GET, PUBLIC_BRANDING).permitAll()
                         .requestMatchers("/api/kiosk/**").permitAll()
                         // Reachable before signing in.
                         .requestMatchers("/admin/login", "/admin/setup", "/admin/admin.css", "/error").permitAll()
