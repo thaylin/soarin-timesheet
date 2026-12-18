@@ -45,13 +45,20 @@
     </p>
 
     <h2>What will happen</h2>
+    <!-- Singular or plural (issue #67): "1 active student has", "2 active students have". Same
+         "count == 1 ? singular : plural" test as the reminder on the Students list. The words are
+         in a th:block (it leaves no tag in the page) so the number keeps its own formatting. -->
     <ul>
-        <li><strong th:text="${status.willChange()}">40</strong> active students will go up by 1.</li>
-        <li th:if="${status.notSet() > 0}"><span th:text="${status.notSet()}">3</span> active students have years of service
-            <em>Not set</em> and won't change.
+        <li><strong th:text="${status.willChange()}">40</strong>
+            <th:block th:text="${status.willChange() == 1} ? 'active student' : 'active students'">active students</th:block>
+            will go up by 1.</li>
+        <li th:if="${status.notSet() > 0}"><span th:text="${status.notSet()}">3</span>
+            <th:block th:text="${status.notSet() == 1} ? 'active student has' : 'active students have'">active students have</th:block>
+            years of service <em>Not set</em> and won't change.
             <a th:href="@{/admin/students(show='ACTIVE', yearsNotSet=true)}">Fill them in first</a>.</li>
-        <li th:if="${status.atMaximum() > 0}"><span th:text="${status.atMaximum()}">0</span> active students are already
-            at 12 and won't change.</li>
+        <li th:if="${status.atMaximum() > 0}"><span th:text="${status.atMaximum()}">0</span>
+            <th:block th:text="${status.atMaximum() == 1} ? 'active student is' : 'active students are'">active students are</th:block>
+            already at 12 and won't change.</li>
     </ul>
 
     <form th:action="@{/admin/students/advance-years}" method="post" class="stack">
@@ -61,7 +68,8 @@
         <label class="choice">
             <input type="checkbox" name="confirm" value="true" required>
             <span>I understand this adds 1 to the years of service of
-                <span th:text="${status.willChange()}">40</span> active students.</span>
+                <span th:text="${status.willChange()}">40</span>
+                <th:block th:text="${status.willChange() == 1} ? 'active student.' : 'active students.'">active students.</th:block></span>
         </label>
         <button type="submit" class="primary">Advance years of service</button>
     </form>
@@ -69,7 +77,8 @@
     <section th:if="${status.canUndo()}" class="danger-zone">
         <h2>Pressed by mistake?</h2>
         <p>Undo subtracts 1 from exactly the
-            <span th:text="${last.studentsChanged}">40</span> students the last advance changed
+            <span th:text="${last.studentsChanged}">40</span>
+            <th:block th:text="${last.studentsChanged == 1} ? 'student' : 'students'">students</th:block> the last advance changed
             (students added since then are not touched).</p>
         <form th:action="@{/admin/students/advance-years/undo}" method="post">
             <input type="hidden" name="advanceId" th:value="${status.lastId()}">
