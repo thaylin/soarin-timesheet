@@ -185,6 +185,27 @@ class ReportSortingAndLinksTest extends IntegrationTest {
         assertBefore(csv, "2026-11-18,", "2026-11-16,");
     }
 
+    /**
+     * Every report page rendered WITH query parameters, as an admin and as a read-only mentor.
+     * Thymeleaf evaluates some expressions (e.g. inside {@code @{...}} links) in "restricted" mode,
+     * which only fails at render time - so each page/parameter combination must actually be rendered,
+     * including the range picker's quick-range links that carry the sort along.
+     */
+    @Test
+    void everyReportRendersWithRangeSortAndFilterParameters() throws Exception {
+        season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        for (RequestPostProcessor who : List.of(CHRIS, MONA)) {
+            for (String report : List.of("/admin/reports/team", "/admin/reports/mentors", "/admin/reports/daily")) {
+                String page = fetch(week(report).param("sort", "hours").param("dir", "asc"), who);
+                // The quick-range links keep the sort (preset + sort + dir).
+                assertThat(page).contains("preset=THIS_WEEK&sort=hours&dir=asc");
+                fetch(get(report).param("preset", "LAST_MONTH").param("sort", "hours").param("dir", "desc"), who);
+            }
+            fetch(get("/admin/reports/roster").param("show", "ALL").param("sort", "grad").param("dir", "desc"), who);
+            fetch(get("/admin/reports/requirements").param("sort", "status").param("dir", "desc"), who);
+        }
+    }
+
     @Test
     void everySortableHeadingWorksOnEveryReportAndItsCsv() throws Exception {
         season.updateSeason("Test", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");

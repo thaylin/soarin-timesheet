@@ -11,7 +11,7 @@ import org.soarin.timesheet.student.Student;
  *
  * <p>Each constant lists the column keys used in the URL ({@code ?sort=hours&dir=desc}) and what each
  * key sorts by. The keys must match the ones the templates pass to {@code sortLink(...)}; the tests in
- * {@code ReportSortingTest} click every heading of every report to make sure they do.
+ * {@code ReportSortingAndLinksTest} click every heading of every report to make sure they do.
  *
  * <p>Defaults (what you see when you open a report):
  * <ul>
