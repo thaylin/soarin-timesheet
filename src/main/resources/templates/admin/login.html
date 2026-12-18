@@ -9,6 +9,9 @@
 
     <!-- Messages chosen by the ?error / ?locked / ... part of the URL. -->
     <p class="flash error" th:if="${param.error}">Sign-in failed. Check your username and password.</p>
+    <!-- ?expired: the sign-in form was submitted with an out-of-date security token (its session had
+         ended), so ExpiredFormAccessDeniedHandler sent the browser back here (issue #70). -->
+    <p class="flash error" th:if="${param.expired}">This page expired. Please sign in again.</p>
     <p class="flash error" th:if="${param.locked}">Too many failed attempts. Wait 5 minutes, then try again.</p>
     <p class="flash error" th:if="${param.deactivated}">This account has been deactivated.</p>
     <p class="flash success" th:if="${param.roleChanged}">Your account's role was changed. Please sign in again.</p>

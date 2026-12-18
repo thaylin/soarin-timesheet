@@ -163,7 +163,8 @@ EOF
     if [ "$data_kind" = dump ]; then
         restore_backup "$data_file" || fail "Restoring $data_file failed." "This Pi's earlier data is in $saved."
     else
-        # Empty the database (same SQL a restore uses), then start with the demo profile, which
+        # Empty the database (same SQL a restore uses, run just as quietly - QUIET_PSQL_ENV in
+        # update-common.sh, issue #69), then start with the demo profile, which
         # adds 3 made-up students to an empty roster. Flyway creates every table of <from>.
         # SPRING_PROFILES_ACTIVE set here only for this one start: docker compose prefers it over
         # .env, and update.sh's own restart later goes back to .env's setting.
@@ -171,8 +172,8 @@ EOF
         # "a && b || fail" would be ambiguous, and shellcheck rightly warns about it).
         # shellcheck disable=SC2016
         if ! { docker compose up -d --wait db \
-                && printf '%s\n' "$WIPE_SCHEMA_SQL" | docker compose exec -T db sh -c \
-                    'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+                && printf '%s\n' "$WIPE_SCHEMA_SQL" | docker compose exec -T -e "$QUIET_PSQL_ENV" db sh -c \
+                    'psql -X -q -o /dev/null -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
                 && SPRING_PROFILES_ACTIVE=demo docker compose up -d; }; then
             fail "Emptying the database or starting $from_desc failed." "This Pi's earlier data is in $saved."
         fi

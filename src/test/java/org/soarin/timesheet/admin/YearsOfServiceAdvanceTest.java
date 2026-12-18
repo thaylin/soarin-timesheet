@@ -85,17 +85,60 @@ class YearsOfServiceAdvanceTest extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    /**
+     * The page as plain text: tags deleted (the template already has spaces between words) and
+     * runs of spaces/line breaks squeezed to one space, so a test can check a whole sentence like
+     * a person reads it, however the template splits it over lines and tags.
+     */
+    private static String text(String html) {
+        return html.replaceAll("<[^>]+>", "").replaceAll("\\s+", " ");
+    }
+
     @Test
     void thePageExplainsWhatWillChangeBeforeAnythingDoes() throws Exception {
         String html = page();
+        assertThat(text(html))
+                .contains("2 active students will go up by 1")                   // first + third
+                .contains("has years of service");                               // the Not set line (1 student)
         assertThat(html).contains("never been advanced")
-                .contains("<strong>2</strong> active students will go up by 1")   // first + third
-                .contains("have years of service")                               // the Not set line
                 .contains("already")                                             // the at-12 line
                 .contains("Do this before adding the new season")
                 .doesNotContain("Undo last advance")
                 .doesNotContain("Careful:");
         assertThat(yearsOf(first)).isEqualTo(1);
+    }
+
+    /**
+     * Singular/plural (issue #67). The standard roster has 2 students who will go up (plural) and
+     * exactly 1 "Not set" and 1 "already at 12" (singular).
+     */
+    @Test
+    void countsOfOneAreSingularAndOtherCountsPlural() throws Exception {
+        assertThat(text(page()))
+                .contains("2 active students will go up by 1.")
+                .contains("1 active student has years of service Not set and won't change.")
+                .contains("1 active student is already at 12 and won't change.")
+                .contains("I understand this adds 1 to the years of service of 2 active students.")
+                .doesNotContain("1 active students");
+    }
+
+    /** With exactly 1 student to advance, every sentence about them is singular, Undo included (issue #67). */
+    @Test
+    void oneStudentToAdvanceIsSingularEverywhere() throws Exception {
+        third.setActive(false);
+        students.save(third);                                  // leaves only "first" to advance
+
+        assertThat(text(page()))
+                .contains("1 active student will go up by 1.")
+                .contains("I understand this adds 1 to the years of service of 1 active student.")
+                .doesNotContain("1 active students");
+
+        mvc.perform(post(PAGE).with(CHRIS).with(csrf()).param("confirm", "true").param("revision", "none"))
+                .andExpect(flash().attribute("message", "Years of service advanced for 1 student."));
+        assertThat(text(page()))
+                .contains("(1 student)")                                    // "Last advanced on ..."
+                .contains("Undo subtracts 1 from exactly the 1 student the last advance changed")
+                .doesNotContain("1 students");
     }
 
     @Test

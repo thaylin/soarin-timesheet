@@ -512,8 +512,10 @@ ul.form-status li {
     margin: 0.3rem 0;
 }
 
-ul.form-status li.done span:first-child { color: var(--ok-text); }
-ul.form-status li.missing span:first-child { color: var(--err-text); }
+/* "Done:" / "Not done:" in front of each form: plain words, not tick/cross symbols (issue #63). */
+ul.form-status .form-state { font-weight: 600; }
+ul.form-status li.done .form-state { color: var(--ok-text); }
+ul.form-status li.missing .form-state { color: var(--err-text); }
 
 /* ---- Required shop time status pills ---------------------------------------------- */
 

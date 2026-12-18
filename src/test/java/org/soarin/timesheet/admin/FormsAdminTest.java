@@ -148,4 +148,21 @@ class FormsAdminTest extends IntegrationTest {
         mvc.perform(post("/admin/forms/types").with(MONA).with(csrf()).param("name", "X")).andExpect(status().isForbidden());
         assertThat(records.findForStudent(ada.getId())).isEmpty();
     }
+
+    /**
+     * The "Forms" list on a student's Edit page says "Done:" / "Not done:" in words. It used to
+     * show tick and cross symbols, which the Pi's browser can draw as empty boxes (issue #63).
+     */
+    @Test
+    void studentEditPageSaysDoneOrNotDoneInWords() throws Exception {
+        forms.createType("Consent and Release", null, 1, "chris");
+        forms.saveGrid(List.of(), List.of(FormService.Cell.parse(key())), "chris"); // Safety Quiz turned in
+
+        mvc.perform(get("/admin/students/" + ada.getId() + "/edit").with(CHRIS))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString(">Done:</span>")))
+                .andExpect(content().string(containsString(">Not done:</span>")))
+                .andExpect(content().string(not(containsString("✔")))) // heavy check mark
+                .andExpect(content().string(not(containsString("✘")))); // heavy ballot X
+    }
 }

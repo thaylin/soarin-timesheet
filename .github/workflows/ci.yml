@@ -41,6 +41,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Maven downloads for the Docker build, kept between CI runs (issue #66). The Dockerfile's
+      # "RUN --mount=type=cache,target=/root/.m2" cache starts EMPTY on a fresh runner, so every
+      # "docker compose up --build" downloaded all dependencies from Maven Central, which
+      # sometimes answers "429 Too Many Requests" and failed the job.
+      # 1. actions/cache restores a folder saved by an earlier run (and saves it at the end of
+      #    the job if it wasn't an exact match). It lives in runner.temp, OUTSIDE the checkout,
+      #    so it never shows up in git status.
+      # 2. buildkit-cache-dance copies that folder INTO Docker's /root/.m2 cache mount, and at the
+      #    end of the job copies the mount back out so step 1 can save it. It uses the Docker
+      #    daemon's own builder - the same one docker compose builds with - so every build in
+      #    this job finds the downloads already there. The image is still built from our
+      #    Dockerfile, exactly as on the Pi.
+      # Same cache key as update-rollback: the dependencies are the same (only pom.xml decides).
+      - name: Restore cached Maven downloads (for the Docker build)
+        id: m2-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/docker-cache-mounts
+          key: docker-m2-${{ hashFiles('pom.xml') }}
+          restore-keys: docker-m2-
+      - name: Put them into Docker's build cache
+        uses: reproducible-containers/buildkit-cache-dance@v3
+        with:
+          dockerfile: Dockerfile
+          cache-dir: ${{ runner.temp }}/docker-cache-mounts
+          scratch-dir: ${{ runner.temp }}/docker-cache-scratch
+          # An exact hit is already saved; don't spend time copying it back out.
+          skip-extraction: ${{ steps.m2-cache.outputs.cache-hit }}
       - name: proxy/Caddyfile is valid with HTTPS on and off
         run: |
           for addr in "" "192.168.1.50"; do
@@ -59,6 +87,21 @@ jobs:
           # Fresh database, so the admin area shows first-run setup.
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/admin/setup)" = 200
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/)" = 200
+      - name: Out-of-date forms say "This page expired" (issue #70)
+        run: |
+          set -x
+          # curl sends no CSRF token, exactly like a form whose session has ended.
+          # The sign-in form goes back to the sign-in page with the "expired" message...
+          curl -s -o /dev/null -w '%{redirect_url}' -d 'username=x&password=y' http://localhost:8080/admin/login \
+            | grep '/admin/login?expired$'
+          # ...and any other form is still refused (403), with the real error page saying why.
+          # "Accept: text/html" like a browser: without it Spring Boot answers errors with JSON
+          # instead of the error page.
+          test "$(curl -s -H 'Accept: text/html' -o "$RUNNER_TEMP/expired.html" -w '%{http_code}' \
+            -X POST http://localhost:8080/admin/setup)" = 403
+          cat "$RUNNER_TEMP/expired.html"
+          grep 'This page expired. Reload it and try again.' "$RUNNER_TEMP/expired.html"
+          if grep "You don't have access" "$RUNNER_TEMP/expired.html"; then echo "expected the expired wording"; exit 1; fi
       - name: Turn HTTPS on with the setup script
         run: scripts/setup-https.sh localhost
       - name: What browsers see with HTTPS on
@@ -111,6 +154,25 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Cached Maven downloads for the Docker builds (issue #66) - see the "https" job for how
+      # this works. Especially useful here: this job builds the image several times
+      # (install, updates, rollbacks, rehearsals), all through scripts/*.sh, which run plain
+      # "docker compose build". The folders are in runner.temp, outside the checkout, because
+      # the next step commits with "git add -A" and update.sh wants a clean checkout.
+      - name: Restore cached Maven downloads (for the Docker builds)
+        id: m2-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/docker-cache-mounts
+          key: docker-m2-${{ hashFiles('pom.xml') }}
+          restore-keys: docker-m2-
+      - name: Put them into Docker's build cache
+        uses: reproducible-containers/buildkit-cache-dance@v3
+        with:
+          dockerfile: Dockerfile
+          cache-dir: ${{ runner.temp }}/docker-cache-mounts
+          scratch-dir: ${{ runner.temp }}/docker-cache-scratch
+          skip-extraction: ${{ steps.m2-cache.outputs.cache-hit }}
       - name: Make throwaway releases (local tags only)
         run: |
           set -x
@@ -207,15 +269,31 @@ jobs:
       - name: Roll back (restores the pre-update backup)
         run: |
           set -x
+          # pipefail: "script | tee file" fails if the SCRIPT fails, not only if tee does.
+          set -o pipefail
+          # Restores must print only the scripts' own messages (issue #69): no raw psql
+          # "NOTICE: drop cascades to ...", "DETAIL: ..." or "setval" lines. 2>&1 checks both
+          # output streams, like the person at the terminal sees them.
+          no_psql_noise() {
+            if grep -E 'NOTICE:|DETAIL:|setval' "$1"; then echo "psql noise reached the terminal (issue #69)"; exit 1; fi
+          }
           scripts/rollback.sh --dry-run | grep 'CHANGED THE DATABASE' > /dev/null
           # KEEP=1: rollback's own safety backup must not delete the pre-update backup it needs.
-          KEEP=1 scripts/rollback.sh --yes
+          KEEP=1 scripts/rollback.sh --yes 2>&1 | tee "$RUNNER_TEMP/rollback1.txt"
+          no_psql_noise "$RUNNER_TEMP/rollback1.txt"
           test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.0^{commit}')"
           docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null
           # The table v900.0.1 created is gone again: the database was restored.
           test -z "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_update_test')")"
           # ...and so is Flyway's record of it, so v900.0.1 could be installed again later.
           test "$(docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT count(*) FROM flyway_schema_history WHERE version = '9000'")" = 0
+          # restore.sh uses the same restore code: restoring that same backup again by hand is
+          # just as quiet, and leaves the data as it is now (so the steps below are unaffected).
+          scripts/restore.sh --yes backups/pre-update-v900.0.1-*.dump 2>&1 | tee "$RUNNER_TEMP/restore.txt"
+          no_psql_noise "$RUNNER_TEMP/restore.txt"
+          grep -q 'Restore complete.' "$RUNNER_TEMP/restore.txt"
+          for i in $(seq 1 60); do curl -fsS -o /dev/null http://localhost:8080/ && break; sleep 3; done
+          curl -fsS -o /dev/null http://localhost:8080/
           # A second rollback is refused (it only undoes one update).
           if scripts/rollback.sh --yes; then echo "expected this to fail"; exit 1; fi
       - name: Update to v900.0.2 and roll back (no database change, data kept)
@@ -247,8 +325,11 @@ jobs:
           git checkout -q --detach v900.0.1 && docker compose up -d --build
           docker compose exec -T db psql -U soarin -d soarin -c 'CREATE TABLE ci_staging_only (id INT)'
 
-          # 1. With the saved release data.
-          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 | tee "$RUNNER_TEMP/rehearse1.txt"
+          # 1. With the saved release data. Restoring it must not show raw psql output (issue #69);
+          # pipefail so a failing script isn't hidden by tee.
+          set -o pipefail
+          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 2>&1 | tee "$RUNNER_TEMP/rehearse1.txt"
+          if grep -E 'NOTICE:|DETAIL:|setval' "$RUNNER_TEMP/rehearse1.txt"; then echo "psql noise reached the terminal (issue #69)"; exit 1; fi
           grep -F 'Starting data: ./backups/release-v900.0.0.dump' "$RUNNER_TEMP/rehearse1.txt" > /dev/null
           test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.1^{commit}')"
           docker compose logs app | grep 'Soarin Timesheet version 900.0.1 is ready' > /dev/null
@@ -266,7 +347,9 @@ jobs:
 
           # 2. No release data yet (like the first release): empty database + demo students.
           rm backups/release-v900.0.0.dump
-          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 | tee "$RUNNER_TEMP/rehearse2.txt"
+          # The empty-database path wipes the schema with psql: also quiet (issue #69).
+          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 2>&1 | tee "$RUNNER_TEMP/rehearse2.txt"
+          if grep -E 'NOTICE:|DETAIL:|setval' "$RUNNER_TEMP/rehearse2.txt"; then echo "psql noise reached the terminal (issue #69)"; exit 1; fi
           grep 'Starting data: an empty database with the demo profile' "$RUNNER_TEMP/rehearse2.txt" > /dev/null
           test -z "$(q "SELECT to_regclass('ci_marker')")"
           test "$(q "SELECT count(*) FROM student WHERE student_number LIKE 'DEMO-%'")" = 3

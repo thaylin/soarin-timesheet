@@ -44,6 +44,11 @@ import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWrite
  * The kiosk API is exempt: it has no sign-in to abuse, and it only accepts JSON, which other
  * sites can't send without permission.
  *
+ * <p>The token belongs to the browser's session, so a form left open after its session ended
+ * (Pi restarted, signed out in another tab...) is refused when submitted. {@link
+ * ExpiredFormAccessDeniedHandler} explains that as "This page expired" (issue #70) rather than
+ * showing the "You don't have access" page.
+ *
  * <h2>Adding a page</h2>
  * Put admin pages under {@code /admin/...} and they are protected automatically. Public pages
  * need an explicit {@code permitAll()} rule - think hard (FERPA) before adding one.
@@ -139,6 +144,11 @@ public class SecurityConfig {
                         // Deny by default.
                         .anyRequest().denyAll())
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/kiosk/**"))
+                // What happens when a request is refused. An out-of-date form (its CSRF token
+                // belongs to a session that has ended) gets "This page expired" instead of
+                // "You don't have access"; real refusals are unchanged (issue #70). Spring
+                // Security also uses this handler for the CSRF check above.
+                .exceptionHandling(exceptions -> exceptions.accessDeniedHandler(new ExpiredFormAccessDeniedHandler()))
                 .formLogin(form -> form
                         .loginPage("/admin/login")            // our page (AdminLoginController)
                         .loginProcessingUrl("/admin/login")   // where the form POSTs; handled by Spring Security

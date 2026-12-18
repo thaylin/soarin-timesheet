@@ -19,7 +19,7 @@
             <strong>Confirm</strong> accepts the entry as it is.</span>
         <span sec:authorize="!hasRole('ADMIN')">If you know when they left, tell an admin so they can fix it.</span></p>
 
-    <p th:if="${#lists.isEmpty(needsReview)}" class="empty">Nothing to review. 🎉</p>
+    <p th:if="${#lists.isEmpty(needsReview)}" class="empty">Nothing to review.</p>
 
     <table th:unless="${#lists.isEmpty(needsReview)}">
         <thead>

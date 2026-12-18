@@ -44,6 +44,13 @@ class NoticeAdminTest extends IntegrationTest {
     private static final RequestPostProcessor CHRIS = user("chris").roles("ADMIN");
     private static final RequestPostProcessor MONA = user("mona").roles("MENTOR");
 
+    /**
+     * The "has a notice" badge on the Students and Mentors lists: the word "Notice" in a yellow
+     * badge (it used to start with a pin emoji, removed in issue #63). Matched on its tooltip plus
+     * text, because the word "notice" alone appears elsewhere on those pages.
+     */
+    private static final String NOTICE_BADGE = "title=\"Has a kiosk notice (see Edit)\">Notice</span>";
+
     private Student ada;
     private Student sam;
 
@@ -139,10 +146,10 @@ class NoticeAdminTest extends IntegrationTest {
         notices.set(ada.getId(), "Hi", false, null, "chris");
         notices.set(sam.getId(), "Hi", false, null, "chris");
 
-        mvc.perform(get("/admin/students").with(CHRIS)).andExpect(content().string(containsString("📌 notice")));
-        mvc.perform(get("/admin/mentors").with(CHRIS)).andExpect(content().string(containsString("📌 notice")));
-        mvc.perform(get("/admin/students").with(MONA)).andExpect(content().string(not(containsString("📌 notice"))));
-        mvc.perform(get("/admin/mentors").with(MONA)).andExpect(content().string(not(containsString("📌 notice"))));
+        mvc.perform(get("/admin/students").with(CHRIS)).andExpect(content().string(containsString(NOTICE_BADGE)));
+        mvc.perform(get("/admin/mentors").with(CHRIS)).andExpect(content().string(containsString(NOTICE_BADGE)));
+        mvc.perform(get("/admin/students").with(MONA)).andExpect(content().string(not(containsString(NOTICE_BADGE))));
+        mvc.perform(get("/admin/mentors").with(MONA)).andExpect(content().string(not(containsString(NOTICE_BADGE))));
     }
 
     @Test

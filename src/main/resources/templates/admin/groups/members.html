@@ -17,7 +17,9 @@
               th:unless="${it.last}">, </th:block></th:block>
     </p>
 
-    <p th:if="${#lists.isEmpty(members)}" class="empty">Nobody is in this group yet.</p>
+    <!-- "members" are students only (group mentors are the line above, issue #46), so this says
+         "no students": saying the group is empty would contradict a Mentors line (issue #64). -->
+    <p th:if="${#lists.isEmpty(members)}" class="empty">No students in this group yet.</p>
     <table th:unless="${#lists.isEmpty(members)}">
         <thead>
         <tr>
