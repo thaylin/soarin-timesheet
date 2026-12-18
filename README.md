@@ -417,7 +417,7 @@ Rules, so the hours stay trustworthy:
 | Report | What it shows |
 |---|---|
 | **Team time** | Every active student (including those with no time) plus any inactive student with time in the range: hours, days attended, visits, last sign-in; team total, how many came, average per student who came. Warns if any entries in the range still need review. |
-| **Daily attendance** | Each day in the range: how many students came and total hours. |
+| **Daily attendance** | Each day in the range (newest first): how many students came, total hours, and who came. |
 | **Team roster** | Active, inactive or all students. The CSV has the same columns as **Import CSV**, so you can edit it in a spreadsheet and import it again. |
 | **Mentor time** | Like team time, for mentors who scan in: hours, days, visits, last sign-in, totals. Students are never included (and mentors never appear in the student reports). |
 | **Required shop time** | Every active student's groups, required hours, hours done this season, hours remaining, and status (see [Groups and the season](#groups-and-the-season)). Covers the season set in **Settings** rather than a chosen range. |
@@ -428,6 +428,15 @@ Rules, so the hours stay trustworthy:
   up to now.
 - CSV hours are decimal (`3.50` = 3 h 30 min) so spreadsheets can add them up; dates and times are
   New York time.
+- **Sorting:** click any column heading to sort by it; click it again to reverse. Daily attendance
+  opens with the newest day first; the other reports open sorted by name. **Download CSV** saves
+  the rows in the order you're looking at. The sort is part of the page address (e.g.
+  `?sort=hours&dir=desc`), so a sorted report can be bookmarked. No JavaScript is involved: each
+  heading is a link that reloads the report.
+- **Names link to timesheets:** click a student's or mentor's name in any report to open their
+  **Timesheet** for the same dates (for one day in Daily attendance; the roster opens the default
+  last two weeks). Timesheets show at most 92 days, so a longer report opens its last 92 days.
+  Mentor logins can follow these links too - the timesheet page is read-only for them.
 - **The files contain student records.** Store them securely and delete copies you don't need.
 
 ### Groups and the season

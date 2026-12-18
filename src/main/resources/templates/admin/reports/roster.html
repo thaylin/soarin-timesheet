@@ -11,11 +11,14 @@
     <div class="title-row">
         <h1>Team roster</h1>
         <div class="actions" sec:authorize="hasRole('ADMIN')">
-            <a class="button primary" th:href="@{/admin/reports/roster.csv(show=${show.name()})}">Download CSV</a>
+            <a class="button primary" th:href="@{/admin/reports/roster.csv(show=${show.name()},sort=${sort.column()},dir=${sort.dir()})}">Download CSV</a>
         </div>
     </div>
 
     <form th:action="@{/admin/reports/roster}" method="get" class="search">
+        <!-- Keep the current sort (issue #43) when switching between active / inactive / all. -->
+        <input type="hidden" name="sort" th:value="${sort.column()}">
+        <input type="hidden" name="dir" th:value="${sort.dir()}">
         <select name="show" aria-label="Which students">
             <option value="ACTIVE" th:selected="${show.name() == 'ACTIVE'}">Active</option>
             <option value="INACTIVE" th:selected="${show.name() == 'INACTIVE'}">Inactive</option>
@@ -28,18 +31,26 @@
 
     <table th:unless="${#lists.isEmpty(students)}">
         <thead>
+        <!-- Click a heading to sort by it, again to reverse (issue #43). The CSV follows the same order. -->
         <tr>
-            <th>Last name</th>
-            <th>First name</th>
-            <th>Student ID</th>
-            <th>Grad year</th>
-            <th>Status</th>
+            <th th:attr="aria-sort=${sort.ariaSort('last')}"
+                th:insert="~{admin/fragments :: sortLink('Last name', 'last')}">Last name</th>
+            <th th:attr="aria-sort=${sort.ariaSort('first')}"
+                th:insert="~{admin/fragments :: sortLink('First name', 'first')}">First name</th>
+            <th th:attr="aria-sort=${sort.ariaSort('id')}"
+                th:insert="~{admin/fragments :: sortLink('Student ID', 'id')}">Student ID</th>
+            <th th:attr="aria-sort=${sort.ariaSort('grad')}"
+                th:insert="~{admin/fragments :: sortLink('Grad year', 'grad')}">Grad year</th>
+            <th th:attr="aria-sort=${sort.ariaSort('status')}"
+                th:insert="~{admin/fragments :: sortLink('Status', 'status')}">Status</th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="s : ${students}" th:classappend="${s.active} ? '' : 'inactive'">
-            <td th:text="${s.lastName}">Lovelace</td>
-            <td th:text="${s.firstName}">Ada</td>
+            <!-- Both names link to the student's timesheet (issue #32). The roster has no date range,
+                 so it opens with the timesheet's default (the last two weeks). -->
+            <td><a th:with="timesheetUrl=${@timesheetLinks.forPerson(s)}" th:href="@{${timesheetUrl}}" th:text="${s.lastName}">Lovelace</a></td>
+            <td><a th:with="timesheetUrl=${@timesheetLinks.forPerson(s)}" th:href="@{${timesheetUrl}}" th:text="${s.firstName}">Ada</a></td>
             <td class="mono" th:text="${s.studentNumber}">123456</td>
             <td th:text="${s.graduationYear} ?: '-'">2027</td>
             <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>

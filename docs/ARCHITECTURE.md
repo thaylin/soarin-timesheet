@@ -67,7 +67,7 @@ explaining what it does and why - read the code alongside this guide.
 | `student` | `Student`, `StudentRepository`, `StudentDetails`, `StudentService`, `StudentImportService` | The roster, and the rules for adding/editing/importing students. |
 | `account` | `AdminAccount`, `AccountService`, `AccountUserDetailsService`, `LoginAttemptService`, `LoginThrottleFilter`, `ActiveAccountFilter`, `PasswordPolicy` | Admin accounts, passwords, first-run setup, sign-in lock-out. |
 | `admin` | `AdminLoginController`, `AdminSetupController`, `AdminHomeController`, `StudentAdminController`, `MentorAdminController`, `GroupAdminController`, `FormAdminController`, `TimesheetAdminController`, `PhotoAdminController`, `NoticeAdminController`, `ReportAdminController`, `SettingsAdminController`, `AccountAdminController` | The admin web pages (thin controllers; rules live in the other packages). |
-| `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport` | Team time, daily attendance, roster and individual reports; safe CSV export. |
+| `reports` | `ReportRange`, `ReportService`, `ReportCsv`, `CsvExport`, `SortColumns`, `ReportSort` | Team time, daily attendance, roster and individual reports; safe CSV export; sortable columns. |
 | `groups` | `StudentGroup`, `StudentGroupRepository`, `GroupService` | Groups and their required hours. |
 | `season` | `ShopSettings`, `SeasonService`, `RequirementCsv` | Season dates, kiosk switch, requirements, Required shop time report, kiosk season progress. |
 | `forms` | `FormType`, `FormTypeRepository`, `FormRecordRepository`, `FormService` | Kinds of form and which students have turned them in; the forms grid. |
@@ -432,6 +432,9 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `timelog/TimesheetServiceTest` | Integration | Timesheet grouped by day, midnight split like the kiosk, open entries, default/custom/invalid ranges. |
 | `admin/TimesheetAdminTest` | Integration (HTTP) | Review list, confirm (CSRF required), fix via the form's datetime values, add, delete with reason, redirects, bad ranges, 404s. |
 | `reports/ReportRangeTest` | Unit | Presets (incl. January's "last month"), defaults, backwards / too-long ranges. |
+| `reports/SortColumnsTest` | Unit | Column sorting: defaults, first-click direction (text A→Z, numbers biggest first), empty values last, numeric IDs, unknown keys fall back, heading links/aria-sort. |
+| `admin/TimesheetLinksTest` | Unit | Report name → timesheet links: only id + dates, ranges over 92 days shortened, one-day links, bad dates. |
+| `admin/ReportSortingAndLinksTest` | Integration (HTTP) | Names link to timesheets in every report (also for mentor logins), daily newest first, every heading of every report sorts page + CSV, CSV follows the page order, individual CSV newest day first. |
 | `reports/CsvExportTest` | Unit | BOM + header, quoting, formula-injection neutralizing (text only, not numbers), decimal hours. |
 | `reports/ReportServiceTest` | Integration | Team totals/days/visits, who is listed (active with zero, inactive only with time), clipping to the range, midnight split, review counts, open entries, daily attendance, individual entries. |
 | `admin/ReportAdminTest` | Integration (HTTP) | Pages render, exact CSV content and headers (file names, no-store), formula names neutralized, roster re-import format, bad ranges, 404, sign-in required. |
@@ -587,6 +590,17 @@ stay out. A mentor's badge row is unrelated to a mentor *login* (`admin_account`
    of student names.
 4. Add a template under `templates/admin/reports/` using the `rangePicker` fragment, a card on
    `reports/index.html`, and tests (service numbers + exact CSV content).
+5. **Sortable columns:** list the columns in `admin/ReportColumns` (`.text(...)` for A→Z-first,
+   `.number(...)` for biggest/newest-first), and in the handlers call
+   `ReportColumns.X.resolve(sort, dir)` + `.sorted(rows, order)` for both the page and the CSV, and
+   put `order.keeping(...)` in the model as `sort`. In the template, make each `<th>` sortable with
+   `th:insert="~{admin/fragments :: sortLink('Label', 'key')}"` and pass `sort`/`dir` on the
+   Download CSV link. `ReportSortingAndLinksTest` clicks every heading - add the new keys there.
+6. **Names:** link a person to their timesheet with
+   `th:with="timesheetUrl=${@timesheetLinks.forRange(person, from, to)}" th:href="@{${timesheetUrl}}"`
+   (`admin/TimesheetLinks`) - it only puts the internal id and dates in the URL, and fits the
+   timesheet page's 92-day limit. (Don't call the bean inside `@{...}` directly: Thymeleaf
+   evaluates link URLs in restricted mode, which forbids bean calls.)
 
 The **Required shop time** report is the exception to step 1: it covers the season rather than a
 chosen range, so it lives in `SeasonService.requirementReport` (with `season/RequirementCsv`).

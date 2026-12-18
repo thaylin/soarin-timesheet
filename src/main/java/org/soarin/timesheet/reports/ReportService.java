@@ -69,11 +69,28 @@ public class ReportService {
         }
     }
 
-    /** One day of the daily attendance report. */
-    public record DailyTotal(LocalDate date, int studentsPresent, Duration total) {
+    /**
+     * One day of the daily attendance report.
+     *
+     * @param date            the shop day
+     * @param studentsPresent how many different students had time that day
+     * @param total           everyone's time added up for that day
+     * @param present         who came, sorted by last name then first name (the page links each name
+     *                        to that student's timesheet for the day - GitHub issue #32). Same size as
+     *                        {@code studentsPresent}.
+     */
+    public record DailyTotal(LocalDate date, int studentsPresent, Duration total, List<Student> present) {
+
+        /** Makes the list read-only, so a template or caller can't change the report by accident. */
+        public DailyTotal {
+            present = List.copyOf(present);
+        }
     }
 
-    /** Daily attendance: every day in the range (including empty days), oldest first. */
+    /**
+     * Daily attendance: every day in the range (including empty days), oldest first. The admin page
+     * and CSV re-sort these (newest first by default, see {@code ReportColumns.DAILY}).
+     */
     public record DailyReport(ReportRange range, List<DailyTotal> days, Duration total, int busiestDayStudents) {
     }
 
@@ -81,6 +98,11 @@ public class ReportService {
     public record EntryLine(LocalDate date, Instant signedInAt, Instant signedOutAt, Duration counted,
                             CloseReason closeReason, boolean needsReview) {
     }
+
+    /** Last name, then first name, ignoring upper/lower case - the usual order for people in reports. */
+    public static final Comparator<Student> BY_NAME =
+            Comparator.comparing((Student s) -> s.getLastName().toLowerCase(Locale.ROOT))
+                    .thenComparing(s -> s.getFirstName().toLowerCase(Locale.ROOT));
 
     private final TimeEntryRepository entries;
     private final StudentRepository students;
@@ -146,8 +168,7 @@ public class ReportService {
             visits += a.visits;
             needsReview += a.needsReview;
         }
-        rows.sort(Comparator.comparing((StudentTotals r) -> r.student().getLastName().toLowerCase(Locale.ROOT))
-                .thenComparing(r -> r.student().getFirstName().toLowerCase(Locale.ROOT)));
+        rows.sort(Comparator.comparing(StudentTotals::student, BY_NAME));
         return new TeamTimeReport(range, rows, total, withTime, visits, needsReview);
     }
 
@@ -155,10 +176,12 @@ public class ReportService {
 
     @Transactional(readOnly = true)
     public DailyReport daily(ReportRange range) {
-        Map<LocalDate, Set<Long>> present = new TreeMap<>();
+        // For each day: the students present, keyed by internal id so someone with two visits on
+        // one day is only counted (and listed) once.
+        Map<LocalDate, Map<Long, Student>> present = new TreeMap<>();
         Map<LocalDate, Duration> totals = new TreeMap<>();
         forEachEntryDay(range, PersonKind.STUDENT, (entry, day, part) -> {
-            present.computeIfAbsent(day, d -> new HashSet<>()).add(entry.getStudent().getId());
+            present.computeIfAbsent(day, d -> new HashMap<>()).putIfAbsent(entry.getStudent().getId(), entry.getStudent());
             totals.merge(day, part, Duration::plus);
         }, entry -> { });
 
@@ -166,9 +189,11 @@ public class ReportService {
         Duration total = Duration.ZERO;
         int busiest = 0;
         for (LocalDate day = range.from(); !day.isAfter(range.to()); day = day.plusDays(1)) {
-            int count = present.getOrDefault(day, Set.of()).size();
+            List<Student> who = new ArrayList<>(present.getOrDefault(day, Map.of()).values());
+            who.sort(BY_NAME);
+            int count = who.size();
             Duration dayTotal = totals.getOrDefault(day, Duration.ZERO);
-            days.add(new DailyTotal(day, count, dayTotal));
+            days.add(new DailyTotal(day, count, dayTotal, who));
             total = total.plus(dayTotal);
             busiest = Math.max(busiest, count);
         }

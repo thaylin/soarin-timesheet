@@ -19,7 +19,7 @@
         <div class="title-row">
             <h1>Required shop time: <span th:text="${season.seasonLabel()}">2026–27 Season</span></h1>
             <div class="actions" sec:authorize="hasRole('ADMIN')">
-                <a class="button primary" th:href="@{/admin/reports/requirements.csv}">Download CSV</a>
+                <a class="button primary" th:href="@{/admin/reports/requirements.csv(sort=${sort.column()},dir=${sort.dir()})}">Download CSV</a>
             </div>
         </div>
         <p class="total">
@@ -35,19 +35,29 @@
 
         <table th:unless="${#lists.isEmpty(report.rows())}">
             <thead>
+            <!-- Click a heading to sort by it, again to reverse (issue #43). The CSV follows the same order. -->
             <tr>
-                <th>Student</th>
-                <th>Groups</th>
-                <th class="num">Required</th>
-                <th class="num">Done</th>
-                <th class="num">Remaining</th>
-                <th class="num">Expected by now</th>
-                <th>Status</th>
+                <th th:attr="aria-sort=${sort.ariaSort('name')}"
+                th:insert="~{admin/fragments :: sortLink('Student', 'name')}">Student</th>
+                <th th:attr="aria-sort=${sort.ariaSort('groups')}"
+                th:insert="~{admin/fragments :: sortLink('Groups', 'groups')}">Groups</th>
+                <th class="num" th:attr="aria-sort=${sort.ariaSort('required')}"
+                th:insert="~{admin/fragments :: sortLink('Required', 'required')}">Required</th>
+                <th class="num" th:attr="aria-sort=${sort.ariaSort('done')}"
+                th:insert="~{admin/fragments :: sortLink('Done', 'done')}">Done</th>
+                <th class="num" th:attr="aria-sort=${sort.ariaSort('remaining')}"
+                th:insert="~{admin/fragments :: sortLink('Remaining', 'remaining')}">Remaining</th>
+                <th class="num" th:attr="aria-sort=${sort.ariaSort('expected')}"
+                th:insert="~{admin/fragments :: sortLink('Expected by now', 'expected')}">Expected by now</th>
+                <th th:attr="aria-sort=${sort.ariaSort('status')}"
+                th:insert="~{admin/fragments :: sortLink('Status', 'status')}">Status</th>
             </tr>
             </thead>
             <tbody>
             <tr th:each="r : ${report.rows()}" th:classappend="${r.required().isZero()} ? 'zero' : ''">
-                <td><a th:href="@{/admin/students/{id}/timesheet(id=${r.student().id})}"
+                <!-- Links to the timesheet for the season so far (issue #32); TimesheetLinks shortens
+                     it to the last 92 days when the season is longer than a timesheet page shows. -->
+                <td><a th:with="timesheetUrl=${@timesheetLinks.forRange(r.student(), season.seasonStart, report.asOf())}" th:href="@{${timesheetUrl}}"
                        th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a></td>
                 <td th:text="${#lists.isEmpty(r.groupNames())} ? '-' : ${#strings.listJoin(r.groupNames(), ', ')}">Build</td>
                 <td class="num" th:text="${r.required().isZero()} ? '-' : ${@adminFormat.duration(r.required())}">60h 00m</td>

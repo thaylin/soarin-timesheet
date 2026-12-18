@@ -101,12 +101,31 @@
     <form th:action="@{${action}}" method="get" class="search">
         <label>From <input type="date" name="from" th:value="${range.from()}" required></label>
         <label>To <input type="date" name="to" th:value="${range.to()}" required></label>
+        <!-- Keep the table's current sort (issue #43) when choosing a new range. Hidden fields are
+             sent with the form but not shown. Only present on pages that put a "sort" in the model. -->
+        <th:block th:if="${sort != null}">
+            <input type="hidden" name="sort" th:value="${sort.column()}">
+            <input type="hidden" name="dir" th:value="${sort.dir()}">
+        </th:block>
         <button type="submit">Show</button>
     </form>
     <p class="presets">Quick ranges:
-        <a th:each="p : ${presets}" th:href="@{${action}(preset=${p.name()})}" th:text="${p.label()}">This month</a>
+        <a th:each="p : ${presets}"
+           th:href="${sort != null} ? @{${action}(preset=${p.name()},sort=${sort.column()},dir=${sort.dir()})} : @{${action}(preset=${p.name()})}"
+           th:text="${p.label()}">This month</a>
     </p>
 </div>
+
+<!-- A clickable, sortable column heading's contents (GitHub issue #43). Put it INSIDE the <th> with
+     th:insert, so the <th> keeps its own class (e.g. "num" to right-align numbers):
+       <th class="num" th:attr="aria-sort=${sort.ariaSort('hours')}"
+           th:insert="~{admin/fragments :: sortLink('Hours', 'hours')}">Hours</th>
+     "key" must be a column listed for this report in ReportColumns.java. Needs "sort" (a ReportSort)
+     in the model. The link only changes ?sort=&dir= and keeps the date range / filter, so it works
+     the same for admins and read-only mentors. aria-sort tells screen readers the current order. -->
+<th:block th:fragment="sortLink(label, key)"><a class="sort" th:href="${sort.href(key)}"
+        th:title="${sort.title(key, label)}"><span th:text="${label}">Hours</span><span class="sort-arrow"
+        aria-hidden="true" th:if="${sort.isSortedBy(key)}" th:text="${sort.arrow(key)}">&#9660;</span></a></th:block>
 
 <!-- Profile picture box for a student's or mentor's edit page (admin-only pages).
      Usage: <section th:replace="~{admin/fragments :: photoSection(${existing.id}, ${photo})}"></section>
