@@ -41,6 +41,7 @@
             <th>First name</th>
             <th>Student ID</th>
             <th>Grad year</th>
+            <th>Groups</th>
             <th>Status</th>
             <th></th>
         </tr>
@@ -52,6 +53,9 @@
             <td th:text="${s.firstName}">Ada</td>
             <td class="mono" th:text="${s.studentNumber}">123456</td>
             <td th:text="${s.graduationYear} ?: '-'">2027</td>
+            <!-- Groups (issue #36). groupNames is a map: person id -> group names, built in one query by
+                 GroupService.groupNamesFor. #strings.listJoin turns ["Build","Programming"] into "Build, Programming". -->
+            <td th:text="${groupNames.containsKey(s.id)} ? ${#strings.listJoin(groupNames.get(s.id), ', ')} : '-'">Build, Programming</td>
             <td><span th:text="${s.active} ? 'Active' : 'Inactive'">Active</span>
                 <span sec:authorize="hasRole('ADMIN')" th:if="${withNotice.contains(s.id)}" class="badge"
                       title="Has a kiosk notice (see Edit)">📌 notice</span></td>

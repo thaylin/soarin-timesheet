@@ -10,7 +10,14 @@
     <h1><span th:text="${group.name}">Build</span>
         <span class="hint" th:text="${group.requiredMinutes == 0} ? '(no requirement)' : '(' + ${group.requiredHours()} + ' h required)'">(60 h)</span>
     </h1>
-    <p class="hint" sec:authorize="hasRole('ADMIN')">To add or remove a student, open their edit page and tick or untick this group.</p>
+    <p class="hint" sec:authorize="hasRole('ADMIN')">To add or remove a student or mentor, open their edit page and tick or untick this group.</p>
+
+    <!-- Group mentors (issue #46): a separate line, not part of the members table. They have no required hours. -->
+    <p th:unless="${#lists.isEmpty(mentors)}"><strong>Mentors:</strong>
+        <th:block th:each="m, it : ${mentors}"><span th:text="${m.firstName + ' ' + m.lastName}"
+              th:classappend="${m.active} ? '' : 'hint'">Sam Smith</span><span th:if="${!m.active}" class="hint"> (inactive)</span><th:block
+              th:unless="${it.last}">, </th:block></th:block>
+    </p>
 
     <p th:if="${#lists.isEmpty(members)}" class="empty">Nobody is in this group yet.</p>
     <table th:unless="${#lists.isEmpty(members)}">

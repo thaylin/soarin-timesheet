@@ -105,14 +105,70 @@ class MentorTimeTest extends IntegrationTest {
         mvc.perform(get("/admin/mentors/" + sam.getId() + "/edit").with(CHRIS)).andExpect(status().isOk());
     }
 
-    @Test
-    void mentorsCannotBePutInGroups() {
-        Long groupId = createGroup("Build", 10).getId();
-        StudentDetails details = StudentDetails.of(students.findWithGroupsById(sam.getId()).orElseThrow());
-        details.setGroupIds(java.util.List.of(groupId));
+    // ---- group mentors (issue #46) -----------------------------------------------------------
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> people.update(sam.getId(), details, "chris"))
-                .hasMessageContaining("Mentors can't be put in groups");
+    @Test
+    void aMentorCanBeTickedIntoGroupsOnTheirEditPage() throws Exception {
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build", 10);
+
+        mvc.perform(get("/admin/mentors/" + sam.getId() + "/edit").with(CHRIS))
+                .andExpect(content().string(containsString("Group mentor for")));
+        mvc.perform(post("/admin/mentors/" + sam.getId()).with(CHRIS).with(csrf())
+                        .param("studentNumber", "M-100").param("firstName", "Sam").param("lastName", "Smith")
+                        .param("groupIds", String.valueOf(build.getId())).param("_groupIds", "on"))
+                .andExpect(redirectedUrl("/admin/mentors"));
+
+        assertThat(students.findWithGroupsById(sam.getId()).orElseThrow().getGroups())
+                .extracting(org.soarin.timesheet.groups.StudentGroup::getName).containsExactly("Build");
+        // The Mentors list shows the groups they mentor.
+        mvc.perform(get("/admin/mentors").with(CHRIS)).andExpect(content().string(containsString("Build")));
+    }
+
+    @Test
+    void groupPagesShowGroupMentorsSeparatelyFromMembers() throws Exception {
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build", 10);
+        putInGroups(ada, build);
+        putInGroups(sam, build);
+
+        // Groups list: 1 active member (the student), plus a "Mentors:" line.
+        assertThat(groupService.list()).singleElement().satisfies(row -> {
+            assertThat(row.activeMembers()).isEqualTo(1);
+            assertThat(row.mentors()).containsExactly("Sam Smith");
+        });
+        mvc.perform(get("/admin/groups").with(MONA))
+                .andExpect(content().string(containsString("Mentors: Sam Smith")));
+
+        // Members page: the student in the table, the mentor on their own line (no badge ID shown).
+        assertThat(groupService.members(build.getId())).extracting(Student::getLastName).containsExactly("Lovelace");
+        assertThat(groupService.mentors(build.getId())).extracting(Student::getLastName).containsExactly("Smith");
+        mvc.perform(get("/admin/groups/" + build.getId() + "/members").with(MONA))
+                .andExpect(content().string(containsString("Mentors:")))
+                .andExpect(content().string(containsString("Sam Smith")))
+                .andExpect(content().string(not(containsString("M-100"))));
+    }
+
+    @Test
+    void groupMentorsGetNoRequirementAndStayOutOfStudentFeatures() throws Exception {
+        org.soarin.timesheet.groups.StudentGroup build = createGroup("Build", 10);
+        putInGroups(ada, build);
+        putInGroups(sam, build);
+        season.updateSeason("Season", LocalDate.parse("2026-11-01"), LocalDate.parse("2026-12-31"), "chris");
+        season.setKioskShowsSeasonProgress(true, "chris");
+
+        assertThat(SeasonService.requirementFor(students.findWithGroupsById(sam.getId()).orElseThrow()))
+                .isEqualTo(Duration.ZERO);
+        assertThat(season.requirementReport().rows()).extracting(r -> r.student().getLastName())
+                .containsExactly("Lovelace");
+        forms.createType("Safety Quiz", null, 0, "chris");
+        assertThat(forms.grid(new FormService.GridFilter(build.getId(), null, false)).rows())
+                .extracting(r -> r.student().getLastName()).containsExactly("Lovelace");
+        // At the kiosk a group mentor still gets no season line.
+        mvc.perform(post("/api/kiosk/scan").contentType(MediaType.APPLICATION_JSON).content("{\"studentId\":\"m-100\"}"))
+                .andExpect(jsonPath("$.status").value("SIGNED_IN"))
+                .andExpect(jsonPath("$.season").value(nullValue()));
+        // Their hours are still in Mentor time.
+        assertThat(reports.teamTime(WEEK, PersonKind.MENTOR).rows()).extracting(r -> r.student().getLastName())
+                .containsExactly("Smith");
     }
 
     // ---- kiosk ------------------------------------------------------------------------------

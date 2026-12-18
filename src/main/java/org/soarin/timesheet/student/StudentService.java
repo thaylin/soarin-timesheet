@@ -92,8 +92,9 @@ public class StudentService {
     }
 
     /**
-     * Adds a new, active student or mentor. Badge IDs are unique across both. Mentors can't be in
-     * groups (groups are about students' required hours).
+     * Adds a new, active student or mentor. Badge IDs are unique across both. Both can be put in
+     * groups: for a student that sets their required hours; for a mentor it only marks them as one
+     * of the group's mentors (issue #46 - see {@code GroupService}).
      */
     @Transactional
     public Student create(StudentDetails details, PersonKind kind, String actorUsername) {
@@ -131,17 +132,18 @@ public class StudentService {
     }
 
     /**
-     * Puts the student in exactly the given groups. {@code null} = leave their groups alone (the CSV
-     * import does that); an empty list = no groups.
+     * Puts the student (or mentor) in exactly the given groups. {@code null} = leave their groups
+     * alone (the CSV import does that); an empty list = no groups.
+     *
+     * <p>Mentors used to be refused here. Since issue #46 they may be in groups as "group mentors":
+     * that is safe because every requirement/member calculation filters to students or asks
+     * {@code SeasonService.requirementFor}, which always gives mentors zero.
      *
      * @return true if their groups changed
      */
     private boolean applyGroups(Student student, List<Long> groupIds) {
         if (groupIds == null) {
             return false;
-        }
-        if (student.isMentor() && !groupIds.isEmpty()) {
-            throw new StudentException("groupIds", "Mentors can't be put in groups (groups set students' required hours).");
         }
         Set<Long> wanted = new HashSet<>(groupIds);
         List<StudentGroup> found = groups.findAllById(wanted);

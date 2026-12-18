@@ -17,7 +17,9 @@
         (<a sec:authorize="hasRole('ADMIN')" th:href="@{/admin/settings}">set the season dates</a><span
                 sec:authorize="!hasRole('ADMIN')">set by an admin</span>).
         A student can be in several groups; their requirement is the <strong>highest</strong> of
-        their groups' hours. Put students into groups on each student's edit page.</p>
+        their groups' hours. Put students into groups on each student's edit page.
+        Mentors can be assigned to groups on each mentor's edit page; they're listed under the group
+        but have no required hours.</p>
 
     <p th:if="${#lists.isEmpty(groups)}" class="empty">No groups yet.</p>
     <table th:unless="${#lists.isEmpty(groups)}">
@@ -31,7 +33,11 @@
         </thead>
         <tbody>
         <tr th:each="row : ${groups}" th:with="g=${row.group()}">
-            <td th:text="${g.name}">Build</td>
+            <td><span th:text="${g.name}">Build</span>
+                <!-- Group mentors (issue #46): a separate line under the name, only if there are any. -->
+                <br th:unless="${#lists.isEmpty(row.mentors())}">
+                <span th:unless="${#lists.isEmpty(row.mentors())}" class="hint"
+                      th:text="'Mentors: ' + ${#strings.listJoin(row.mentors(), ', ')}">Mentors: Sam Smith</span></td>
             <td class="num" th:text="${g.requiredMinutes == 0} ? 'none' : ${g.requiredHours()}">60.00</td>
             <td class="num" th:text="${row.activeMembers()}">12</td>
             <td class="row-actions">

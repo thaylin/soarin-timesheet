@@ -2,6 +2,9 @@ package org.soarin.timesheet.admin;
 
 import jakarta.validation.Valid;
 import java.security.Principal;
+import java.util.List;
+import org.soarin.timesheet.groups.GroupService;
+import org.soarin.timesheet.groups.StudentGroup;
 import org.soarin.timesheet.notices.NoticeService;
 import org.soarin.timesheet.photos.PhotoService;
 import org.soarin.timesheet.student.PersonKind;
@@ -38,8 +41,12 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  *
  * <p>Mentors are stored like students but with {@link PersonKind#MENTOR} (see {@code V7__mentor_time.sql}),
  * so they reuse the kiosk, timesheets and corrections - their Timesheet page is the same one students
- * use. This controller is a thin copy of {@code StudentAdminController} without groups, graduation
- * year or forms. A mentor's <em>badge</em> here is separate from a mentor <em>login</em> (Accounts page).
+ * use. This controller is a thin copy of {@code StudentAdminController} without graduation year or
+ * forms. A mentor's <em>badge</em> here is separate from a mentor <em>login</em> (Accounts page).
+ *
+ * <p><b>Groups (issue #46):</b> the edit form has the same group checkboxes as the student form. For
+ * a mentor, ticking a group only lists them as one of that group's mentors - mentors never get
+ * required hours (see {@code SeasonService.requirementFor}) and never count as group members.
  */
 @Controller
 @RequestMapping("/admin/mentors")
@@ -48,11 +55,24 @@ public class MentorAdminController {
     private final StudentService people;
     private final PhotoService photos;
     private final NoticeService notices;
+    private final GroupService groups;
 
-    public MentorAdminController(StudentService people, PhotoService photos, NoticeService notices) {
+    public MentorAdminController(StudentService people, PhotoService photos, NoticeService notices,
+                                 GroupService groups) {
         this.people = people;
         this.photos = photos;
         this.notices = notices;
+        this.groups = groups;
+    }
+
+    /**
+     * Every group, for the checkboxes on the add/edit form. A method marked {@code @ModelAttribute}
+     * runs before every request in this controller and puts its result in the model (the same trick
+     * {@code StudentAdminController} uses).
+     */
+    @ModelAttribute("allGroups")
+    public List<StudentGroup> allGroups() {
+        return groups.all();
     }
 
     @GetMapping
@@ -63,6 +83,7 @@ public class MentorAdminController {
         model.addAttribute("mentors", found);
         model.addAttribute("withPhoto", photos.idsWithPhoto(found.stream().map(Student::getId).toList()));
         model.addAttribute("withNotice", notices.idsWithNotice(found.stream().map(Student::getId).toList()));
+        model.addAttribute("groupNames", groups.groupNamesFor(found.stream().map(Student::getId).toList()));
         model.addAttribute("q", query == null ? "" : query);
         model.addAttribute("show", show);
         return "admin/mentors/list";
@@ -81,7 +102,8 @@ public class MentorAdminController {
             return "admin/mentors/form";
         }
         try {
-            details.setGroupIds(null);        // mentors are never in groups
+            // groupIds come from the group checkboxes (null if there are no groups to tick, which
+            // means "no change" - fine for a new mentor). Mentors have no graduation year.
             details.setGraduationYear(null);
             Student created = people.create(details, PersonKind.MENTOR, admin.getName());
             redirect.addFlashAttribute("message", "Added mentor " + created.getFirstName() + " " + created.getLastName()
@@ -96,9 +118,7 @@ public class MentorAdminController {
     @GetMapping("/{id}/edit")
     public String editForm(@PathVariable long id, Model model) {
         Student mentor = load(id);
-        StudentDetails details = StudentDetails.of(mentor);
-        details.setGroupIds(null);
-        model.addAttribute("mentor", details);
+        model.addAttribute("mentor", StudentDetails.of(mentor)); // includes their groups, for the checkboxes
         model.addAttribute("existing", mentor);
         model.addAttribute("photo", photos.info(id).orElse(null));
         model.addAttribute("notice", notices.info(id).orElse(null));
@@ -116,7 +136,6 @@ public class MentorAdminController {
             return "admin/mentors/form";
         }
         try {
-            details.setGroupIds(null);
             details.setGraduationYear(null);
             people.update(id, details, admin.getName());
             redirect.addFlashAttribute("message", "Mentor saved.");

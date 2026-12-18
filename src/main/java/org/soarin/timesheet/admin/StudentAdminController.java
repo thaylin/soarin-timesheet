@@ -42,7 +42,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * <table>
  *   <caption>Pages</caption>
  *   <tr><th>Request</th><th>What it does</th></tr>
- *   <tr><td>GET  /admin/students?q=ada&amp;show=ACTIVE</td><td>List / search</td></tr>
+ *   <tr><td>GET  /admin/students?q=ada&amp;show=ACTIVE</td><td>List / search (with each student's groups)</td></tr>
  *   <tr><td>GET  /admin/students/new, POST /admin/students</td><td>Add a student</td></tr>
  *   <tr><td>GET  /admin/students/{id}/edit, POST /admin/students/{id}</td><td>Edit a student</td></tr>
  *   <tr><td>POST /admin/students/{id}/deactivate | /reactivate</td><td>Turn kiosk access off / on</td></tr>
@@ -105,6 +105,8 @@ public class StudentAdminController {
         model.addAttribute("students", found);
         model.addAttribute("withPhoto", photos.idsWithPhoto(found.stream().map(Student::getId).toList()));
         model.addAttribute("withNotice", notices.idsWithNotice(found.stream().map(Student::getId).toList()));
+        // "Groups" column (issue #36): student id -> group names, fetched in one query for the whole page.
+        model.addAttribute("groupNames", groups.groupNamesFor(found.stream().map(Student::getId).toList()));
         model.addAttribute("q", query == null ? "" : query);
         model.addAttribute("show", show);
         return "admin/students/list";
@@ -266,7 +268,6 @@ public class StudentAdminController {
 
     // ---- helpers ---------------------------------------------------------------------------
 
-    /** Loads a student or answers "404 Not Found". */
     /** Loads a <em>student</em> or answers "404 Not Found" (mentors are edited on the Mentors pages). */
     private Student load(long id) {
         Student student;
