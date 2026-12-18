@@ -6,7 +6,8 @@
 # docker-compose.yml publishes the proxy's HTTPS on 0.0.0.0:443 - "every address" - so Docker
 # can't take the port and "docker compose up" fails with
 #     failed to bind host port 0.0.0.0:443/tcp: address already in use
-# Retrying doesn't help: that program keeps the port for the whole job. So in CI we publish the
+# Retrying doesn't help: that program keeps the port for the whole job. (Every CI run now
+# recreates that program on purpose - .github/ci-squat-port-443.sh - to prove this works.) So in CI we publish the
 # proxy's port 80 and 443 on FREE host ports instead. docker-compose.yml reads them from
 # CI_HTTP_PORT / CI_HTTPS_PORT in .env; without them (every real server) it uses 80 and 443.
 # The kiosk port (APP_PORT, 8080) is left alone: nothing on the runners uses it, and

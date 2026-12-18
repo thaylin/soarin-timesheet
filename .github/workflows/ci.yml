@@ -76,6 +76,10 @@ jobs:
               -v "$PWD/proxy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine \
               caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           done
+      # Every run gets the runner problem that used to fail this job at random: a program on
+      # 127.0.0.2:443 (see the script). The job passes only if it really doesn't need host port 443.
+      - name: Take port 443 like the runners that used to fail
+        run: bash .github/ci-squat-port-443.sh
       - name: Start the stack (HTTPS off, like a Pi that just pulled this change)
         run: |
           cp .env.example .env
@@ -137,6 +141,8 @@ jobs:
             sleep 2
           done
           exit 1
+      - name: Port 443 was taken the whole time
+        run: bash .github/ci-squat-port-443.sh --check
       - name: Container logs (if something failed)
         if: failure()
         run: docker compose logs --tail 150
@@ -208,6 +214,10 @@ jobs:
           git push -q "$RUNNER_TEMP/remote.git" v900.0.0 v900.0.1 v900.0.2
           git tag -d v900.0.1 v900.0.2
           git checkout -q --detach v900.0.0
+      # Every run gets the runner problem that used to fail this job at random: a program on
+      # 127.0.0.2:443 (see the script). The job passes only if it really doesn't need host port 443.
+      - name: Take port 443 like the runners that used to fail
+        run: bash .github/ci-squat-port-443.sh
       - name: Install v900.0.0
         run: |
           cp .env.example .env
@@ -215,7 +225,9 @@ jobs:
           # Some GitHub runners already have their own program listening on port 443 for the
           # whole job ("address already in use" - retrying never helped), so ports 80 and 443 go
           # on free host ports here. This job only uses the kiosk port 8080, which stays as on a
-          # real server. See .github/ci-pick-ports.sh.
+          # real server. See .github/ci-pick-ports.sh. Every version this job installs (v900.0.x)
+          # is built on top of THIS commit, so all of them have the configurable ports, and .env
+          # (git-ignored) keeps the CI ports through every update, rollback and rehearsal.
           bash .github/ci-pick-ports.sh
           docker compose up -d --build
           for i in $(seq 1 100); do
@@ -366,6 +378,8 @@ jobs:
           test "$(q "SELECT to_regclass('ci_update_test')")" = ci_update_test
           # The release dump from rehearsal 1 was left alone; this one was saved next to it, dated.
           ls backups/release-v900.0.1-*.dump
+      - name: Port 443 was taken the whole time
+        run: bash .github/ci-squat-port-443.sh --check
       - name: Container logs and update history (if something failed)
         if: failure()
         run: |
