@@ -30,8 +30,21 @@
 # =====================================================================================
 set -euo pipefail
 
+# --help prints this and exits 0; a wrong command line prints it as an error (exit 2).
+usage_text() {
+    cat <<EOF
+Usage: scripts/rollback.sh [--dry-run] [--yes]
+
+  Undoes the last scripts/update.sh: goes back to the version from before it. If that update
+  changed the database, this restores the backup taken just before it.
+  --dry-run   only show what would happen; change nothing
+  --yes       don't ask before changing anything (for automated tests)
+
+Step-by-step instructions: docs/UPDATING.md (section "Going back").
+EOF
+}
 usage() {
-    echo "Usage: $0 [--dry-run] [--yes]" >&2
+    usage_text >&2
     exit 2
 }
 
@@ -48,6 +61,7 @@ main() {
         case "$1" in
             --dry-run) DRY_RUN=true ;;
             --yes) ASSUME_YES=true ;;
+            -h|--help) usage_text; exit 0 ;;
             *) usage ;;
         esac
         shift
@@ -69,6 +83,11 @@ main() {
     if [ "$kind" = "rollback" ]; then
         fail "The last update ($to_tag) has already been rolled back; this Pi is on $from_desc again." \
              "rollback.sh only undoes one update. See docs/UPDATING.md -> 'Going back by hand'."
+    fi
+    if [ "$kind" = "reset" ]; then
+        # Written by scripts/staging-rehearse.sh (staging Pi only) when it replaced all data.
+        fail "The last change on this Pi was a staging rehearsal reset (scripts/staging-rehearse.sh), not an update." \
+             "There's no update to undo. See docs/RELEASING.md -> 'Test it on staging'."
     fi
     if [ "$kind" != "update" ]; then
         fail "Can't read the last line of $HISTORY_FILE." "See docs/UPDATING.md -> 'Going back by hand'."

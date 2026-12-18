@@ -898,7 +898,9 @@ Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): the full
 a Docker image build for both `linux/amd64` and `linux/arm64` (the Raspberry Pi) to prove
 the image still builds for the Pi, `shellcheck` on every script in `scripts/`, and an end-to-end
 test of `scripts/update.sh` / `scripts/rollback.sh`: it makes throwaway releases (local tags only,
-never pushed), updates across a database change, rolls back, and checks the data each time.
+never pushed), updates across a database change, rolls back, and checks the data each time. It
+also runs `scripts/staging-rehearse.sh` (previous release's code and data, then update) both with
+a saved release dump and from demo data.
 
 **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a pull request each
 week when a library, Docker image or GitHub Action we use has a newer version - that's how
@@ -918,7 +920,8 @@ dump and restore). See the comments in that file.
 ├── scripts/                    backup.sh, restore.sh, import-students.sh, setup-https.sh,
 │                               setup-kiosk-autostart.sh (run on the kiosk computer),
 │                               trust-https-on-this-pi.sh (trust the HTTPS certificate on a Pi),
-│                               update.sh / rollback.sh (+ update-common.sh, their shared helpers)
+│                               update.sh / rollback.sh (+ update-common.sh, their shared helpers),
+│                               staging-rehearse.sh (staging Pi only: rehearse a release update)
 ├── CHANGELOG.md                what changed in each release (also printed by update.sh)
 ├── docker-compose.override.example.yml   per-machine settings example (low-memory Pi)
 ├── proxy/Caddyfile             HTTPS proxy rules (Caddy)

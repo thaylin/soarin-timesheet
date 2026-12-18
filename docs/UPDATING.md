@@ -145,7 +145,9 @@ also [section 7](#7-if-something-goes-wrong).
 
 - [ ] On the kiosk computer, the kiosk page shows **Ready** (refresh it if it was open).
       Scan a badge and scan it again to sign back out (or delete that entry afterwards).
-- [ ] Sign in to the admin pages. The **version at the bottom** is the one you installed.
+- [ ] Sign in to the admin pages. The **version at the bottom** is the one you installed, e.g.
+      **v1.2.0**. If it ever says **"-dev ... (development build, not a release)"**, the Pi is
+      not on a release: tell the owner (the live Pi should only run releases).
 - [ ] Open a couple of pages you use (Students, a report). They look normal.
 - [ ] Do any **extra steps** from the release notes.
 

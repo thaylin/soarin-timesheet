@@ -170,8 +170,16 @@ jobs:
           if scripts/rollback.sh --dry-run; then echo "expected this to fail"; exit 1; fi
           # Not a version / a version that doesn't exist.
           if scripts/update.sh --yes banana; then echo "expected this to fail"; exit 1; fi
-          if scripts/update.sh --yes v999.9.9; then echo "expected this to fail"; exit 1; fi
+          if scripts/update.sh --yes v999.9.9 > "$RUNNER_TEMP/missing.txt" 2>&1; then echo "expected this to fail"; exit 1; fi
+          cat "$RUNNER_TEMP/missing.txt"
+          # A plain explanation, without git's raw "fatal: couldn't find remote ref" above it.
+          grep 'There is no version v999.9.9' "$RUNNER_TEMP/missing.txt" > /dev/null
+          if grep 'fatal:' "$RUNNER_TEMP/missing.txt"; then echo "git's raw error leaked through"; exit 1; fi
           test "$(git rev-parse HEAD)" = "$before"
+          # --help is not an error: exit 0, and point to the instructions.
+          scripts/update.sh --help | grep 'docs/UPDATING.md' > /dev/null
+          scripts/rollback.sh --help | grep 'docs/UPDATING.md' > /dev/null
+          scripts/staging-rehearse.sh --help | grep 'docs/RELEASING.md' > /dev/null
       - name: Update to v900.0.1 (database change)
         env:
           SOARIN_UPDATE_REMOTE: ${{ runner.temp }}/remote.git
@@ -225,6 +233,46 @@ jobs:
           docker compose logs app | grep 'Soarin Timesheet version 900.0.0 is ready' > /dev/null
           # ...is still there, because nothing was restored.
           docker compose exec -T db psql -U soarin -d soarin -tAc "SELECT to_regclass('ci_marker')" | grep -x ci_marker > /dev/null
+      - name: Staging rehearsal (previous release's code AND data, then update)
+        env:
+          SOARIN_UPDATE_REMOTE: ${{ runner.temp }}/remote.git
+        run: |
+          set -x
+          # The Pi is on v900.0.0 here, with the ci_marker table from the step above. Keep that as
+          # "v900.0.0's release data", like a previous rehearsal would have.
+          scripts/backup.sh
+          mv "$(ls -t backups/soarin-*.dump | head -n 1)" backups/release-v900.0.0.dump
+          # Move staging on to "main" (v900.0.1's code, with its migration) - the situation the
+          # script exists for: a newer database than the release being rehearsed from.
+          git checkout -q --detach v900.0.1 && docker compose up -d --build
+          docker compose exec -T db psql -U soarin -d soarin -c 'CREATE TABLE ci_staging_only (id INT)'
+
+          # 1. With the saved release data.
+          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 | tee "$RUNNER_TEMP/rehearse1.txt"
+          grep -F 'Starting data: ./backups/release-v900.0.0.dump' "$RUNNER_TEMP/rehearse1.txt" > /dev/null
+          test "$(git rev-parse HEAD)" = "$(git rev-parse 'v900.0.1^{commit}')"
+          docker compose logs app | grep 'Soarin Timesheet version 900.0.1 is ready' > /dev/null
+          q() { docker compose exec -T db psql -U soarin -d soarin -tAc "$1"; }
+          test "$(q "SELECT to_regclass('ci_marker')")" = ci_marker            # from the release data
+          test -z "$(q "SELECT to_regclass('ci_staging_only')")"               # staging's own data replaced
+          test "$(q "SELECT to_regclass('ci_update_test')")" = ci_update_test  # the migration ran as an update
+          test -s backups/release-v900.0.1.dump
+          ls backups/before-rehearsal-*.dump
+          grep -P '^reset\t' backups/update-history.tsv
+          # rollback.sh goes back to v900.0.0 with the pre-update backup of the rehearsal data.
+          scripts/rollback.sh --yes
+          test "$(q "SELECT to_regclass('ci_marker')")" = ci_marker
+          test -z "$(q "SELECT to_regclass('ci_update_test')")"
+
+          # 2. No release data yet (like the first release): empty database + demo students.
+          rm backups/release-v900.0.0.dump
+          scripts/staging-rehearse.sh --yes v900.0.0 v900.0.1 | tee "$RUNNER_TEMP/rehearse2.txt"
+          grep 'Starting data: an empty database with the demo profile' "$RUNNER_TEMP/rehearse2.txt" > /dev/null
+          test -z "$(q "SELECT to_regclass('ci_marker')")"
+          test "$(q "SELECT count(*) FROM student WHERE student_number LIKE 'DEMO-%'")" = 3
+          test "$(q "SELECT to_regclass('ci_update_test')")" = ci_update_test
+          # The release dump from rehearsal 1 was left alone; this one was saved next to it, dated.
+          ls backups/release-v900.0.1-*.dump
       - name: Container logs and update history (if something failed)
         if: failure()
         run: |
