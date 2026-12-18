@@ -31,7 +31,9 @@
             <tr th:each="r : ${rows}">
                 <td th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</td>
                 <td>
-                    <!-- Named y_<internal id>; see SeasonAdminController.saveYears. -->
+                    <!-- Named y_<internal id>; was_<internal id> is the value shown, so only drop-downs
+                         the admin changes are saved (see SeasonAdminController.saveYears). -->
+                    <input type="hidden" th:name="'was_' + ${r.student().id}" th:value="${r.seasonYears()}">
                     <select th:name="'y_' + ${r.student().id}" aria-label="Years of service this season">
                         <option value="" th:selected="${r.seasonYears() == null}">Not set</option>
                         <option th:each="y : ${yearChoices}" th:value="${y}" th:text="${y}"

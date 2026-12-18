@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.soarin.timesheet.season.Season;
@@ -107,10 +108,48 @@ class SeasonAdminTest extends IntegrationTest {
                 .contains("Lovelace, Ada").contains("not yet");
 
         mvc.perform(post("/admin/seasons/" + past.getId() + "/years").with(CHRIS).with(csrf())
-                        .param("y_" + ada.getId(), "1"))
+                        .param("was_" + ada.getId(), "2").param("y_" + ada.getId(), "1"))
                 .andExpect(flash().attribute("message", "Years of service corrected for 1 student."));
         assertThat(years.yearsFor(past, students.findById(ada.getId()).orElseThrow())).isEqualTo(1);
-        assertThat(html(get("/admin/seasons/" + past.getId() + "/years").with(CHRIS))).contains("corrected by chris");
+        assertThat(html(get("/admin/seasons/" + past.getId() + "/years").with(CHRIS)))
+                .contains("corrected by chris")
+                .contains("name=\"was_" + ada.getId() + "\" value=\"1\"");
+    }
+
+    /**
+     * The stale-tab case from review: the page was opened while everyone was "Not set", years were
+     * then filled in elsewhere, and the admin fixes one student in the old tab. Untouched rows
+     * (still showing "Not set") must not become "Not set" corrections.
+     */
+    @Test
+    void anOldYearsPageOnlySavesTheRowsTheAdminChanged() throws Exception {
+        setNow("2026-06-01T12:00");
+        Student ada = createStudent("1001", "Ada", "Lovelace", null);
+        Student grace = createStudent("1002", "Grace", "Hopper", null);
+        Season off = createSeason("2026 Off", SeasonType.OFF_SEASON, "2026-05-01", "2026-12-31", 1, 20);
+        // The page shows both as Not set. Meanwhile years of service are filled in elsewhere:
+        for (Student s : List.of(ada, grace)) {
+            Student loaded = students.findById(s.getId()).orElseThrow();
+            loaded.setYearsOfService(2);
+            students.save(loaded);
+        }
+        // The admin changes only Grace (to 3) in the old tab: Ada's untouched "Not set" must be ignored.
+        // Grace was shown as "Not set" but is 2 now, so that change is refused as out of date.
+        mvc.perform(post("/admin/seasons/" + off.getId() + "/years").with(CHRIS).with(csrf())
+                        .param("was_" + ada.getId(), "").param("y_" + ada.getId(), "")
+                        .param("was_" + grace.getId(), "").param("y_" + grace.getId(), "3"))
+                .andExpect(flash().attribute("error", org.hamcrest.Matchers.containsString("changed since you opened this page")));
+        assertThat(years.yearsFor(off, students.findById(ada.getId()).orElseThrow())).isEqualTo(2);
+        assertThat(years.yearsFor(off, students.findById(grace.getId()).orElseThrow())).isEqualTo(2);
+
+        // Untouched rows alone: nothing is saved, nothing becomes "Not set".
+        mvc.perform(post("/admin/seasons/" + off.getId() + "/years").with(CHRIS).with(csrf())
+                        .param("was_" + ada.getId(), "").param("y_" + ada.getId(), "")
+                        .param("was_" + grace.getId(), "2").param("y_" + grace.getId(), "3"))
+                .andExpect(flash().attribute("message", "Years of service corrected for 1 student."));
+        assertThat(years.yearsFor(off, students.findById(ada.getId()).orElseThrow())).isEqualTo(2);
+        assertThat(years.frozenRows(off).get(ada.getId()).getCorrectedBy()).isNull();
+        assertThat(years.yearsFor(off, students.findById(grace.getId()).orElseThrow())).isEqualTo(3);
     }
 
     @Test

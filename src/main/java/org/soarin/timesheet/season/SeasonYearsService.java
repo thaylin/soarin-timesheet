@@ -145,13 +145,34 @@ public class SeasonYearsService {
     }
 
     /**
-     * An admin's corrections for one season.
+     * An admin's corrections for one season, without a "what the page showed" check (used by
+     * code and tests that build the corrections themselves).
      *
      * @param yearsByStudentId student id &rarr; years of service (1-12) or {@code null} for "Not set"
      * @return how many students' numbers changed
      */
     @Transactional
     public int correct(Season season, Map<Long, Integer> yearsByStudentId, String actorUsername) {
+        return correct(season, yearsByStudentId, null, actorUsername);
+    }
+
+    /**
+     * An admin's corrections from the season's Years of service page.
+     *
+     * <p>The page sends every student's drop-down, plus the value it <b>showed</b> for each one
+     * ({@code shownByStudentId}). Only students whose drop-down the admin actually changed count.
+     * That matters for a page left open: if years of service were filled in elsewhere meanwhile, the
+     * untouched rows still say "Not set" and must not overwrite the new numbers. If a student the
+     * admin <em>did</em> change no longer has the number the page showed, nothing is saved and the
+     * admin is asked to reload (like the Advance page).
+     *
+     * @param shownByStudentId student id &rarr; the value the page showed, or {@code null} to skip
+     *                         that check and compare with the number in effect now
+     * @throws SeasonException if the page was out of date for a changed student - nothing is saved
+     */
+    @Transactional
+    public int correct(Season season, Map<Long, Integer> yearsByStudentId, Map<Long, Integer> shownByStudentId,
+                       String actorUsername) {
         for (Integer years : yearsByStudentId.values()) {
             if (years != null && (years < Student.MIN_YEARS_OF_SERVICE || years > Student.MAX_YEARS_OF_SERVICE)) {
                 throw new SeasonException("Years of service must be between 1 and 12 (or Not set).");
@@ -166,6 +187,19 @@ public class SeasonYearsService {
             }
             Integer wanted = yearsByStudentId.get(s.getId());
             SeasonStudentYears row = existing.get(s.getId());
+            if (shownByStudentId != null) {
+                if (!shownByStudentId.containsKey(s.getId())) {
+                    continue;                              // no "shown" value: not a row from the page
+                }
+                Integer shown = shownByStudentId.get(s.getId());
+                if (Objects.equals(wanted, shown)) {
+                    continue;                              // the admin didn't touch this drop-down
+                }
+                if (!Objects.equals(shown, yearsFor(row, s))) {
+                    throw new SeasonException("Years of service changed since you opened this page, so nothing "
+                            + "was saved. The page now shows the current numbers: make your change again.");
+                }
+            }
             // Compare with the number that is actually used now (the rule in yearsFor), not just the
             // stored one: an automatic "Not set" row falls back to the student's current number, so
             // an admin choosing "Not set" there is a real change and must be recorded (correctedBy

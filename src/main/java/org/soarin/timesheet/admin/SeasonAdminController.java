@@ -186,23 +186,25 @@ public class SeasonAdminController {
 
     /**
      * Saves corrections. Each student's drop-down is named {@code y_<internal id>} (e.g. {@code y_42})
-     * with the value 1-12, or empty for "Not set". We read every parameter and keep the ones that
-     * start with {@code y_}.
+     * with the value 1-12, or empty for "Not set"; a hidden {@code was_<internal id>} carries the
+     * value the page showed. We read every parameter and keep the ones starting with those prefixes.
+     * Only drop-downs the admin changed are saved - see {@link SeasonYearsService#correct(Season, Map, Map, String)}.
      */
     @PostMapping("/{id}/years")
     public String saveYears(@PathVariable long id, @RequestParam Map<String, String> params, Principal admin,
                             RedirectAttributes redirect) {
         Season season = load(id);
         Map<Long, Integer> wanted = new HashMap<>();
+        Map<Long, Integer> shown = new HashMap<>();
         try {
             for (Map.Entry<String, String> e : params.entrySet()) {
                 if (e.getKey().startsWith("y_")) {
-                    long studentId = Long.parseLong(e.getKey().substring(2));
-                    String value = e.getValue() == null ? "" : e.getValue().strip();
-                    wanted.put(studentId, value.isEmpty() ? null : Integer.valueOf(value));
+                    wanted.put(Long.parseLong(e.getKey().substring(2)), yearsValue(e.getValue()));
+                } else if (e.getKey().startsWith("was_")) {
+                    shown.put(Long.parseLong(e.getKey().substring(4)), yearsValue(e.getValue()));
                 }
             }
-            int changed = years.correct(season, wanted, admin.getName());
+            int changed = years.correct(season, wanted, shown, admin.getName());
             redirect.addFlashAttribute("message", changed == 1
                     ? "Years of service corrected for 1 student." : "Years of service corrected for " + changed + " students.");
         } catch (NumberFormatException e) {
@@ -211,6 +213,12 @@ public class SeasonAdminController {
             redirect.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/admin/seasons/" + id + "/years";
+    }
+
+    /** A drop-down value: empty means "Not set". */
+    private static Integer yearsValue(String raw) {
+        String value = raw == null ? "" : raw.strip();
+        return value.isEmpty() ? null : Integer.valueOf(value);
     }
 
     // ---- delete ---------------------------------------------------------------------------
