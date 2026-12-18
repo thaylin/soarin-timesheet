@@ -60,8 +60,13 @@ services:
     ports:
       # Published on all interfaces of the Pi (LAN). Do not port-forward these on the router.
       - "${APP_PORT:-8080}:8080"   # the kiosk (plain HTTP, same address as before)
-      - "80:80"                     # redirects to HTTPS
-      - "443:443"                   # HTTPS
+      # 80 and 443 below are what every real server uses. CI_HTTP_PORT / CI_HTTPS_PORT exist ONLY
+      # for GitHub's CI runners: some runners already have a program of their own listening on
+      # port 443, so the CI jobs publish the proxy on free ports instead (.github/ci-pick-ports.sh).
+      # Never set them on the live server or staging: browsers expect 80 and 443, and HTTPS
+      # redirects always point at 443.
+      - "${CI_HTTP_PORT:-80}:80"    # redirects to HTTPS
+      - "${CI_HTTPS_PORT:-443}:443" # HTTPS
     volumes:
       - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       # Caddy's certificate authority (including its private key) and certificates. Keep this

@@ -910,6 +910,7 @@ Set these in `.env` (used by `docker-compose.yml`):
 | `APP_PORT` | `8080` | Port the kiosk is served on (plain HTTP). |
 | `HTTPS_ADDRESS` | *(empty)* | The Pi's address for HTTPS, e.g. `192.168.1.50`. Empty = HTTPS off. Set with `scripts/setup-https.sh`. |
 | `SPRING_PROFILES_ACTIVE` | *(empty)* | `demo` adds fake students to an empty roster. |
+| `CI_HTTP_PORT` / `CI_HTTPS_PORT` | `80` / `443` | **CI only, don't set them on the live server or staging.** Optional. GitHub's automatic tests use them to put the proxy's ports 80 and 443 on free ports, because some test machines already use 443 ([.github/ci-pick-ports.sh](.github/ci-pick-ports.sh)). |
 
 App settings live in [`src/main/resources/application.yml`](src/main/resources/application.yml)
 and can be overridden with environment variables (add them under `app: environment:` in

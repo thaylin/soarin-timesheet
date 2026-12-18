@@ -39,6 +39,11 @@ set_env() {
 
 kiosk_port=$(sed -n 's/^APP_PORT=//p' .env | tail -1)
 kiosk_port=${kiosk_port:-8080}
+# The host port HTTPS is published on: always 443 on a real server. Only GitHub's CI sets
+# CI_HTTPS_PORT in .env (some CI runners already use 443 - see docker-compose.yml), and the
+# HTTPS check below has to knock on that port instead.
+https_port=$(sed -n 's/^CI_HTTPS_PORT=//p' .env | tail -1)
+https_port=${https_port:-443}
 
 # ---- off -------------------------------------------------------------------------------------
 if [ "${1:-}" = "--off" ]; then
@@ -80,12 +85,13 @@ if command -v openssl >/dev/null; then
 fi
 
 # Check HTTPS really works, trusting only our own certificate. --connect-to sends the request to
-# this Pi even if the name doesn't resolve here. Quiet (-s, no -S) because the first tries
-# normally fail while Caddy is still starting; a real failure is reported below.
+# this Pi even if the name doesn't resolve here (and to ${https_port}, which is 443 except in
+# CI). Quiet (-s, no -S) because the first tries normally fail while Caddy is still starting; a
+# real failure is reported below.
 ok=no
 for _ in $(seq 1 40); do
     if curl -fs -o /dev/null --max-time 5 --cacert soarin-https.crt \
-            --connect-to "${address}:443:127.0.0.1:443" "https://${address}/admin/login"; then
+            --connect-to "${address}:443:127.0.0.1:${https_port}" "https://${address}/admin/login"; then
         ok=yes; break
     fi
     sleep 2
