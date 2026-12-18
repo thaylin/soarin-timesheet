@@ -3,12 +3,17 @@ package org.soarin.timesheet.admin;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.soarin.timesheet.reports.ReportCsv;
 import org.soarin.timesheet.reports.ReportException;
 import org.soarin.timesheet.reports.ReportRange;
 import org.soarin.timesheet.reports.ReportService;
+import org.soarin.timesheet.reports.ReportSort;
 import org.soarin.timesheet.season.RequirementCsv;
 import org.soarin.timesheet.season.SeasonException;
 import org.soarin.timesheet.season.SeasonService;
@@ -44,6 +49,21 @@ import org.springframework.web.server.ResponseStatusException;
  * <p>Date ranges come from the query string: {@code ?preset=THIS_MONTH}, or {@code ?from=2026-11-01&to=2026-11-28}
  * (see {@link ReportRange#resolve}). The default is this month so far.
  *
+ * <h2>Sorting (GitHub issue #43)</h2>
+ * Every report table can be sorted by clicking a column heading: {@code ?sort=hours&dir=desc}. The
+ * admin area deliberately has no JavaScript, so the heading is a plain link and the server sorts.
+ * Each handler below:
+ * <ol>
+ *   <li>builds the report as usual (in {@link ReportService} / {@link SeasonService}),</li>
+ *   <li>turns {@code sort}/{@code dir} into a {@link ReportSort} using the report's column list in
+ *       {@link ReportColumns} (unknown values fall back to the default order),</li>
+ *   <li>re-orders the rows, and</li>
+ *   <li>for pages, puts the {@code sort} in the model so the template can draw heading links that keep
+ *       the date range; for CSVs, writes the rows in that same order. The page's "Download CSV" link
+ *       passes the current {@code sort}/{@code dir}, so the file matches what's on screen.</li>
+ * </ol>
+ * Daily attendance opens newest day first; the other reports open sorted by name.
+ *
  * <p><b>FERPA:</b> CSV files contain student records. They're only reachable by signed-in admins (everything
  * under {@code /admin}), are sent with "don't cache", carry no student names in their file names, and each
  * download is logged with the admin's username (but no student data).
@@ -72,9 +92,13 @@ public class ReportAdminController {
 
     /** Each active student's season hours vs. their requirement. Needs the season set in Settings. */
     @GetMapping("/admin/reports/requirements")
-    public String requirements(Model model) {
+    public String requirements(@RequestParam(required = false) String sort,
+                               @RequestParam(required = false) String dir,
+                               Model model) {
+        ReportSort order = ReportColumns.REQUIREMENTS.resolve(sort, dir);
+        model.addAttribute("sort", order);
         try {
-            model.addAttribute("report", season.requirementReport());
+            model.addAttribute("report", sortedRequirements(season.requirementReport(), order));
         } catch (SeasonException noSeason) {
             model.addAttribute("noSeason", noSeason.getMessage());
         }
@@ -82,10 +106,12 @@ public class ReportAdminController {
     }
 
     @GetMapping("/admin/reports/requirements.csv")
-    public ResponseEntity<byte[]> requirementsCsv(Principal admin) {
+    public ResponseEntity<byte[]> requirementsCsv(@RequestParam(required = false) String sort,
+                                                  @RequestParam(required = false) String dir,
+                                                  Principal admin) {
         SeasonService.RequirementReport report;
         try {
-            report = season.requirementReport();
+            report = sortedRequirements(season.requirementReport(), ReportColumns.REQUIREMENTS.resolve(sort, dir));
         } catch (SeasonException noSeason) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, noSeason.getMessage());
         }
@@ -104,9 +130,13 @@ public class ReportAdminController {
     public String team(@RequestParam(required = false) ReportRange.Preset preset,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                       @RequestParam(required = false) String sort,
+                       @RequestParam(required = false) String dir,
                        Model model) {
         ReportRange range = rangeForPage(preset, from, to, model);
-        model.addAttribute("report", reports.teamTime(range));
+        ReportSort order = ReportColumns.TEAM.resolve(sort, dir);
+        model.addAttribute("report", sortedTeam(reports.teamTime(range), order));
+        model.addAttribute("sort", order.keeping(rangeParams(range)));
         return "admin/reports/team";
     }
 
@@ -114,10 +144,14 @@ public class ReportAdminController {
     public ResponseEntity<byte[]> teamCsv(@RequestParam(required = false) ReportRange.Preset preset,
                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                          @RequestParam(required = false) String sort,
+                                          @RequestParam(required = false) String dir,
                                           Principal admin) {
         ReportRange range = rangeForDownload(preset, from, to);
         logExport(admin, "team time", range);
-        return download("soarin-team-time-" + range.fileLabel() + ".csv", csv.teamTime(reports.teamTime(range)));
+        ReportSort order = ReportColumns.TEAM.resolve(sort, dir);
+        return download("soarin-team-time-" + range.fileLabel() + ".csv",
+                csv.teamTime(sortedTeam(reports.teamTime(range), order)));
     }
 
     // ---- mentor time ----------------------------------------------------------------------
@@ -127,9 +161,13 @@ public class ReportAdminController {
     public String mentors(@RequestParam(required = false) ReportRange.Preset preset,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                           @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                          @RequestParam(required = false) String sort,
+                          @RequestParam(required = false) String dir,
                           Model model) {
         ReportRange range = rangeForPage(preset, from, to, model);
-        model.addAttribute("report", reports.teamTime(range, PersonKind.MENTOR));
+        ReportSort order = ReportColumns.TEAM.resolve(sort, dir);
+        model.addAttribute("report", sortedTeam(reports.teamTime(range, PersonKind.MENTOR), order));
+        model.addAttribute("sort", order.keeping(rangeParams(range)));
         return "admin/reports/mentors";
     }
 
@@ -137,11 +175,14 @@ public class ReportAdminController {
     public ResponseEntity<byte[]> mentorsCsv(@RequestParam(required = false) ReportRange.Preset preset,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                              @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                             @RequestParam(required = false) String sort,
+                                             @RequestParam(required = false) String dir,
                                              Principal admin) {
         ReportRange range = rangeForDownload(preset, from, to);
         logExport(admin, "mentor time", range);
+        ReportSort order = ReportColumns.TEAM.resolve(sort, dir);
         return download("soarin-mentor-time-" + range.fileLabel() + ".csv",
-                csv.teamTime(reports.teamTime(range, PersonKind.MENTOR)));
+                csv.teamTime(sortedTeam(reports.teamTime(range, PersonKind.MENTOR), order)));
     }
 
     // ---- daily attendance -----------------------------------------------------------------
@@ -150,9 +191,13 @@ public class ReportAdminController {
     public String daily(@RequestParam(required = false) ReportRange.Preset preset,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                        @RequestParam(required = false) String sort,
+                        @RequestParam(required = false) String dir,
                         Model model) {
         ReportRange range = rangeForPage(preset, from, to, model);
-        model.addAttribute("report", reports.daily(range));
+        ReportSort order = ReportColumns.DAILY.resolve(sort, dir);
+        model.addAttribute("report", sortedDaily(reports.daily(range), order));
+        model.addAttribute("sort", order.keeping(rangeParams(range)));
         return "admin/reports/daily";
     }
 
@@ -160,27 +205,39 @@ public class ReportAdminController {
     public ResponseEntity<byte[]> dailyCsv(@RequestParam(required = false) ReportRange.Preset preset,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                           @RequestParam(required = false) String sort,
+                                           @RequestParam(required = false) String dir,
                                            Principal admin) {
         ReportRange range = rangeForDownload(preset, from, to);
         logExport(admin, "daily attendance", range);
-        return download("soarin-daily-attendance-" + range.fileLabel() + ".csv", csv.daily(reports.daily(range)));
+        ReportSort order = ReportColumns.DAILY.resolve(sort, dir);
+        return download("soarin-daily-attendance-" + range.fileLabel() + ".csv",
+                csv.daily(sortedDaily(reports.daily(range), order)));
     }
 
     // ---- roster ---------------------------------------------------------------------------
 
     @GetMapping("/admin/reports/roster")
-    public String roster(@RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show, Model model) {
-        model.addAttribute("students", reports.roster(show));
+    public String roster(@RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show,
+                         @RequestParam(required = false) String sort,
+                         @RequestParam(required = false) String dir,
+                         Model model) {
+        ReportSort order = ReportColumns.ROSTER.resolve(sort, dir);
+        model.addAttribute("students", ReportColumns.ROSTER.sorted(reports.roster(show), order));
         model.addAttribute("show", show);
+        model.addAttribute("sort", order.keeping(Map.of("show", show.name())));
         return "admin/reports/roster";
     }
 
     @GetMapping("/admin/reports/roster.csv")
     public ResponseEntity<byte[]> rosterCsv(@RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show,
+                                            @RequestParam(required = false) String sort,
+                                            @RequestParam(required = false) String dir,
                                             Principal admin) {
         log.info("Admin '{}' exported the roster ({})", admin.getName(), show);
+        ReportSort order = ReportColumns.ROSTER.resolve(sort, dir);
         return download("soarin-roster-" + show.name().toLowerCase() + "-" + reports.today() + ".csv",
-                csv.roster(reports.roster(show)));
+                csv.roster(ReportColumns.ROSTER.sorted(reports.roster(show), order)));
     }
 
     // ---- individual time ------------------------------------------------------------------
@@ -188,6 +245,9 @@ public class ReportAdminController {
     /**
      * One student's entries as CSV. The file name uses the internal id, not the student's name.
      * Without dates it covers the same default range as the timesheet page (last 14 days).
+     *
+     * <p>Rows come out in the timesheet page's order: newest day first, and within a day in the
+     * order they happened. (The timesheet isn't a sortable table - it's grouped by day.)
      */
     @GetMapping("/admin/students/{studentId}/timesheet.csv")
     public ResponseEntity<byte[]> studentCsv(@PathVariable long studentId,
@@ -198,7 +258,7 @@ public class ReportAdminController {
         ReportRange range = rangeForDownload(null, from != null ? from : last.minusDays(13), last);
         byte[] body;
         try {
-            body = csv.studentEntries(reports.studentEntries(studentId, range));
+            body = csv.studentEntries(newestDayFirst(reports.studentEntries(studentId, range)));
         } catch (ReportException notFound) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
@@ -208,6 +268,43 @@ public class ReportAdminController {
     }
 
     // ---- helpers --------------------------------------------------------------------------
+
+    /**
+     * The query parameters a dated report's heading links must keep: the resolved range as plain
+     * dates. (A "?preset=THIS_WEEK" link becomes fixed dates after the first click - that's fine,
+     * and it means a bookmarked sorted report always shows the same days.)
+     */
+    private static Map<String, Object> rangeParams(ReportRange range) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("from", range.from());
+        params.put("to", range.to());
+        return params;
+    }
+
+    /** The team / mentor report with its rows re-ordered (totals don't depend on order). */
+    private static ReportService.TeamTimeReport sortedTeam(ReportService.TeamTimeReport report, ReportSort order) {
+        return new ReportService.TeamTimeReport(report.range(), ReportColumns.TEAM.sorted(report.rows(), order),
+                report.total(), report.studentsWithTime(), report.visits(), report.needsReview());
+    }
+
+    private static ReportService.DailyReport sortedDaily(ReportService.DailyReport report, ReportSort order) {
+        return new ReportService.DailyReport(report.range(), ReportColumns.DAILY.sorted(report.days(), order),
+                report.total(), report.busiestDayStudents());
+    }
+
+    private static SeasonService.RequirementReport sortedRequirements(SeasonService.RequirementReport report,
+                                                                      ReportSort order) {
+        return new SeasonService.RequirementReport(report.season(), report.asOf(),
+                ReportColumns.REQUIREMENTS.sorted(report.rows(), order));
+    }
+
+    /** Newest shop day first; entries within one day in the order they started (like the timesheet page). */
+    private static List<ReportService.EntryLine> newestDayFirst(List<ReportService.EntryLine> lines) {
+        return lines.stream()
+                .sorted(Comparator.comparing(ReportService.EntryLine::date).reversed()
+                        .thenComparing(ReportService.EntryLine::signedInAt))
+                .toList();
+    }
 
     /** For pages: a bad range shows a message and falls back to this month. */
     private ReportRange rangeForPage(ReportRange.Preset preset, LocalDate from, LocalDate to, Model model) {

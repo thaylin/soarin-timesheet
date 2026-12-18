@@ -11,7 +11,7 @@
     <div class="title-row">
         <h1>Mentor time</h1>
         <div class="actions" sec:authorize="hasRole('ADMIN')">
-            <a class="button primary" th:href="@{/admin/reports/mentors.csv(from=${range.from()},to=${range.to()})}">Download CSV</a>
+            <a class="button primary" th:href="@{/admin/reports/mentors.csv(from=${range.from()},to=${range.to()},sort=${sort.column()},dir=${sort.dir()})}">Download CSV</a>
         </div>
     </div>
 
@@ -36,23 +36,29 @@
     <p th:if="${#lists.isEmpty(report.rows())}" class="empty">No mentors yet - add them on the <a th:href="@{/admin/mentors}">Mentors</a> page.</p>
     <table th:unless="${#lists.isEmpty(report.rows())}">
         <thead>
+        <!-- Click a heading to sort by it, again to reverse (issue #43). The CSV follows the same order. -->
         <tr>
-            <th>Mentor</th>
-            <th>Badge ID</th>
-            <th class="num">Hours</th>
-            <th class="num">Days</th>
-            <th class="num">Visits</th>
-            <th>Last sign-in</th>
+            <th th:attr="aria-sort=${sort.ariaSort('name')}"
+                th:insert="~{admin/fragments :: sortLink('Mentor', 'name')}">Mentor</th>
+            <th th:attr="aria-sort=${sort.ariaSort('id')}"
+                th:insert="~{admin/fragments :: sortLink('Badge ID', 'id')}">Badge ID</th>
+            <th class="num" th:attr="aria-sort=${sort.ariaSort('hours')}"
+                th:insert="~{admin/fragments :: sortLink('Hours', 'hours')}">Hours</th>
+            <th class="num" th:attr="aria-sort=${sort.ariaSort('days')}"
+                th:insert="~{admin/fragments :: sortLink('Days', 'days')}">Days</th>
+            <th class="num" th:attr="aria-sort=${sort.ariaSort('visits')}"
+                th:insert="~{admin/fragments :: sortLink('Visits', 'visits')}">Visits</th>
+            <th th:attr="aria-sort=${sort.ariaSort('last')}"
+                th:insert="~{admin/fragments :: sortLink('Last sign-in', 'last')}">Last sign-in</th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="r : ${report.rows()}"
             th:classappend="${(r.student().active ? '' : 'inactive ') + (r.total().isZero() ? 'zero' : '')}">
             <td>
-                <!-- Timesheet pages show at most 92 days, so only pass the range when it fits. -->
-                <a th:href="${range.days() <= 92}
-                        ? @{/admin/students/{id}/timesheet(id=${r.student().id},from=${range.from()},to=${range.to()})}
-                        : @{/admin/students/{id}/timesheet(id=${r.student().id})}"
+                <!-- Name links to their timesheet for this range (issue #32). TimesheetLinks shortens
+                     ranges longer than the timesheet page allows (92 days) to their last 92 days. -->
+                <a th:href="@{${@timesheetLinks.forRange(r.student(), range.from(), range.to())}}"
                    th:text="${r.student().lastName} + ', ' + ${r.student().firstName}">Lovelace, Ada</a>
                 <span th:unless="${r.student().active}" class="hint">(inactive)</span>
                 <span th:if="${r.needsReview() > 0}" class="badge warn" title="Entries needing review"

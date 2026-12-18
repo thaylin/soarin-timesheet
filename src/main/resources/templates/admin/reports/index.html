@@ -8,7 +8,8 @@
     <div th:replace="~{admin/fragments :: flash}"></div>
     <h1>Reports</h1>
     <p>Each report covers a date range you choose and can be downloaded as a CSV file for Excel or
-        Google Sheets. Hours are counted exactly like the kiosk and the timesheets (a late session
+        Google Sheets. Click a column heading to sort (again to reverse); click a name to open that
+        person's timesheet. Hours are counted exactly like the kiosk and the timesheets (a late session
         crossing midnight is split between the two days).</p>
 
     <section class="cards">
@@ -18,7 +19,7 @@
         </a>
         <a class="card" th:href="@{/admin/reports/daily}">
             <span class="label-strong">Daily attendance</span>
-            <span class="hint">How many students came each day, and the total hours.</span>
+            <span class="hint">How many students came each day, who they were, and the total hours.</span>
         </a>
         <a class="card" th:href="@{/admin/reports/roster}">
             <span class="label-strong">Team roster</span>

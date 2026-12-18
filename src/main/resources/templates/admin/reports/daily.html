@@ -11,7 +11,7 @@
     <div class="title-row">
         <h1>Daily attendance</h1>
         <div class="actions" sec:authorize="hasRole('ADMIN')">
-            <a class="button primary" th:href="@{/admin/reports/daily.csv(from=${range.from()},to=${range.to()})}">Download CSV</a>
+            <a class="button primary" th:href="@{/admin/reports/daily.csv(from=${range.from()},to=${range.to()},sort=${sort.column()},dir=${sort.dir()})}">Download CSV</a>
         </div>
     </div>
 
@@ -24,10 +24,16 @@
 
     <table>
         <thead>
+        <!-- Newest day first by default; click a heading to sort by it, again to reverse (issue #43).
+             The CSV follows the same order. "Who came" isn't sortable: sort by Students instead. -->
         <tr>
-            <th>Day</th>
-            <th class="num">Students</th>
-            <th class="num">Hours</th>
+            <th th:attr="aria-sort=${sort.ariaSort('date')}"
+                th:insert="~{admin/fragments :: sortLink('Day', 'date')}">Day</th>
+            <th class="num" th:attr="aria-sort=${sort.ariaSort('students')}"
+                th:insert="~{admin/fragments :: sortLink('Students', 'students')}">Students</th>
+            <th class="num" th:attr="aria-sort=${sort.ariaSort('hours')}"
+                th:insert="~{admin/fragments :: sortLink('Hours', 'hours')}">Hours</th>
+            <th>Who came</th>
         </tr>
         </thead>
         <tbody>
@@ -35,6 +41,14 @@
             <td th:text="${@adminFormat.day(d.date())}">Sat, Nov 28, 2026</td>
             <td class="num" th:text="${d.studentsPresent()}">7</td>
             <td class="num" th:text="${@adminFormat.duration(d.total())}">21h 00m</td>
+            <!-- Each name links to that student's timesheet for just this day (issue #32). The URL only
+                 has the internal id and the date. th:block repeats without adding an element;
+                 the comma goes before every name except the first (iterStat.first). -->
+            <td class="who-came"><th:block th:each="p, iterStat : ${d.present()}"><th:block
+                    th:unless="${iterStat.first}">, </th:block><a
+                    th:href="@{${@timesheetLinks.forDay(p, d.date())}}"
+                    th:text="${p.lastName} + ', ' + ${p.firstName}">Lovelace, Ada</a></th:block><span
+                    th:if="${#lists.isEmpty(d.present())}">-</span></td>
         </tr>
         </tbody>
     </table>
