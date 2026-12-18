@@ -24,6 +24,17 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
+## v2.2.0 - not released yet
+
+<!-- RELEASING: the release pull request writes the summary, the date and the "Database change"
+     / "Extra steps" lines (docs/RELEASING.md section 3). Changes so far: -->
+
+### Fixed
+- `scripts/restore.sh` now waits until the app is running again and the kiosk page answers
+  (about a minute) before it prints **Restore complete.** Before, it finished about a minute
+  early, while the kiosk and admin pages still showed an error. If the app doesn't start, it
+  stops with a message saying where to look. (#76)
+
 ## v2.1.0 - 2026-12-18
 
 Small fixes from testing v2.0.0 on the staging Pi: plainer admin pages, clearer wording, quieter

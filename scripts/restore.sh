@@ -17,6 +17,10 @@
 #      first matters when the backup is from an older version with fewer tables.
 #   4. Starts the app again (the version currently built). On start-up the app runs any newer Flyway migrations, so
 #      restoring an older backup into a newer version of the app is fine.
+#   5. Waits until the app has started and the kiosk page answers (about a minute; until then
+#      the kiosk and admin pages show an error), and only THEN prints "Restore complete.".
+#      If the app doesn't start within READY_TIMEOUT seconds (default 600), it stops with a
+#      message saying where to look. The data is restored either way by then.
 # =====================================================================================
 set -euo pipefail
 
@@ -57,5 +61,21 @@ fi
 # shellcheck source=scripts/update-common.sh
 source scripts/update-common.sh
 echo "Restoring (the app is stopped meanwhile) ..."
+# Note the time BEFORE the app restarts, so the wait below only reads log lines from this start
+# (see wait_until_ready in update-common.sh: the same container may be restarted, and its log
+# still holds the previous "Started ..." line). -u = UTC, which is what docker compares against.
+started_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 restore_backup "$backup"
+
+# restore_backup has started the app, but it takes about a minute before it answers; meanwhile the
+# proxy shows "502 Bad Gateway". Wait for it (GitHub issue #76), so "Restore complete." really
+# means the kiosk works again. "" = any version: whichever version is built, Spring Boot logs the
+# same "Started ..." line. (rollback.sh does its own wait, with the exact version, after calling
+# restore_backup - that's why the wait is here and not inside restore_backup.)
+echo "Starting the app again. This takes about a minute, and the kiosk shows an error until then."
+if ! wait_until_ready "" "$started_at"; then
+    fail "The data was restored, but the app did not start within $(timeout_text)." \
+         "To see what went wrong: docker compose logs --tail 100 app" \
+         "(read it before sending it to anyone - see docs/UPDATING.md)."
+fi
 echo "Restore complete."
