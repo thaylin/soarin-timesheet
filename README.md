@@ -10,6 +10,8 @@ no internet exposure and no external sign-in**.
 - **Runs on:** Raspberry Pi 4/5 with a 64-bit OS (ARM64) and any x86-64 machine
 - **Feature list / roadmap:** [`key-features.md`](key-features.md)
 - **Setting up the real shop Pi?** Follow the tick-box [`docs/GO-LIVE.md`](docs/GO-LIVE.md) checklist.
+- **Updating a Pi or going back a version?** [`docs/UPDATING.md`](docs/UPDATING.md) (`scripts/update.sh v1.2.0`).
+  What changed in each version: [`CHANGELOG.md`](CHANGELOG.md). Making a release: [`docs/RELEASING.md`](docs/RELEASING.md).
 - **New to the code?** Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) next.
 
 ---
@@ -100,6 +102,7 @@ chmod 600 .env                    # only your user can read it
 > holds **secrets**, above all the database password, so it is **never committed to GitHub and
 > never sent by email or chat**. Keep a copy **together with your backups**: restoring a backup
 > on a new Pi needs the same `.env` (see [Moving to a new Pi](#moving-to-a-new-pi)).
+> If that copy is on a USB drive: **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 
 **4. Start it:**
 
@@ -123,8 +126,17 @@ docker compose ps                 # is everything running?
 docker compose logs -f app        # watch the app's log
 docker compose restart app        # restart just the app
 docker compose down               # stop everything (data is kept)
-git pull && docker compose up -d --build   # update to the latest code
+scripts/update.sh v1.2.0          # update to a released version (docs/UPDATING.md)
+scripts/rollback.sh               # undo the last update
 ```
+
+**Versions and updates:** each release has a number like `v1.2.0` and notes in
+[`CHANGELOG.md`](CHANGELOG.md). The live Pi installs only releases, with `scripts/update.sh`
+([`docs/UPDATING.md`](docs/UPDATING.md)), which backs up, rebuilds, waits until the app is up and
+stops with a clear message if anything fails. A test ("staging") Pi can follow the newest code
+instead: `git checkout main && git pull && docker compose up -d --build`. The running version is
+shown at the bottom of every admin page and under Settings (never on the kiosk). The Pi never
+checks the internet for updates by itself.
 
 Data lives in the Docker volume `pgdata`, so it survives restarts, rebuilds and
 `docker compose down`. **`docker compose down -v` deletes the volume and all data - don't.**
@@ -687,6 +699,8 @@ rsync -a backups/ /media/pi/SOARIN-BACKUP/soarin/
 cp .env /media/pi/SOARIN-BACKUP/soarin/env-copy      # the database password; needed to restore on a new Pi
 ```
 
+**This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
+
 ### Restore a backup
 
 ```bash
@@ -701,6 +715,7 @@ the backup in a single transaction (if it fails, nothing changes), and starts th
 
 1. On the old Pi: `scripts/backup.sh`, then copy the newest `.dump` file **and your `.env`**
    (it holds the database password, and isn't in GitHub, so this is the only copy).
+   **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 2. On the new Pi: clone the repository, put `.env` in place, run `docker compose up -d --build`.
 3. `scripts/restore.sh --yes path/to/the.dump`.
 4. `scripts/setup-https.sh`, and re-install the new certificate on admin devices (see
@@ -820,12 +835,15 @@ docker compose up -d --build       # or just run the whole thing in Docker
 ### Continuous integration
 
 Every push runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): the full test suite,
-and a Docker image build for both `linux/amd64` and `linux/arm64` (the Raspberry Pi) to prove
-the image still builds for the Pi.
+a Docker image build for both `linux/amd64` and `linux/arm64` (the Raspberry Pi) to prove
+the image still builds for the Pi, `shellcheck` on every script in `scripts/`, and an end-to-end
+test of `scripts/update.sh` / `scripts/rollback.sh`: it makes throwaway releases (local tags only,
+never pushed), updates across a database change, rolls back, and checks the data each time.
 
 **Dependabot** ([`.github/dependabot.yml`](.github/dependabot.yml)) opens a pull request each
 week when a library, Docker image or GitHub Action we use has a newer version - that's how
-security fixes arrive. Let CI run, merge it like any other PR, then update the Pi as usual.
+security fixes arrive. Let CI run and merge it like any other PR; it reaches the live Pi with the
+next release ([`docs/RELEASING.md`](docs/RELEASING.md)).
 It never proposes **major** version jumps for PostgreSQL, Spring Boot, Caddy or Java: those need
 a planned upgrade (a new PostgreSQL major version can't even open the old database files without a
 dump and restore). See the comments in that file.
@@ -839,10 +857,14 @@ dump and restore). See the comments in that file.
 ├── pom.xml                     Maven build: dependencies and versions
 ├── scripts/                    backup.sh, restore.sh, import-students.sh, setup-https.sh,
 │                               setup-kiosk-autostart.sh (run on the kiosk computer),
-│                               trust-https-on-this-pi.sh (trust the HTTPS certificate on a Pi)
+│                               trust-https-on-this-pi.sh (trust the HTTPS certificate on a Pi),
+│                               update.sh / rollback.sh (+ update-common.sh, their shared helpers)
+├── CHANGELOG.md                what changed in each release (also printed by update.sh)
 ├── docker-compose.override.example.yml   per-machine settings example (low-memory Pi)
 ├── proxy/Caddyfile             HTTPS proxy rules (Caddy)
 ├── docs/ARCHITECTURE.md        how the code fits together; how to add features
+├── docs/UPDATING.md            updating / rolling back a Pi (for whoever runs the live Pi)
+├── docs/RELEASING.md           making a release (version number, notes, tag)
 └── src/
     ├── main/java/org/soarin/timesheet/
     │   ├── TimesheetApplication.java   entry point

@@ -485,6 +485,40 @@ These are suggestions to keep the code consistent - adapt as needed.
    description, two underscores).
 2. Update/add the entity class to match.
 3. Run `mvn verify` - Hibernate validation will tell you if they don't match.
+4. The next release is then **"Database change: yes"** in `CHANGELOG.md`: rolling back past it
+   means restoring the pre-update backup (see the next section). Never edit a migration that
+   has already been released; add a new one.
+
+### Versions, releases and updating a Pi (already built, GitHub issue #51)
+
+- **The version number** lives only in `pom.xml` (`<version>`, Semantic Versioning). The
+  `build-info` goal of the Spring Boot Maven plugin copies it into the jar, Spring Boot turns
+  that into a `BuildProperties` bean, and `config/AppVersion` (bean name `appVersion`) hands it
+  to the templates: `admin/fragments.html :: footer` (signed-in pages only) and the "About this
+  install" box on Settings. It's **not** on the kiosk, on purpose. Every signed-in admin template
+  includes the footer just before `</body>`; add it to new pages too.
+- **The "ready" log line.** When the app has started, `AppVersion.logReady()` logs
+  `Soarin Timesheet version X is ready`. `scripts/update.sh` and `scripts/rollback.sh` wait for
+  that exact line. `AppVersionTest` fails if it and `READY_MESSAGE` in `scripts/update-common.sh`
+  drift apart.
+- **The scripts** (`update.sh`, `rollback.sh`, shared helpers in `update-common.sh`) are plain
+  bash with a `--dry-run` mode. Things worth knowing before changing them:
+  - Each script's steps are inside a `main()` function, called on the last line. The scripts run
+    `git checkout`, which replaces the script file *while bash is reading it*; the function makes
+    bash read everything first.
+  - After switching the code, a script must not call other scripts from `scripts/`, because they
+    are now the *other* version's copies. That's why `restore_backup` in `update-common.sh`
+    repeats `restore.sh`'s steps.
+  - "Did the database change?" = did any file under `db/migration` change between the two
+    commits (`migration_changes`). No database-schema changes happen any other way.
+  - `backups/update-history.tsv` records each update/rollback; `rollback.sh` undoes only the
+    last update, once.
+  - CI runs `shellcheck -x` and an end-to-end job (`update-rollback` in `ci.yml`) that makes
+    throwaway local tags and really updates and rolls back a running stack. Run your change
+    through it.
+- **The process** for people: [`docs/RELEASING.md`](RELEASING.md) (owner: number, notes, tag) and
+  [`docs/UPDATING.md`](UPDATING.md) (whoever runs the live Pi). The Pi never contacts the internet
+  except the `git fetch` of the one release someone asked for.
 
 ### Adding an admin page or section
 

@@ -59,6 +59,13 @@ already done.
       cd /opt/soarin-timesheet
       ls .env.example                                      # should print ".env.example"
       ```
+- [ ] **Switch to the newest release.** The live Pi only runs releases; the number is at the top
+      of [`CHANGELOG.md`](../CHANGELOG.md) and on GitHub's Releases page, e.g. `v1.0.0`:
+      ```bash
+      git checkout --detach v1.0.0                         # the newest release
+      ```
+- [ ] On GitHub, click **Watch → Custom → Releases** on the repository, so you get an email
+      for each new release ([docs/UPDATING.md](UPDATING.md#1-how-releases-work)).
 - [ ] **Create `.env`** (the settings file) with a **long random database password**. It is not
       downloaded: you make it from `.env.example`, which came with the code. It holds secrets, so
       never commit, email or share it:
@@ -69,6 +76,7 @@ already done.
       ```
 - [ ] **Keep a copy of `.env` with your backups** (e.g. on the backup USB drive, step 9).
       Restoring a backup on a new Pi needs this same file.
+      **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 - [ ] Make sure `.env` has **no** `SPRING_PROFILES_ACTIVE=demo` (that adds fake students).
 
 ## 3. Low-memory Pi only (1 GB RAM)
@@ -152,8 +160,8 @@ Details: [Backups and restore](../README.md#backups-and-restore).
       (The user must be in the `docker` group - step 2 - or put it in `sudo crontab -e` instead.)
 - [ ] Next morning: `tail backups/backup.log` shows last night's "Backup OK".
 - [ ] Decide who copies backups **off the Pi** to the USB drive, and how often (weekly is good):
-      `rsync -a backups/ /media/<user>/<USB-NAME>/soarin/`. Keep that drive locked away - it's a
-      full copy of student records.
+      `rsync -a backups/ /media/<user>/<USB-NAME>/soarin/` (plus `cp .env` there, as above).
+      **This drive now holds the database password (and backups hold student records): keep it locked away, don't leave it in the Pi, and wipe it when no longer needed.**
 - [ ] **Test a restore** once (on a spare computer if possible -
       [Testing your backups](../README.md#testing-your-backups)).
 
@@ -198,17 +206,20 @@ Details: [Backups and restore](../README.md#backups-and-restore).
 
 ## Updating an existing install
 
-Each update's pull request on GitHub says if anything extra is needed. Normally:
+Follow **[docs/UPDATING.md](UPDATING.md)**. In short, outside shop hours:
 
+- [ ] Read the release notes (GitHub Releases page or [`CHANGELOG.md`](../CHANGELOG.md)),
+      especially *Database change* and *Extra steps*.
 - [ ] `cd /opt/soarin-timesheet` (or wherever it was cloned, e.g. `~/soarin-timesheet` on older installs)
-- [ ] `scripts/backup.sh` - always take a backup first
-- [ ] `git pull`
-- [ ] `docker compose up -d --build` (a few minutes; the kiosk is down for about a minute, so do it
-      outside shop hours)
-- [ ] `docker compose ps` - **db**, **app** and **proxy** running
-- [ ] Open the kiosk page and the admin area to check
+- [ ] **First time only** (the Pi was installed before releases existed): send the owner the
+      output of `git log -1 --oneline`, then follow
+      [UPDATING.md §3](UPDATING.md#3-the-very-first-update-only-once).
+- [ ] Otherwise: `scripts/update.sh v1.2.0` (the release's number). It backs up the database,
+      builds the new version (10-15 minutes, the old one keeps running), starts it and checks it.
+- [ ] The admin footer shows the new version; the kiosk page shows **Ready**.
+- [ ] Something wrong? `scripts/rollback.sh` goes back. If the release changed the database, that
+      restores the backup taken just before the update.
 
-Database changes run by themselves when the app starts. If something goes wrong:
-`docker compose logs app --tail 100` shows the error - send that to whoever maintains the code.
-The backup from the first step can be restored with `scripts/restore.sh`
-([Restore a backup](../README.md#restore-a-backup)).
+Never send backup files (`.dump`) or CSV downloads by email or chat; read
+`docker compose logs --tail 100 app` before sending it to anyone
+([UPDATING.md §8](UPDATING.md#8-privacy-what-you-may-and-may-not-send)).
