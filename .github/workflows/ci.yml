@@ -178,6 +178,16 @@ jobs:
           grep -P '^update\t' backups/update-history.tsv
           # Going "forwards" to an older release is refused.
           if scripts/update.sh --yes v900.0.0; then echo "expected this to fail"; exit 1; fi
+          # "Try again" after the app stopped (as if step 5 had failed) is refused, and must NOT take
+          # a new "pre-update" backup (it would hold the already-updated database) or add history.
+          docker compose rm -sf app
+          before_lines="$(wc -l < backups/update-history.tsv)"
+          before_dumps="$(ls backups/pre-update-*.dump | wc -l)"
+          if scripts/update.sh --yes v900.0.1 > "$RUNNER_TEMP/again.txt" 2>&1; then echo "expected this to fail"; exit 1; fi
+          cat "$RUNNER_TEMP/again.txt"
+          grep 'already installed on this Pi' "$RUNNER_TEMP/again.txt" > /dev/null
+          test "$(wc -l < backups/update-history.tsv)" = "$before_lines"
+          test "$(ls backups/pre-update-*.dump | wc -l)" = "$before_dumps"
       - name: Roll back (restores the pre-update backup)
         run: |
           set -x

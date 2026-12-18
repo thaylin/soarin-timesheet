@@ -176,6 +176,7 @@ with the update.
 | `STOPPED: The backup did not work` | The app probably isn't running. Run `docker compose ps`; if things are stopped, `docker compose up -d`, wait a minute, then try again. |
 | `STOPPED: Building v1.2.0 failed` | Nothing was changed; the old version is still running. Tell the owner. |
 | `STOPPED: v1.2.0 did not start properly` | Run `scripts/rollback.sh` to go back, then tell the owner. |
+| `STOPPED: v1.2.0 was already installed on this Pi, but the app isn't reporting it as running` | You ran `update.sh` again after it stopped. That's refused on purpose: a second backup would already contain the updated database. Use `scripts/rollback.sh` to go back, or follow the "try starting it again" lines it prints. |
 | `docker: permission denied` | Run it again with `sudo` in front, e.g. `sudo scripts/update.sh v1.2.0`, or add yourself to the `docker` group (see the README). |
 | Anything else | Don't run more commands. Send the owner the last 20 lines of what the script printed. |
 

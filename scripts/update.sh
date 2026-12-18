@@ -95,6 +95,23 @@ main() {
             info "This Pi already has $tag, and the app reports version v$current. Nothing to do."
             exit 0
         fi
+        # Was this release ALREADY installed by update.sh, which then failed while starting (step
+        # 5), or has the app stopped since? Then this is NOT a first update. Taking a new
+        # "pre-update" backup now would capture the database AFTER the new version changed it, and
+        # rollback.sh would restore that instead of the real pre-update backup. So stop here and
+        # change nothing: no backup, no history line.
+        if [ -s "$HISTORY_FILE" ]; then
+            local last_kind last_tag last_backup
+            IFS=$'\t' read -r last_kind _ _ _ last_tag last_backup < <(tail -n 1 "$HISTORY_FILE")
+            if [ "$last_kind" = "update" ] && [ "$last_tag" = "$tag" ]; then
+                fail "$tag was already installed on this Pi, but the app isn't reporting it as running." \
+                     "Nothing was changed. Either:" \
+                     "- go back to the previous version:  scripts/rollback.sh" \
+                     "  (it uses the backup from before the update: $last_backup)" \
+                     "- or try starting it again:  docker compose up -d  then  docker compose logs --tail 100 app" \
+                     "  and look for \"Soarin Timesheet version $expected is ready\"."
+            fi
+        fi
         # The code is already on this release but the app isn't running it. That's the FIRST update
         # on a Pi from before releases existed (docs/UPDATING.md -> "The very first update"): the old
         # code had no update.sh, so the person switched to the release by hand with "git checkout"
