@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!-- Reports index (ReportAdminController.index). -->
-<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <head th:replace="~{admin/fragments :: head('Reports')}"></head>
 <body>
 <header th:replace="~{admin/fragments :: nav}"></header>
@@ -32,6 +33,11 @@
         <a class="card" th:href="@{/admin/reports/requirements}">
             <span class="label-strong">Required shop time</span>
             <span class="hint">Each student's hours in a season against the hours for their years of service: met, on track or behind.</span>
+        </a>
+        <!-- Admins only (issue #49): mentors can't open it, so they don't see the card either. -->
+        <a class="card" th:href="@{/admin/reports/qualification}" sec:authorize="hasRole('ADMIN')">
+            <span class="label-strong">Competition qualification</span>
+            <span class="hint">Who did the off-season hours to compete, and "may compete" decisions for new members. Admins only.</span>
         </a>
         <a class="card" th:href="@{/admin/students}">
             <span class="label-strong">Individual time</span>

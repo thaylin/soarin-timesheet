@@ -71,7 +71,7 @@ public abstract class IntegrationTest {
     @BeforeEach
     protected void resetDatabaseAndClock() {
         jdbc.execute("TRUNCATE team_logo, student_notice, student_photo, time_entry_audit, time_entry, student_form, form_type, student_group_member, "
-                + "student_group, years_of_service_advance_student, years_of_service_advance, season_student_years, "
+                + "compete_decision, student_group, years_of_service_advance_student, years_of_service_advance, season_student_years, "
                 + "season_requirement, season, student, admin_account, retired_username "
                 + "RESTART IDENTITY CASCADE");
         jdbc.execute("UPDATE shop_settings SET kiosk_shows_season_progress = FALSE, kiosk_name_entry = TRUE");
