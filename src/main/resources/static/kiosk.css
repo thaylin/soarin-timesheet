@@ -147,6 +147,16 @@ h1 {
     color: rgba(255, 255, 255, 0.85);
 }
 
+/* On the amber "Already signed in/out" screen the countdown IS the answer the student needs
+   ("why didn't that count, and when will it?" - issue #40), and the screen only stays up for
+   5 seconds, so make it as big and bright as the name line. */
+#result[data-status="ALREADY_SIGNED_IN"] #result-next,
+#result[data-status="ALREADY_SIGNED_OUT"] #result-next {
+    font-size: clamp(1.75rem, 5vw, 3rem);
+    font-weight: 700;
+    color: #fff;
+}
+
 #result-message {
     font-size: clamp(1.25rem, 3vw, 2rem);
     color: rgba(255, 255, 255, 0.9);

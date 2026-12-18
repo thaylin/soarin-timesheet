@@ -124,7 +124,10 @@
 
     const banner = document.createElement('div');
     banner.className = 'idle-warning';
-    banner.setAttribute('role', 'alert');
+    // A "polite" live region on one element that stays on the page: screen readers read the
+    // banner when it appears and when it changes, but without interrupting the person the way
+    // role="alert" would - which matters because the countdown changes every second.
+    banner.setAttribute('aria-live', 'polite');
     banner.hidden = true;
     const bannerText = document.createElement('p');
     const stayButton = document.createElement('button');
