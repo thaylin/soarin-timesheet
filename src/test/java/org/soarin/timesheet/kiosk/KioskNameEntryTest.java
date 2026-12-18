@@ -133,7 +133,7 @@ class KioskNameEntryTest extends IntegrationTest {
 
     @Test
     void mentorsCanSignInByNameToo() throws Exception {
-        people.create(new StudentDetails("M-100", "Sam", "Smith", null), PersonKind.MENTOR, "chris");
+        people.create(new StudentDetails("M-100", "Sam", "Smith"), PersonKind.MENTOR, "chris");
         type("Sam Smith").andExpect(jsonPath("$.status").value("SIGNED_IN"))
                 .andExpect(jsonPath("$.displayName").value("Sam S."));
     }

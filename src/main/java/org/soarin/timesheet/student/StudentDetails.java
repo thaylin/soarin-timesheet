@@ -33,9 +33,19 @@ public class StudentDetails {
     @Size(max = 100, message = "Last name is too long (max 100).")
     private String lastName;
 
-    @Min(value = 1990, message = "Graduation year looks wrong.")
-    @Max(value = 2100, message = "Graduation year looks wrong.")
-    private Integer graduationYear;
+    /**
+     * 1-12, or {@code null} for "Not set". The form offers a drop-down, but the rule is checked
+     * here too because a CSV (or a hand-made request) can contain anything.
+     */
+    @Min(value = Student.MIN_YEARS_OF_SERVICE, message = "Years of service must be between 1 and 12 (or Not set).")
+    @Max(value = Student.MAX_YEARS_OF_SERVICE, message = "Years of service must be between 1 and 12 (or Not set).")
+    private Integer yearsOfService;
+
+    /**
+     * Optional. Spring turns the drop-down's text ("SENIOR") into the enum constant, and an empty
+     * choice ("Not set") into {@code null}.
+     */
+    private GradeLevel gradeLevel;
 
     /**
      * Ids of the groups the student should be in (the checkboxes on the student form).
@@ -48,17 +58,35 @@ public class StudentDetails {
     public StudentDetails() {
     }
 
-    public StudentDetails(String studentNumber, String firstName, String lastName, Integer graduationYear) {
+    /** Just the ID and name (years of service and grade level not set) - e.g. for a mentor. */
+    public StudentDetails(String studentNumber, String firstName, String lastName) {
+        this(studentNumber, firstName, lastName, null, null);
+    }
+
+    public StudentDetails(String studentNumber, String firstName, String lastName,
+                          Integer yearsOfService, GradeLevel gradeLevel) {
         this.studentNumber = studentNumber;
         this.firstName = firstName;
         this.lastName = lastName;
-        this.graduationYear = graduationYear;
+        this.yearsOfService = yearsOfService;
+        this.gradeLevel = gradeLevel;
+    }
+
+    /**
+     * An empty Add student form. New students start at years of service <b>1</b> (their first
+     * season) - the decision for issue #47 - so the common case needs no typing. Existing students
+     * whose number was never entered stay "Not set" instead (see V14).
+     */
+    public static StudentDetails forNewStudent() {
+        StudentDetails details = new StudentDetails();
+        details.setYearsOfService(Student.MIN_YEARS_OF_SERVICE);
+        return details;
     }
 
     /** Pre-fills the edit form from an existing student (whose groups must be loaded). */
     public static StudentDetails of(Student student) {
         StudentDetails details = new StudentDetails(student.getStudentNumber(), student.getFirstName(),
-                student.getLastName(), student.getGraduationYear());
+                student.getLastName(), student.getYearsOfService(), student.getGradeLevel());
         details.setGroupIds(student.getGroups().stream().map(StudentGroup::getId).toList());
         return details;
     }
@@ -100,11 +128,25 @@ public class StudentDetails {
         this.lastName = lastName;
     }
 
-    public Integer getGraduationYear() {
-        return graduationYear;
+    public Integer getYearsOfService() {
+        return yearsOfService;
     }
 
-    public void setGraduationYear(Integer graduationYear) {
-        this.graduationYear = graduationYear;
+    public void setYearsOfService(Integer yearsOfService) {
+        this.yearsOfService = yearsOfService;
+    }
+
+    public GradeLevel getGradeLevel() {
+        return gradeLevel;
+    }
+
+    public void setGradeLevel(GradeLevel gradeLevel) {
+        this.gradeLevel = gradeLevel;
+    }
+
+    /** Clears the student-only fields; mentors never have years of service or a grade level. */
+    public void clearStudentOnlyFields() {
+        this.yearsOfService = null;
+        this.gradeLevel = null;
     }
 }

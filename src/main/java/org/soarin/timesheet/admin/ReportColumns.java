@@ -37,15 +37,17 @@ final class ReportColumns {
     }
 
     /**
-     * Team time and Mentor time (same row type). Mentor time has no grad-year column, but having the
-     * key available does no harm.
+     * Team time and Mentor time (same row type). Mentor time has no years-of-service or grade columns,
+     * but having the keys available does no harm. "grade" sorts in school order (Freshman ...
+     * Senior, the order of {@code GradeLevel}); biggest first means Seniors first.
      */
     static final SortColumns<ReportService.StudentTotals> TEAM =
             SortColumns.<ReportService.StudentTotals>defaultTo("name", false,
                             Comparator.comparing(ReportService.StudentTotals::student, ReportService.BY_NAME))
                     .text("name", r -> name(r.student()))
                     .text("id", r -> r.student().getStudentNumber())
-                    .number("grad", r -> r.student().getGraduationYear())
+                    .number("years", r -> r.student().getYearsOfService())
+                    .number("grade", r -> r.student().getGradeLevel())
                     .number("hours", ReportService.StudentTotals::total)
                     .number("days", ReportService.StudentTotals::daysPresent)
                     .number("visits", ReportService.StudentTotals::visits)
@@ -65,7 +67,8 @@ final class ReportColumns {
                     .text("last", Student::getLastName)
                     .text("first", Student::getFirstName)
                     .text("id", Student::getStudentNumber)
-                    .number("grad", Student::getGraduationYear)
+                    .number("years", Student::getYearsOfService)
+                    .number("grade", Student::getGradeLevel)
                     // Boolean sorts false < true, so "descending first" puts Active above Inactive.
                     .column("status", Student::isActive, true);
 

@@ -67,8 +67,8 @@ class ReportAdminTest extends IntegrationTest {
 
         String csv = body(result);
         org.assertj.core.api.Assertions.assertThat(csv)
-                .startsWith("﻿last_name,first_name,student_number,graduation_year,status,hours,")
-                .contains("Lovelace,Ada,1001,,active,3.50,1,1,0,2026-11-16 15:00");
+                .startsWith("﻿last_name,first_name,student_number,years_of_service,grade_level,status,hours,")
+                .contains("Lovelace,Ada,1001,,,active,3.50,1,1,0,2026-11-16 15:00");
     }
 
     @Test
@@ -88,7 +88,7 @@ class ReportAdminTest extends IntegrationTest {
                 .andExpect(header().string("Content-Disposition", containsString("soarin-roster-active-2026-11-25.csv")))
                 .andReturn();
         org.assertj.core.api.Assertions.assertThat(body(result))
-                .startsWith("﻿student_number,first_name,last_name,graduation_year,status\r\n1001,Ada,Lovelace,,active");
+                .startsWith("﻿student_number,first_name,last_name,years_of_service,grade_level,status\r\n1001,Ada,Lovelace,,,active");
     }
 
     @Test

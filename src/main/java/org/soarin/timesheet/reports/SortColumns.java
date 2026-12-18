@@ -35,7 +35,7 @@ import java.util.function.Function;
  *   <li>Text columns ({@link #text}) compare ignoring upper/lower case, and open A&rarr;Z when first
  *       clicked. Number, time and date columns ({@link #number}) open biggest / newest first, because
  *       that's what people usually want to see ("who has the most hours?").</li>
- *   <li>Empty values (no graduation year, never signed in) always go to the bottom, whichever way
+ *   <li>Empty values (years of service not set, no grade, never signed in) always go to the bottom, whichever way
  *       you sort, so the interesting rows stay at the top.</li>
  *   <li>Rows that tie are ordered by the report's tie-breaker (normally the person's name), so the
  *       order is always the same on the page and in the CSV.</li>

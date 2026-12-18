@@ -389,13 +389,17 @@ Forgot the only admin password and nobody else can reset it? See
 **Students** in the top bar lists the roster (active students by default). From there you can:
 
 - **Search** by first name, last name, full name or student ID; switch between Active,
-  Inactive and All. The list's **Groups** column shows which groups each student is in.
-- **Add student** - student ID (as printed on the badge), first and last name, optional
-  graduation year. IDs are stored upper-case and must be unique. The cursor starts in the ID box,
-  so you can just **scan the badge** with a barcode scanner (it jumps to First name by itself).
+  Inactive and All. The list's **Groups** column shows which groups each student is in. Tick
+  **Years of service not set** to list only the students whose years of service still needs
+  filling in (a reminder above the list says how many active students that is).
+- **Add student** - student ID (as printed on the badge), first and last name, **years of
+  service** (starts at 1) and an optional **grade level**. IDs are stored upper-case and must be
+  unique. The cursor starts in the ID box, so you can just **scan the badge** with a barcode
+  scanner (it jumps to First name by itself).
 - **Adding a lot at once** (e.g. the start of a season): click **Save and add another**. You come
   straight back to an empty form - cursor in the ID box - with a "✔ Added ..." message, and the
-  graduation year and groups are kept. Then it's just: scan, type the name, press Enter, repeat.
+  years of service, grade level and groups are kept. Then it's just: scan, type the name, press
+  Enter, repeat.
   **Save and finish** when you're done. (For a whole roster from a spreadsheet, the CSV import
   below is quicker.)
 - **Edit** - fix names, or change the student ID when a badge is replaced. Their time history
@@ -403,25 +407,52 @@ Forgot the only admin password and nobody else can reset it? See
 - **Deactivate / Reactivate** (on the edit page) - a deactivated badge shows "ID not recognized"
   at the kiosk. History is kept; nobody is ever deleted.
 
+#### Years of service and grade level
+
+- **Years of service** is how many seasons a student has been on the team, *counting the
+  current one*: **1 = their first season**. Allowed values are 1-12, or **Not set**. Admins set it;
+  the app never works it out by itself. (Required hours will be based on it.)
+- **Grade level** is Freshman, Sophomore, Junior or Senior, or blank. It's optional.
+- **Once a year, press Students → Advance years of service.** It adds 1 to every *active
+  student's* years of service. Mentors, inactive students and anyone "Not set" are left alone, and
+  grade levels are never changed. The page shows when it was last pressed and by whom, warns you
+  if that was in the last 6 months, and has an **Undo last advance** button that subtracts 1 from
+  exactly the students that press changed.
+  **Press it before adding the new season's members**, or the newcomers go from 1 to 2 as well.
+- **Grade levels** are updated by hand on each student's Edit page, or in bulk: download the
+  roster CSV (Reports → Roster), change the `grade_level` column in a spreadsheet, and import it
+  again (below).
+- **Updating from before v2.0.0:** graduation year no longer exists. The update guessed each
+  student's grade level once from their graduation year (for 2026-27: class of 2027 = Senior,
+  2028 = Junior, 2029 = Sophomore, 2030 = Freshman; anything else blank) and left every existing
+  student's years of service **Not set**. Fill them in afterwards (tick *Years of service not set*
+  on the Students list, or use the CSV import).
+
 ### Importing a roster from CSV
 
 **Students → Import CSV** accepts a file like this (download an example from that page):
 
 ```csv
-student_number,first_name,last_name,graduation_year
-123456,Ada,Lovelace,2027
-A-778,Grace,Hopper,
+student_number,first_name,last_name,years_of_service,grade_level
+123456,Ada,Lovelace,3,Senior
+A-778,Grace,Hopper,1,
 ```
 
 - Save from Excel/Google Sheets as CSV. Header names are case-insensitive and column order
-  doesn't matter; `graduation_year` is optional.
-- An existing student ID updates that student's name/year and reactivates them. Students not
-  in the file are left alone.
+  doesn't matter; `years_of_service` (1-12) and `grade_level` (Freshman, Sophomore, Junior,
+  Senior) are optional. It's the same layout as the **Roster** report's CSV, so you can download
+  the roster, edit it and import it back.
+- A new student with an empty `years_of_service` starts at 1.
+- An existing student ID updates that student's name, and their years of service / grade level
+  **where the cell has a value** (an empty cell keeps what's saved), and reactivates them.
+  Students not in the file are left alone.
+- Files with the old `graduation_year` column are refused with a message saying so.
 - **All or nothing:** if any row has a problem, nothing is imported and you get a list of
   problems by line number.
 - The file is a student record - delete your copy afterwards.
 
-`scripts/import-students.sh roster.csv` does the same from the Pi's command line (same rules).
+`scripts/import-students.sh roster.csv` does the same from the Pi's command line (same rules,
+but the five columns must be in exactly the order shown above).
 
 ### Timesheets
 
@@ -771,7 +802,7 @@ protect it. **Please keep them when adding features.**
 | **No names or IDs in application logs.** Logs only mention internal entry numbers and counts. `Student.toString()` deliberately prints only the internal id. SQL logging is off, and bad requests aren't echoed or logged. | Logs get copied around when debugging. |
 | **The ID is cleared from the screen immediately** after Enter, and the page tells the browser not to autocomplete it. API responses are marked `Cache-Control: no-store`. Run the kiosk browser in incognito mode. | Next person in line shouldn't see the previous ID. |
 | **Strict browser security headers** (Content-Security-Policy, no framing, no referrer). Kiosk API accepts JSON only. | Blocks cross-site scripting and stops other web pages from submitting fake scans. |
-| **Minimal roster fields:** student number, first/last name, graduation year, active flag. | Less data = less to protect. Ask "do we really need it?" before adding a field. |
+| **Minimal roster fields:** student number, first/last name, years of service, grade level, active flag. Years of service and grade level (which replaced graduation year in v2.0.0) are education-record data like graduation year was: they're shown only in the admin area and admin-only CSV downloads, never on the kiosk. The "Advance years of service" button and its Undo are logged with who pressed them and how many students changed - never names or IDs. | Less data = less to protect. Ask "do we really need it?" before adding a field. |
 | **Deactivate, don't delete.** Inactive students can't sign in; their history is kept. | Records may need to be produced or corrected later. |
 | **Backups are created owner-readable only** (`umask 077`) and are git-ignored, as are CSV imports. | Backups are full copies of the records. |
 | **Roster access only after sign-in.** Every page under `/admin` requires an admin or mentor login; everything not explicitly public is denied by default. Per-person accounts, BCrypt-hashed passwords, lock-out after 5 failed attempts, 5-minute idle sign-out back to the kiosk, deactivation and role changes take effect immediately. | Only authorised adults see full names and student IDs. |

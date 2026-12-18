@@ -21,16 +21,72 @@ class StudentImportServiceTest extends IntegrationTest {
     @Test
     void importsAValidFile() {
         StudentImportService.Result result = run("""
-                student_number,first_name,last_name,graduation_year
-                123456,Ada,Lovelace,2027
-                a-778,Grace,Hopper,
+                student_number,first_name,last_name,years_of_service,grade_level
+                123456,Ada,Lovelace,3,senior
+                a-778,Grace,Hopper,,
                 """);
 
         assertThat(result.succeeded()).isTrue();
         assertThat(result.created()).isEqualTo(2);
+        Student ada = students.findByStudentNumber("123456").orElseThrow();
+        assertThat(ada.getYearsOfService()).isEqualTo(3);
+        assertThat(ada.getGradeLevel()).isEqualTo(GradeLevel.SENIOR);
+        // A new student with no years of service starts at 1 (first season), like the Add form.
         Student grace = students.findByStudentNumber("A-778").orElseThrow();
-        assertThat(grace.getGraduationYear()).isNull();
-        assertThat(students.findByStudentNumber("123456").orElseThrow().getGraduationYear()).isEqualTo(2027);
+        assertThat(grace.getYearsOfService()).isEqualTo(1);
+        assertThat(grace.getGradeLevel()).isNull();
+    }
+
+    @Test
+    void emptyCellsKeepAnExistingStudentsYearsAndGrade() {
+        Student ada = createStudent("111", "Ada", "Lovelace");
+        ada.setYearsOfService(4);
+        ada.setGradeLevel(GradeLevel.JUNIOR);
+        students.save(ada);
+        createStudent("222", "Grace", "Hopper");             // years Not set
+
+        StudentImportService.Result result = run("""
+                student_number,first_name,last_name,years_of_service,grade_level
+                111,Ada,King,,
+                222,Grace,Hopper,,Freshman
+                """);
+
+        assertThat(result.succeeded()).isTrue();
+        Student reloadedAda = students.findByStudentNumber("111").orElseThrow();
+        assertThat(reloadedAda.getLastName()).isEqualTo("King");
+        assertThat(reloadedAda.getYearsOfService()).isEqualTo(4);
+        assertThat(reloadedAda.getGradeLevel()).isEqualTo(GradeLevel.JUNIOR);
+        // An existing "Not set" stays Not set (the new-student default of 1 is NOT applied).
+        Student grace = students.findByStudentNumber("222").orElseThrow();
+        assertThat(grace.getYearsOfService()).isNull();
+        assertThat(grace.getGradeLevel()).isEqualTo(GradeLevel.FRESHMAN);
+    }
+
+    @Test
+    void filesWithTheOldGraduationYearColumnAreRefused() {
+        StudentImportService.Result result = run("""
+                student_number,first_name,last_name,graduation_year
+                111,Ada,Lovelace,2027
+                """);
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.errors()).extracting(StudentImportService.RowError::message)
+                .anyMatch(m -> m.contains("Graduation year is no longer used"));
+        assertThat(students.count()).isZero();
+    }
+
+    @Test
+    void badYearsOrGradesAreReportedByLine() {
+        StudentImportService.Result result = run("""
+                student_number,first_name,last_name,years_of_service,grade_level
+                111,Ada,Lovelace,13,
+                222,Grace,Hopper,two,
+                333,Alan,Turing,1,Eighth
+                """);
+
+        assertThat(result.succeeded()).isFalse();
+        assertThat(result.errors()).extracting(StudentImportService.RowError::line).containsExactly(2L, 3L, 4L);
+        assertThat(students.count()).isZero();
     }
 
     @Test
@@ -83,8 +139,8 @@ class StudentImportServiceTest extends IntegrationTest {
     @Test
     void anyBadRowMeansNothingIsImported() {
         StudentImportService.Result result = run("""
-                student_number,first_name,last_name,graduation_year
-                111,Ada,Lovelace,2027
+                student_number,first_name,last_name,years_of_service
+                111,Ada,Lovelace,2
                 bad id!,Grace,Hopper,
                 333,,Turing,
                 444,Katherine,Johnson,soon

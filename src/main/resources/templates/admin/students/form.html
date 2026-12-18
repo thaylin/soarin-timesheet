@@ -38,9 +38,24 @@
             <input type="text" th:field="*{lastName}" th:errorclass="invalid" required maxlength="100">
             <span class="field-error" th:if="${#fields.hasErrors('lastName')}" th:errors="*{lastName}">Error</span>
         </label>
-        <label>Graduation year (optional)
-            <input type="number" th:field="*{graduationYear}" th:errorclass="invalid" min="1990" max="2100">
-            <span class="field-error" th:if="${#fields.hasErrors('graduationYear')}" th:errors="*{graduationYear}">Error</span>
+        <!-- Years of service (issue #47): 1 = in their first season. "Not set" (empty value) is allowed
+             so existing students from before the v2.0.0 update can be saved before someone knows
+             their number; new students start at 1 (StudentDetails.forNewStudent). -->
+        <label>Years of service
+            <select th:field="*{yearsOfService}" th:errorclass="invalid">
+                <option value="">Not set</option>
+                <option th:each="y : ${yearChoices}" th:value="${y}" th:text="${y}">1</option>
+            </select>
+            <span class="field-error" th:if="${#fields.hasErrors('yearsOfService')}" th:errors="*{yearsOfService}">Error</span>
+            <span class="hint">How many seasons they've been on the team, counting this one (1 = first season).</span>
+        </label>
+        <label>Grade level (optional)
+            <!-- th:value="${g}" writes the enum's name (e.g. SENIOR), which Spring turns back into the enum. -->
+            <select th:field="*{gradeLevel}" th:errorclass="invalid">
+                <option value="">Not set</option>
+                <option th:each="g : ${gradeLevels}" th:value="${g}" th:text="${g.label()}">Freshman</option>
+            </select>
+            <span class="field-error" th:if="${#fields.hasErrors('gradeLevel')}" th:errors="*{gradeLevel}">Error</span>
         </label>
         <!-- Group checkboxes. th:field on a checkbox bound to a list also writes a hidden "_groupIds"
              marker, so unticking every box saves "no groups" instead of "don't change". -->
@@ -69,7 +84,7 @@
             </th:block>
         </div>
         <p th:unless="${existing}" class="hint">Adding a lot of students? Use <strong>Save and add another</strong>:
-            scan a badge, type the name, press Enter, repeat. Graduation year and groups are kept for the next one.</p>
+            scan a badge, type the name, press Enter, repeat. Years of service, grade level and groups are kept for the next one.</p>
     </form>
 
     <!-- th:block wrapper: th:replace runs before th:if on the same element, so the condition must be outside. -->

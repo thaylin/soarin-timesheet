@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!--
+  "Advance years of service" (YearsOfServiceAdminController, issue #47). Admin only.
+  This page IS the confirmation step: nothing changes until the admin ticks the box and presses
+  the button. "status" is a YearsOfServiceService.Status record; "last" its most recent press (or null).
+-->
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/fragments :: head('Advance years of service')}"></head>
+<body>
+<header th:replace="~{admin/fragments :: nav}"></header>
+<main class="narrow">
+    <div th:replace="~{admin/fragments :: flash}"></div>
+    <p><a th:href="@{/admin/students}">&larr; All students</a></p>
+    <h1>Advance years of service</h1>
+
+    <p>Once a year, at the start of the new season, this adds <strong>1</strong> to the years of service of every
+        <strong>active student</strong>.</p>
+    <ul>
+        <li>Mentors and inactive students are not changed.</li>
+        <li>Students whose years of service is <em>Not set</em> stay Not set, and anyone already at 12 stays at 12.</li>
+        <li>Grade levels are <strong>not</strong> changed. Update them on each student's Edit page, or download the
+            roster CSV (Reports &rarr; Roster), change the <code>grade_level</code> column and import it again.</li>
+        <li><strong>Do this before adding the new season's members</strong>: new students start at 1, and pressing
+            this afterwards would move them to 2 as well.</li>
+    </ul>
+
+    <!-- When it was last pressed, and whether that press was undone. -->
+    <!-- "last" is the most recent press, or null (the controller unwraps the Optional, because
+         Thymeleaf 3.1 restricts which java.* classes a template may call methods on). -->
+    <p th:if="${last == null}">Years of service have never been advanced in this app.</p>
+    <th:block th:if="${last != null}">
+        <p>Last advanced on <strong th:text="${@adminFormat.date(last.advancedAt)}">1 Sep 2026</strong>
+            by <strong th:text="${last.advancedBy}">admin</strong>
+            (<span th:text="${last.studentsChanged == 1} ? '1 student' : |${last.studentsChanged} students|">40 students</span>).
+            <th:block th:if="${last.undone}">That was undone on
+                <span th:text="${@adminFormat.date(last.undoneAt)}">2 Sep 2026</span>
+                by <span th:text="${last.undoneBy}">admin</span>.</th:block>
+        </p>
+    </th:block>
+
+    <p class="flash warning" th:if="${status.pressedRecently()}">
+        <strong>Careful:</strong> years of service were already advanced in the last
+        <span th:text="${recentMonths}">6</span> months. Pressing it again adds <em>another</em> year to everyone.
+        Only continue if you're sure.
+    </p>
+
+    <h2>What will happen</h2>
+    <ul>
+        <li><strong th:text="${status.willChange()}">40</strong> active students will go up by 1.</li>
+        <li th:if="${status.notSet() > 0}"><span th:text="${status.notSet()}">3</span> active students have years of service
+            <em>Not set</em> and won't change.
+            <a th:href="@{/admin/students(show='ACTIVE', yearsNotSet=true)}">Fill them in first</a>.</li>
+        <li th:if="${status.atMaximum() > 0}"><span th:text="${status.atMaximum()}">0</span> active students are already
+            at 12 and won't change.</li>
+    </ul>
+
+    <form th:action="@{/admin/students/advance-years}" method="post" class="stack">
+        <!-- Which press this page showed: if another press happens first, the server refuses this one,
+             so a double-click or a refreshed form can't add two years. -->
+        <input type="hidden" name="revision" th:value="${status.revision()}">
+        <label class="choice">
+            <input type="checkbox" name="confirm" value="true" required>
+            <span>I understand this adds 1 to the years of service of
+                <span th:text="${status.willChange()}">40</span> active students.</span>
+        </label>
+        <button type="submit" class="primary">Advance years of service</button>
+    </form>
+
+    <section th:if="${status.canUndo()}" class="danger-zone">
+        <h2>Pressed by mistake?</h2>
+        <p>Undo subtracts 1 from exactly the
+            <span th:text="${last.studentsChanged}">40</span> students the last advance changed
+            (students added since then are not touched).</p>
+        <form th:action="@{/admin/students/advance-years/undo}" method="post">
+            <input type="hidden" name="advanceId" th:value="${status.lastId()}">
+            <button type="submit" class="danger">Undo last advance</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

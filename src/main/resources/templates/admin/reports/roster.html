@@ -39,8 +39,10 @@
                 th:insert="~{admin/fragments :: sortLink('First name', 'first')}">First name</th>
             <th th:attr="aria-sort=${sort.ariaSort('id')}"
                 th:insert="~{admin/fragments :: sortLink('Student ID', 'id')}">Student ID</th>
-            <th th:attr="aria-sort=${sort.ariaSort('grad')}"
-                th:insert="~{admin/fragments :: sortLink('Grad year', 'grad')}">Grad year</th>
+            <th th:attr="aria-sort=${sort.ariaSort('years')}"
+                th:insert="~{admin/fragments :: sortLink('Years of service', 'years')}">Years of service</th>
+            <th th:attr="aria-sort=${sort.ariaSort('grade')}"
+                th:insert="~{admin/fragments :: sortLink('Grade', 'grade')}">Grade</th>
             <th th:attr="aria-sort=${sort.ariaSort('status')}"
                 th:insert="~{admin/fragments :: sortLink('Status', 'status')}">Status</th>
         </tr>
@@ -52,7 +54,9 @@
             <td><a th:with="timesheetUrl=${@timesheetLinks.forPerson(s)}" th:href="@{${timesheetUrl}}" th:text="${s.lastName}">Lovelace</a></td>
             <td><a th:with="timesheetUrl=${@timesheetLinks.forPerson(s)}" th:href="@{${timesheetUrl}}" th:text="${s.firstName}">Ada</a></td>
             <td class="mono" th:text="${s.studentNumber}">123456</td>
-            <td th:text="${s.graduationYear} ?: '-'">2027</td>
+            <!-- Years of service and grade level (issue #47); "Not set" / "-" when empty. -->
+            <td th:text="${s.yearsOfServiceLabel}">2</td>
+            <td th:text="${s.gradeLevelLabel}">Junior</td>
             <td th:text="${s.active} ? 'Active' : 'Inactive'">Active</td>
         </tr>
         </tbody>

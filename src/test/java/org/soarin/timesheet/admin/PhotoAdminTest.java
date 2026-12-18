@@ -67,7 +67,7 @@ class PhotoAdminTest extends IntegrationTest {
         createAdmin("chris");
         createMentor("mona");
         ada = createStudent("1001", "Ada", "Lovelace");
-        sam = people.create(new StudentDetails("M-100", "Sam", "Smith", null), PersonKind.MENTOR, "chris");
+        sam = people.create(new StudentDetails("M-100", "Sam", "Smith"), PersonKind.MENTOR, "chris");
     }
 
     /** A plain PNG of the given size, like a photo straight off a phone (just a lot smaller in bytes). */

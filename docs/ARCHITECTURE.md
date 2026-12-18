@@ -117,7 +117,9 @@ id               bigint PK                id             bigint PK
 student_number   varchar(32) UNIQUE  ◀──┐ student_id     bigint FK → student.id
 first_name       varchar(100)           └ signed_in_at   timestamptz  NOT NULL
 last_name        varchar(100)             signed_out_at  timestamptz  NULL = still signed in
-graduation_year  integer NULL             close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
+years_of_service integer NULL = Not set  close_reason   SCAN | AUTO_MIDNIGHT | MANUAL | NULL
+  (1-12, V14)
+grade_level      FRESHMAN..SENIOR | NULL
 active           boolean                  needs_review   boolean
 kind             STUDENT | MENTOR (V7)    signed_in_by_name, signed_out_by_name  boolean (V10)
 version          integer (V3, optimistic lock)
@@ -132,6 +134,10 @@ created_at/updated_at timestamptz         version        integer (optimistic loc
   (`uq_time_entry_one_open_per_student`, a partial unique index), and that sign-out is never
   before sign-in (`CHECK` constraints). Even buggy code can't store impossible data.
 - Students are never deleted (`ON DELETE RESTRICT`); set `active = false` instead.
+- `years_of_service` and `grade_level` replaced `graduation_year` in V14 (issue #47). Each press
+  of "Advance years of service" is a row in `years_of_service_advance`, and the students it
+  changed are in `years_of_service_advance_student`, so **Undo** can subtract 1 from exactly
+  those students (`YearsOfServiceService`).
 
 ```
 admin_account   (V2 - adults who can sign in to /admin; students never have accounts)
@@ -437,9 +443,11 @@ mvn verify      # needs Docker running (Testcontainers starts PostgreSQL)
 | `kiosk/KioskNameEntryTest` | Integration (HTTP) | Sign in/out by typed name (capitals/spaces ignored, 60 s rule, entries marked), reply has no hours/season/notice and a show-once notice isn't used up, badge scans unchanged, mentors too; none vs several matches give identical replies and record nothing, partial names and single words don't match, deactivated people refused, typed text never echoed; switch on by default, off → NAME_ENTRY_OFF, mentor logins can't change it; "by name" shown on the timesheet and who's-in list. |
 | `kiosk/KioskNoticeTest` | Integration (HTTP) | `notice` in the scan JSON only on SIGNED_IN (not repeat scans, sign-out or unknown IDs), show-once only at the next sign-in, markup stays plain text. |
 | `admin/NoticeAdminTest` | Integration (HTTP) | Add from the edit page (warning shown), untick/clear saves them off, friendly errors (empty, past or garbled date), remove, mentors' notices, no box on Add pages, 📌 badge for admins only, mentor logins 403, unknown person 404. |
-| `admin/AddAnotherStudentTest` | Integration (HTTP) | Add page focuses the badge box (edit page doesn't); "Save and add another" returns to an empty form keeping year + groups and makes itself the default button; "Save and finish" goes to the list; a duplicate badge shows the error and keeps the batch going. |
-| `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload. |
-| `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers. |
+| `admin/AddAnotherStudentTest` | Integration (HTTP) | Add page focuses the badge box (edit page doesn't); "Save and add another" returns to an empty form keeping years of service, grade level and groups and makes itself the default button; "Save and finish" goes to the list; a duplicate badge shows the error and keeps the batch going. |
+| `admin/StudentAdminTest` | Integration (HTTP) | Add/edit/validate/duplicate IDs, ID change keeps history, deactivate → kiosk "not recognized", search & filters, CSV upload; years of service (default 1, Not set, 1-12 only) and grade level on the form; list columns, "years of service not set" filter (opened with query parameters) and admin-only reminder. |
+| `admin/YearsOfServiceAdvanceTest` | Integration (HTTP) | Advance years of service: confirmation page, only active students with a number (Not set, 12, inactive, mentors untouched, grades unchanged), tick box required, stale page/double submit refused, "last advanced by", 6-month warning, Undo reverts exactly the changed students, mentors refused. |
+| `student/StudentImportServiceTest` | Integration | Valid files, Excel quirks (BOM, CRLF, Title Case headers, quoted commas), upsert/reactivate counts, all-or-nothing errors with line numbers; years of service/grade level columns (new students default to 1, empty cells keep saved values), old graduation_year files refused. |
+| `student/YearsOfServiceMigrationTest` | Integration (Flyway) | V14 on old data: graduation years 2027-2030 become Senior..Freshman (others blank), years of service starts Not set, graduation_year is gone. |
 | `timelog/TimesheetCorrectionServiceTest` | Integration | Fix/confirm auto-closed entries, add missed entries (counted at the kiosk), every rule (order, future, 24 h, overlap, reason, open entries), delete keeps history, audit rows, fall-back DST night. |
 | `timelog/TimesheetServiceTest` | Integration | Timesheet grouped by day, midnight split like the kiosk, open entries, default/custom/invalid ranges. |
 | `admin/TimesheetAdminTest` | Integration (HTTP) | Review list, confirm (CSRF required), fix via the form's datetime values, add, delete with reason, redirects, bad ranges, 404s. |

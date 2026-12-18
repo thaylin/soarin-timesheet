@@ -150,6 +150,18 @@ public interface StudentRepository extends JpaRepository<Student, Long> {
     long countByActiveTrueAndKind(PersonKind kind);
 
     /**
+     * Every active person of this kind (no groups loaded). Used by "Advance years of service"
+     * ({@code YearsOfServiceService}), which changes active students only.
+     */
+    List<Student> findByActiveTrueAndKind(PersonKind kind);
+
+    /**
+     * How many active students have years of service "Not set" - the Students list shows a
+     * reminder with this number after the v2.0.0 update, until everyone is filled in.
+     */
+    long countByActiveTrueAndKindAndYearsOfServiceIsNull(PersonKind kind);
+
+    /**
      * Admin search, sorted by last name then first name.
      *
      * @param kind         students or mentors (they're listed separately everywhere)

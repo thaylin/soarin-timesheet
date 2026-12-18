@@ -35,12 +35,18 @@
     <p>A header row, then one student per row. In Excel or Google Sheets use
         <em>File &rarr; Save as / Download &rarr; CSV</em>.
         <a th:href="@{/admin/students/import/template.csv}">Download an example file</a>.</p>
-    <pre class="example">student_number,first_name,last_name,graduation_year
-123456,Ada,Lovelace,2027
-A-778,Grace,Hopper,</pre>
+    <pre class="example">student_number,first_name,last_name,years_of_service,grade_level
+123456,Ada,Lovelace,3,Senior
+A-778,Grace,Hopper,1,</pre>
     <ul>
-        <li><code>graduation_year</code> is optional.</li>
-        <li>If a student ID already exists, that student's name and year are updated and they are reactivated.</li>
+        <li><code>years_of_service</code> (1 to 12; 1 = first season) and <code>grade_level</code>
+            (Freshman, Sophomore, Junior or Senior) are optional.</li>
+        <li>New students with an empty <code>years_of_service</code> start at 1.</li>
+        <li>If a student ID already exists, that student's name is updated, and so are their years of service and
+            grade level <em>where the file has a value</em> (an empty cell keeps what's saved). They are reactivated.</li>
+        <li>To move everyone's grade level on each year: download the roster CSV (Reports &rarr; Roster), change the
+            <code>grade_level</code> column in a spreadsheet, and import it here.</li>
+        <li>Files with the old <code>graduation_year</code> column are refused: graduation year is no longer used.</li>
         <li>Students who aren't in the file are left alone - nobody is deleted.</li>
         <li>If any row has a problem, <strong>nothing</strong> is imported, so you can fix the file and try again safely.</li>
     </ul>

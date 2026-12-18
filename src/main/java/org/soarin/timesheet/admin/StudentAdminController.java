@@ -6,11 +6,13 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
+import java.util.stream.IntStream;
 import org.soarin.timesheet.forms.FormService;
 import org.soarin.timesheet.notices.NoticeService;
 import org.soarin.timesheet.photos.PhotoService;
 import org.soarin.timesheet.groups.GroupService;
 import org.soarin.timesheet.groups.StudentGroup;
+import org.soarin.timesheet.student.GradeLevel;
 import org.soarin.timesheet.student.Student;
 import org.soarin.timesheet.student.StudentDetails;
 import org.soarin.timesheet.student.StudentException;
@@ -42,12 +44,15 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * <table>
  *   <caption>Pages</caption>
  *   <tr><th>Request</th><th>What it does</th></tr>
- *   <tr><td>GET  /admin/students?q=ada&amp;show=ACTIVE</td><td>List / search (with each student's groups)</td></tr>
+ *   <tr><td>GET  /admin/students?q=ada&amp;show=ACTIVE&amp;yearsNotSet=true</td><td>List / search (with each
+ *       student's groups); {@code yearsNotSet=true} keeps only students whose years of service is "Not set"</td></tr>
  *   <tr><td>GET  /admin/students/new, POST /admin/students</td><td>Add a student</td></tr>
  *   <tr><td>GET  /admin/students/{id}/edit, POST /admin/students/{id}</td><td>Edit a student</td></tr>
  *   <tr><td>POST /admin/students/{id}/deactivate | /reactivate</td><td>Turn kiosk access off / on</td></tr>
  *   <tr><td>GET  /admin/students/import, POST /admin/students/import</td><td>Upload a CSV roster</td></tr>
  *   <tr><td>GET  /admin/students/import/template.csv</td><td>Download an example CSV</td></tr>
+ *   <tr><td>/admin/students/advance-years</td><td>Yearly "Advance years of service" - see
+ *       {@code YearsOfServiceAdminController}</td></tr>
  * </table>
  *
  * <p><b>Privacy:</b> URLs use the internal database id ({@code /admin/students/42/edit}), never the
@@ -63,9 +68,9 @@ public class StudentAdminController {
 
     /** The example file offered for download on the import page. */
     static final String CSV_TEMPLATE = """
-            student_number,first_name,last_name,graduation_year
-            123456,Ada,Lovelace,2027
-            A-778,Grace,Hopper,
+            student_number,first_name,last_name,years_of_service,grade_level
+            123456,Ada,Lovelace,3,Senior
+            A-778,Grace,Hopper,1,
             """;
 
     private final StudentService students;
@@ -95,13 +100,39 @@ public class StudentAdminController {
         return groups.all();
     }
 
+    /** The choices for the Grade level drop-down (Freshman ... Senior). */
+    @ModelAttribute("gradeLevels")
+    public GradeLevel[] gradeLevels() {
+        return GradeLevel.values();
+    }
+
+    /** The choices for the Years of service drop-down: 1 to 12. */
+    @ModelAttribute("yearChoices")
+    public List<Integer> yearChoices() {
+        return IntStream.rangeClosed(Student.MIN_YEARS_OF_SERVICE, Student.MAX_YEARS_OF_SERVICE).boxed().toList();
+    }
+
     // ---- list ------------------------------------------------------------------------------
 
+    /**
+     * The roster list.
+     *
+     * @param yearsNotSet if true, only students whose years of service is "Not set" (issue #47) -
+     *                    the quickest way to find who still needs filling in after the update. It is
+     *                    a filter on top of the search and Active/Inactive choice, done in Java
+     *                    because the roster is small (a few hundred rows at most).
+     */
     @GetMapping
     public String list(@RequestParam(name = "q", required = false) String query,
                        @RequestParam(name = "show", defaultValue = "ACTIVE") StudentService.Filter show,
+                       @RequestParam(name = "yearsNotSet", defaultValue = "false") boolean yearsNotSet,
                        Model model) {
-        java.util.List<Student> found = students.search(query, show);
+        List<Student> found = students.search(query, show);
+        if (yearsNotSet) {
+            found = found.stream().filter(s -> s.getYearsOfService() == null).toList();
+        }
+        model.addAttribute("yearsNotSet", yearsNotSet);
+        model.addAttribute("activeYearsNotSetCount", students.countActiveWithYearsNotSet());
         model.addAttribute("students", found);
         model.addAttribute("withPhoto", photos.idsWithPhoto(found.stream().map(Student::getId).toList()));
         model.addAttribute("withNotice", notices.idsWithNotice(found.stream().map(Student::getId).toList()));
@@ -116,13 +147,13 @@ public class StudentAdminController {
 
     /**
      * The empty Add student form. After "Save and add another", the previous request left a
-     * {@code nextStudent} (with the same graduation year and groups) and {@code addingSeveral} in the
+     * {@code nextStudent} (with the same years of service, grade level and groups) and {@code addingSeveral} in the
      * "flash" attributes - Spring puts those into the model automatically - so we reuse it.
      */
     @GetMapping("/new")
     public String newForm(Model model) {
         if (!model.containsAttribute("nextStudent")) {
-            model.addAttribute("student", new StudentDetails());
+            model.addAttribute("student", StudentDetails.forNewStudent()); // years of service starts at 1
         } else {
             model.addAttribute("student", model.getAttribute("nextStudent"));
         }
@@ -135,8 +166,8 @@ public class StudentAdminController {
      * <p>
      * <b>"Save and add another"</b> (the form sends {@code addAnother}) is for adding a pile of
      * badges quickly, e.g. at the start of a season: after saving, the admin comes straight back
-     * to an empty form with the cursor in the badge box, ready for the next scan. Graduation year
-     * and groups are kept, because a batch of students often shares them.
+     * to an empty form with the cursor in the badge box, ready for the next scan. Years of
+     * service, grade level and groups are kept, because a batch of students often shares them.
      */
     @PostMapping
     public String create(@Valid @ModelAttribute("student") StudentDetails details, BindingResult errors,
@@ -155,7 +186,8 @@ public class StudentAdminController {
                 return "redirect:/admin/students";
             }
             StudentDetails next = new StudentDetails();
-            next.setGraduationYear(details.getGraduationYear());
+            next.setYearsOfService(details.getYearsOfService());
+            next.setGradeLevel(details.getGradeLevel());
             next.setGroupIds(details.getGroupIds());
             redirect.addFlashAttribute("nextStudent", next);
             redirect.addFlashAttribute("addingSeveral", true);

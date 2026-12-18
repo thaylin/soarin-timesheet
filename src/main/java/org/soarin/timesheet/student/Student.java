@@ -31,8 +31,8 @@ import org.soarin.timesheet.groups.StudentGroup;
  *
  * <p>Maps to the {@code student} table created in {@code db/migration/V1__init.sql}. If you add
  * a field here you must also add the column in a <em>new</em> migration file (the app refuses to
- * start if the entity and the table don't match). Ideas already planned for later: a profile
- * picture reference (admin-only). Before adding any field, ask
+ * start if the entity and the table don't match). Graduation year was replaced by years of
+ * service and grade level in {@code V14} (issue #47). Before adding any field, ask
  * whether the app truly needs it - every extra field is more education-record data to protect.
  */
 @Entity
@@ -60,8 +60,28 @@ public class Student {
     @Column(name = "last_name", nullable = false, length = 100)
     private String lastName;
 
-    @Column(name = "graduation_year")
-    private Integer graduationYear;
+    /** Lowest and highest allowed years of service (also a CHECK constraint in V14). */
+    public static final int MIN_YEARS_OF_SERVICE = 1;
+    public static final int MAX_YEARS_OF_SERVICE = 12;
+
+    /**
+     * How many seasons this student has been on the team, counting the current one (1 = first
+     * season). {@code null} means "Not set" - shown as such on the Students list and reports so it
+     * gets filled in, rather than quietly treated as some number. Admins set it; it is never
+     * calculated, except that the yearly "Advance years of service" button adds 1
+     * ({@link YearsOfServiceService}). Always {@code null} for mentors. (Issue #47, V14.)
+     */
+    @Column(name = "years_of_service")
+    private Integer yearsOfService;
+
+    /**
+     * Freshman / Sophomore / Junior / Senior, or {@code null} if not set. {@code EnumType.STRING}
+     * stores the constant's name ("SENIOR") rather than its position, so reordering the enum can
+     * never silently change saved data. Always {@code null} for mentors. (Issue #47, V14.)
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "grade_level", length = 10)
+    private GradeLevel gradeLevel;
 
     /** Inactive students can't sign in (the kiosk treats them as unknown) but keep their history. */
     @Column(nullable = false)
@@ -141,18 +161,21 @@ public class Student {
      *
      * @return true if anything actually changed
      */
-    public boolean updateDetails(String studentNumber, String firstName, String lastName, Integer graduationYear) {
+    public boolean updateDetails(String studentNumber, String firstName, String lastName,
+                                 Integer yearsOfService, GradeLevel gradeLevel) {
         String newNumber = normalizeStudentNumber(studentNumber);
         String newFirst = firstName.strip();
         String newLast = lastName.strip();
         boolean changed = !newNumber.equals(this.studentNumber)
                 || !newFirst.equals(this.firstName)
                 || !newLast.equals(this.lastName)
-                || !Objects.equals(graduationYear, this.graduationYear);
+                || !Objects.equals(yearsOfService, this.yearsOfService)
+                || gradeLevel != this.gradeLevel;
         this.studentNumber = newNumber;
         this.firstName = newFirst;
         this.lastName = newLast;
-        this.graduationYear = graduationYear;
+        this.yearsOfService = yearsOfService;
+        this.gradeLevel = gradeLevel;
         return changed;
     }
 
@@ -205,12 +228,32 @@ public class Student {
         return lastName;
     }
 
-    public Integer getGraduationYear() {
-        return graduationYear;
+    /** Years of service, or {@code null} for "Not set" (see the field's comment). */
+    public Integer getYearsOfService() {
+        return yearsOfService;
     }
 
-    public void setGraduationYear(Integer graduationYear) {
-        this.graduationYear = graduationYear;
+    public void setYearsOfService(Integer yearsOfService) {
+        this.yearsOfService = yearsOfService;
+    }
+
+    /** Grade level, or {@code null} if not set. */
+    public GradeLevel getGradeLevel() {
+        return gradeLevel;
+    }
+
+    public void setGradeLevel(GradeLevel gradeLevel) {
+        this.gradeLevel = gradeLevel;
+    }
+
+    /** "Not set" or the number, for pages (Thymeleaf calls this as {@code s.yearsOfServiceLabel}). */
+    public String getYearsOfServiceLabel() {
+        return yearsOfService == null ? "Not set" : yearsOfService.toString();
+    }
+
+    /** The grade's word, or "-" if not set, for pages. */
+    public String getGradeLevelLabel() {
+        return gradeLevel == null ? "-" : gradeLevel.label();
     }
 
     public boolean isActive() {

@@ -24,6 +24,34 @@ next `## ` heading) before it changes anything, so keep that heading format.
 
 <!-- New entries go here, above the previous one. Copy the shape of the entry below. -->
 
+## v2.0.0 - not released yet
+
+Years of service replaces graduation year, seasons get a list of their own with hours by years
+of service, and a competition qualification report for admins.
+
+**Database change:** yes. **Rolling back means restoring the pre-update backup**: anything
+recorded after the update is lost. Take the backup before updating (`scripts/update.sh` does it
+for you) and keep it: it is also the only copy of the students' graduation years.
+
+**Extra steps** (after updating, signed in as an admin):
+1. **Students:** tick **Years of service not set** to list everyone without a number, and fill
+   in each active student's **years of service** (Edit page, or download the roster CSV, fill
+   the `years_of_service` column and import it again). Check the **grade levels** that were
+   filled in from graduation years (2027 = Senior ... 2030 = Freshman).
+2. Saved roster CSV files and `scripts/import-students.sh` use the new columns
+   `years_of_service,grade_level`; files with `graduation_year` are refused.
+
+### New in this version
+- **Years of service and grade level** replace graduation year (#47). Years of service is
+  1-12 (new students start at 1, existing ones start as *Not set*); grade level is optional
+  (Freshman, Sophomore, Junior, Senior). Shown on the student pages, the roster and team time
+  reports and their CSVs, and sortable. A **Years of service not set** filter and reminder on
+  the Students list.
+- **Advance years of service** (Students → Advance years of service): adds 1 for every active
+  student at the start of a new season, with a confirmation, "last advanced on ... by ...", a
+  warning if it was pressed in the last 6 months, and **Undo** for exactly the students it
+  changed. Two presses at once can't add two years.
+
 ## v1.0.0 - not released yet
 
 The first numbered release: everything the app does today, plus a safe way to update and roll back.

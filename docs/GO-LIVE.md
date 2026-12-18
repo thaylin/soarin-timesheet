@@ -23,7 +23,8 @@ already done.
       the server Pi itself.
 - [ ] **USB barcode scanner** in keyboard mode that sends **Enter** after each scan (most do).
 - [ ] **A USB drive** for off-Pi backup copies.
-- [ ] The roster: student IDs, first and last names (a spreadsheet you can save as CSV is easiest).
+- [ ] The roster: student IDs, first and last names, and each student's **years of service** on
+      the team (1 = first season; grade level optional). A spreadsheet you can save as CSV is easiest.
 
 ## 1. Prepare the server Pi
 
